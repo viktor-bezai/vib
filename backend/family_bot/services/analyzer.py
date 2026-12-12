@@ -95,21 +95,13 @@ class BurstAnalyzer:
             .select_related("author")
             .order_by("-sent_at", "-message_id")[:CONTEXT_MESSAGES]
         )
-        events = (
-            Event.objects.filter(chat_id=self._chat_id, status=Event.Status.ACTIVE)
-            .filter(Q(starts_on__gte=today) | ~Q(recurrence=""))
-            .prefetch_related("people")
-        )
-        reminders = Reminder.objects.filter(
-            chat_id=self._chat_id, kind=Reminder.Kind.CUSTOM, status=Reminder.Status.PENDING
-        )
         return BurstSnapshot(
             now=now,
             zone=self._zone,
             members=list(FamilyMember.objects.filter(is_active=True)),
             memories=self._memory_context.memories(),
-            events=list(events),
-            reminders=list(reminders),
+            events=list(Event.objects.upcoming(self._chat_id, today)),
+            reminders=list(Reminder.objects.pending_custom(self._chat_id)),
             context=list(reversed(earlier)),
             burst=burst,
         )

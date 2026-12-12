@@ -13,3 +13,5 @@ class IncomingMessage:
     text: str
     sent_at: datetime
     edited_at: datetime | None = None
+    # Tagged, a reply to the bot, or a private chat: it gets an answer now instead of waiting for the burst.
+    addressed_to_bot: bool = False

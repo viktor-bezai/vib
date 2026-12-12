@@ -23,3 +23,7 @@ class ReminderManager(models.Manager):
 
     def cancel_pending_for(self, event: models.Model) -> None:
         self.filter(event=event, status=self.model.Status.PENDING).update(status=self.model.Status.CANCELLED)
+
+    def pending_custom(self, chat_id: int) -> models.QuerySet:
+        """Reminders someone asked for that are still to be sent."""
+        return self.filter(chat_id=chat_id, kind=self.model.Kind.CUSTOM, status=self.model.Status.PENDING)

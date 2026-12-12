@@ -159,10 +159,10 @@ FAMILY_BOT_PRIVATE_CHAT_ONLY = False
 # Which model runs each task, and its own monthly budget in USD, so one task can never use up another's.
 # Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
 AI_ROUTES = {
-    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "low", "budget_usd": "3"},
-    "answer_question": {"model": "claude-haiku-5-5", "effort": "low", "budget_usd": "1"},
+    "analyze_burst": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "17"},
+    "answer_question": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
     # Humor is where a stronger model pays off, and joke calls are rare (FAMILY_BOT_JOKES).
-    "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "7"},
+    "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
 }
 # How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
 FAMILY_BOT_JOKES = {"max_per_day": 1, "min_gap_hours": 6, "min_messages": 3, "min_authors": 2}

@@ -1,0 +1,50 @@
+from datetime import datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from django.test import TestCase
+
+from family_bot.ai.ports import BudgetExceeded, Task, TokenUsage
+from family_bot.ai.router import ModelRouter
+from family_bot.domain.answers import AnswerReply
+from family_bot.models import ChatMessage, FamilyMember
+from family_bot.services import Assistant
+from family_bot.services.assistant import NO_BUDGET_REPLY
+from family_bot.tests.fakes import FakeMessenger, FakeTextModel
+
+CHAT = -1001
+TORONTO = ZoneInfo("America/Toronto")
+NOW = datetime(2026, 12, 10, 20, 0, tzinfo=TORONTO)
+
+
+class AssistantTests(TestCase):
+    def setUp(self) -> None:
+        self.kid = FamilyMember.objects.create(telegram_username="kid", telegram_user_id=2, display_name="Саша")
+        self.question = ChatMessage.objects.create(
+            chat_id=CHAT, message_id=7, author=self.kid, author_telegram_id=2, text="@bot когда репетиция?", sent_at=NOW
+        )
+        self.model = FakeTextModel(
+            AnswerReply(reply="В пятницу в 17:00."), TokenUsage(input_tokens=3000, output_tokens=80)
+        )
+        self.messenger = FakeMessenger()
+        router = ModelRouter({Task.ANSWER_QUESTION: self.model}, {Task.ANSWER_QUESTION: Decimal("2")}, lambda: NOW)
+        self.assistant = Assistant(router, self.messenger, CHAT, TORONTO, clock=lambda: NOW)
+
+    def test_a_question_gets_an_answer_as_a_reply(self) -> None:
+        self.assistant.answer(self.question)
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "В пятницу в 17:00.", 7)])
+
+    def test_something_to_save_gets_no_answer_here(self) -> None:
+        self.model.answer = AnswerReply(reply=None)
+
+        self.assistant.answer(self.question)
+
+        self.assertEqual(self.messenger.sent, [])
+
+    def test_out_of_budget_says_so_instead_of_staying_silent(self) -> None:
+        self.model.fail_with = BudgetExceeded("answers spent $2 of $2")
+
+        self.assistant.answer(self.question)
+
+        self.assertEqual(self.messenger.sent, [(CHAT, NO_BUDGET_REPLY, 7)])

@@ -21,9 +21,9 @@ add new sections at the end.
 ### Now
 
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
-  (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230). In review:
-  jokes (the PR from `feat/family-bot-jokes`). **Next build: the eval set** for the analyzer's prompt
-  (1.5).
+  (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230), jokes
+  (#231). In review: instant answers (the PR from `feat/family-bot-answers`). **Next build: the eval
+  set** for the analyzer's prompt (1.5).
 - The bot runs only on the server, and it is not deployed yet (1.5), so it is off for now. Local
   tests use a dev bot in a private chat with Viktor (1.4).
 
@@ -46,13 +46,15 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   admin, CI and deploy. It does not touch the site's code.
 - **The bot reads every message** (Telegram privacy mode off), so nobody has to tag it to save
   something. Mentions still work for questions and for sure reminders.
-- **AI: Claude Haiku 5.5 through the Anthropic API** (`claude-haiku-5-5`, $0.10 / $0.50 per million
-  input / output tokens as of 2026-11; checked 2026-12-12). Our own short tool loop with the
-  `anthropic` SDK, no hosted agents (they bill session time on top of tokens). Effort `low` for the
-  analyzer: Haiku 5.5 thinks by default at `medium`, and reading chat does not need it.
-  - Rough cost: ~40 bursts a day x ~3k input + ~400 output tokens = about $0.55 a month.
-  - **Haiku is a setting, not a choice baked into code.** The bot is built to add more models later
-    (image generation, a stronger model for hard questions). See 1.7.
+- **AI: Claude Opus 5.5 for every task through the Anthropic API** (`claude-opus-5-5`, $4 / $20 per
+  million input / output tokens, cache write $5; checked 2026-12-12). Viktor chose quality over cost
+  (2026-12-12); before that the analyzer ran on Haiku 5.5 at about 1/40 of the price. Our own calls
+  with the `anthropic` SDK, no hosted agents (they bill session time on top of tokens). Effort `low`
+  for reading chat and answering, `medium` for jokes.
+  - Rough cost of the analyzer: about $0.03 a burst, most of it the cached prompt write (5.5k
+    tokens), so ~20-40 bursts a day is about $17-35 a month.
+  - **The model is a setting, not a choice baked into code** (`AI_ROUTES`). Going back to Haiku for
+    one task is a settings change. See 1.7.
   - Not the Claude subscription login: Pro / Max is for Viktor's own use in Claude apps, not a bot.
   - Not OpenAI's free tokens: they are free because data sharing is on, so family messages would be
     shared with OpenAI, and they eat EnvolPrep's daily allowance.
@@ -61,12 +63,14 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
 - **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
   Never passwords or hints to them.
 - **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
-- **Budget, per task** (Viktor, 2026-12-12): the analyzer $3, answers $1, jokes $7 a month
-  (`AI_ROUTES[...].budget_usd`), so jokes can never stop plan saving. The Console workspace limit is
-  about $12.
-- **Humor** (Viktor, 2026-12-12): the bot sometimes jokes, as a reply, when the conversation hands it
-  the moment: smart, dry, with an edge, never about who people are, silent when someone is upset.
-  Opus 5.5 writes jokes (humor is where a stronger model pays off); code allows at most one a day,
+- **Budget, per task** (Viktor, 2026-12-12): the analyzer $17, answers $3, jokes $4 a month
+  (`AI_ROUTES[...].budget_usd`), so jokes or answers can never stop plan saving. Together $24, under
+  the Console workspace limit of $25, so our own stop comes first.
+- **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: casual, slang, jabs,
+  not afraid that someone gets a bit offended. Only these lines hold: no jokes about real pain
+  (illness, a death, real fears, real money trouble), none when someone is truly upset, and the
+  daughter is teased like a cool older friend, never made small. Besides answers, it sometimes jokes
+  on its own, as a reply, when the conversation hands it the moment; code allows at most one a day,
   6 hours apart, after a real conversation (`FAMILY_BOT_JOKES`). The prompt is `ai/prompts/joke_v1.md`.
 - **Family:** Viktor, Marina and Polina. Their Telegram usernames and names go into the admin
   (`FamilyMember`), never into git: this repo is public.
@@ -168,7 +172,7 @@ Telegram group --long polling--> vib-bot container (one process)
   (`Memory.source_message` is `SET_NULL`, so the fact outlives its message). The API does not train
   on our data by default. Logs carry ids, token counts and timings, never message text.
 - **Where the money comes from.** The bot uses the Console workspace `family-bot` (its own key and a
-  spend limit of about $12). The organization is shared with EnvolPrep, so the bot can never use up
+  spend limit of $25). The organization is shared with EnvolPrep, so the bot can never use up
   EnvolPrep's credit, and each one's usage shows apart. The Max plan gives a $100 promotional API
   credit, granted monthly so far; no payment method is on file. A "no credit" error from the API is
   handled like the budget stop below.
@@ -193,7 +197,10 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
       needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
-- [ ] **Build:** answers to mentions ("@bot when is...?") from memories and reminders.
+- [x] **Build:** instant answers. A tag, a reply to the bot or a private chat skips the 2-minute wait:
+      the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
+      it knows nothing, it says so lightly and offers a guess only with a basis. Something to save
+      gets no answer there; the burst saves it with a ✍.
 - [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,
       `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` through GitHub secrets and the deploy's env generation.
       Prod gets `mem_limit: 128m` (it needs about 60-90 MB; the AI runs at Anthropic). Add its row
@@ -216,7 +223,7 @@ Telegram group --long polling--> vib-bot container (one process)
 ### 1.6 Later (only if wanted)
 
 - Voice messages: transcribe, then analyze like text.
-- Photos of school schedules or receipts (Haiku reads images).
+- Photos of school schedules or receipts (Claude reads images).
 - A weekly "next 7 days" summary on Sunday evening.
 - Image generation ("@bot draw a card for grandma"): a `generate_image` tool, an `ImageModel`
   adapter and a catalog entry (1.7). Pick the provider then, by price and privacy.
@@ -264,7 +271,7 @@ family_bot/
 +   memory_context.py     MemoryContext strategy: which memories the AI sees
 +   chat_lines.py         how every prompt shows the family, memories and messages
 +   jokes.py              JokeTeller: after a read burst, maybe one joke (limits in domain/jokes.py)
-.   assistant.py          answers to mentions (AI with tools)
++   assistant.py          Assistant: instant answers to messages addressed to the bot
 .   reminders.py          due check, send once, next repeat
 .   digest.py             morning digest (no AI)
   messaging/
@@ -280,10 +287,10 @@ family_bot/
 - **`Task` names the job, not the model:** `ANALYZE_BURST`, `ANSWER_QUESTION`, later
   `GENERATE_IMAGE`. Services ask the router for a task; they never name a model.
 - **`ModelRouter` is a strategy.** Today it is a table from settings
-  (`ANALYZE_BURST -> claude-haiku-5-5`). Changing a model is a settings change and a deploy, not
+  (`ANALYZE_BURST -> claude-opus-5-5`). Changing a model is a settings change and a deploy, not
   code. A smarter rule later (a stronger model for long questions) replaces only the router.
-- **The top-level decision is made by the cheap model through tools.** In `assistant.py`, Haiku gets
-  tools such as `generate_image(prompt)`. When someone asks "@bot draw a birthday card", Haiku calls
+- **The top-level decision is made by the answering model through tools** (later). In `assistant.py`,
+  the model gets tools such as `generate_image(prompt)`. When someone asks "@bot draw a birthday card", it calls
   that tool; the tool asks the router for `GENERATE_IMAGE`, which picks the image provider. So there
   is no separate "which model?" call: the model that reads the message decides, and our code decides
   which provider runs it.
