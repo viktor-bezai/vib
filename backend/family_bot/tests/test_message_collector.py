@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from django.test import TestCase
 
@@ -17,7 +17,7 @@ def _message(text: str = "Полина, завтра репетиция", chat_i
 
 class MessageCollectorTests(TestCase):
     def setUp(self) -> None:
-        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT)
+        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, clock=lambda: SENT)
 
     def test_another_chat_leaves_no_trace(self) -> None:
         self.assertIsNone(self.collector.record(_message(chat_id=-1009)))
@@ -41,6 +41,12 @@ class MessageCollectorTests(TestCase):
 
         saved.refresh_from_db()
         self.assertIsNotNone(saved.analyzed_at)
+
+    def test_a_late_edit_of_a_deleted_message_is_not_saved_again(self) -> None:
+        late_edit = _message(sent_at=SENT - timedelta(days=8), edited_at=SENT)
+
+        self.assertIsNone(self.collector.record(late_edit))
+        self.assertFalse(ChatMessage.objects.exists())
 
     def test_learns_a_members_telegram_id_from_their_username(self) -> None:
         kid = FamilyMember.objects.create(telegram_username="kid_example", display_name="Дочь")

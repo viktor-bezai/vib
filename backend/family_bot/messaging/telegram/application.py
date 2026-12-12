@@ -28,10 +28,8 @@ class FamilyBot:
     def build(self) -> Application:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         application.add_handler(
-            MessageHandler(
-                (filters.UpdateType.MESSAGE | filters.UpdateType.EDITED_MESSAGE) & (filters.TEXT | filters.CAPTION),
-                self._on_message,
-            )
+            # Which update types arrive is set once, in ALLOWED_UPDATES.
+            MessageHandler(filters.TEXT | filters.CAPTION, self._on_message)
         )
         application.job_queue.run_daily(
             self._cleanup, time=CLEANUP_TIME.replace(tzinfo=self._config.timezone), name="cleanup"

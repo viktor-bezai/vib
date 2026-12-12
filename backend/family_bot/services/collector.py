@@ -1,18 +1,27 @@
+from collections.abc import Callable
+from datetime import datetime
+
 from django.db import transaction
+from django.utils import timezone
 
 from family_bot.domain import IncomingMessage, normalize_username
 from family_bot.models import ChatMessage, FamilyMember
+from family_bot.services.retention import is_expired
 
 
 class MessageCollector:
     """Saves family chat messages for the analyzer. Every other chat is ignored: no row, no AI call."""
 
-    def __init__(self, family_chat_id: int) -> None:
+    def __init__(self, family_chat_id: int, clock: Callable[[], datetime] = timezone.now) -> None:
         self._family_chat_id = family_chat_id
+        self._clock = clock
 
     @transaction.atomic
     def record(self, message: IncomingMessage) -> ChatMessage | None:
         if message.chat_id != self._family_chat_id:
+            return None
+        if is_expired(message.sent_at, self._clock()):
+            # A late edit of a message the cleanup already removed: saving it would analyze it again.
             return None
         saved = (
             ChatMessage.objects.select_for_update()
