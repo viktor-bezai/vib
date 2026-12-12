@@ -8,7 +8,10 @@
 *.sqlite3
 *.env
 *.env.*
-docs/
+# Local notes and credentials stay out of git; only the plan and the runbooks are shared.
+docs/*
+!docs/PLAN.md
+!docs/runbooks/
 
 # Python
 __pycache__/

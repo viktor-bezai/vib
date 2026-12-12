@@ -4,7 +4,7 @@
 # With no release it goes back to the newest release in the history that is not live. Its images
 # must still be on this server (a deploy keeps three); for an older one, run the Deploy workflow
 # with its SHA. Migrations are never reversed, so the target must work with today's schema
-# (expand/contract). The git checkout stays as it is. See server-configs/DEPLOY.md.
+# (expand/contract). The git checkout stays as it is. See docs/runbooks/deploy.md.
 #
 # Usage: scripts/deploy/rollback.sh [--yes] [release]
 set -euo pipefail
@@ -58,7 +58,7 @@ main() {
         [[ $answer == [yY] ]] || die "Cancelled."
     fi
 
-    collect_static "$target"
+    publish_static "$target" || true
     if switch_to "$target"; then
         set_live_release "$target"
         record_history "$target" rolled-back
@@ -66,7 +66,7 @@ main() {
         return 0
     fi
     log "::error::$target did not become healthy."
-    if [[ -n $live ]] && collect_static "$live" && switch_to "$live"; then
+    if [[ -n $live ]] && { publish_static "$live" || true; } && switch_to "$live"; then
         log "$live is live again."
     else
         log "::error::Could not bring back ${live:-the earlier release} either. Check the containers by hand."

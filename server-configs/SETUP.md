@@ -147,7 +147,7 @@ git config --global --add safe.directory /home/deploy/prepenglish
 | `POSTGRES_PASSWORD` | Your DB password |
 | `POSTGRES_PORT` | 25060 |
 | `NEXT_PUBLIC_API_BASE_URL` | https://viktorbezai.com |
-| `DROPLET_SSH_KNOWN_HOSTS` | The server's host keys, see [DEPLOY.md](./DEPLOY.md#secrets) |
+| `DROPLET_SSH_KNOWN_HOSTS` | The server's host keys, see [deploy.md](../docs/runbooks/deploy.md#secrets) |
 
 ### EnglishPreparation Repository
 
@@ -164,7 +164,7 @@ git config --global --add safe.directory /home/deploy/prepenglish
 **Option A: Via GitHub Actions (recommended)**
 
 Merge into master. For VIB, GitHub Actions builds the images, pushes them to GHCR, and the
-server only pulls and swaps the containers. See [DEPLOY.md](./DEPLOY.md).
+server only pulls and swaps the containers. See [deploy.md](../docs/runbooks/deploy.md).
 
 **Option B: Manual deployment**
 
@@ -172,7 +172,7 @@ server only pulls and swaps the containers. See [DEPLOY.md](./DEPLOY.md).
 # On server:
 
 # VIB: deploy with the workflow instead (images come from GHCR, never built here).
-# To go back to an earlier release by hand: see DEPLOY.md, "Rolling back".
+# To go back to an earlier release by hand: see docs/runbooks/deploy.md, "Rolling back".
 
 # EnglishPreparation - create .env first
 cd /home/deploy/prepenglish
@@ -283,7 +283,7 @@ certbot renew --dry-run  # Test renewal
 df -h
 
 # Not `docker system prune -a`: it deletes VIB's rollback images and the other projects' images.
-# VIB prunes its own old images after every deploy (DEPLOY.md).
+# VIB prunes its own old images after every deploy (docs/runbooks/deploy.md).
 
 # Check what's using space
 du -sh /var/lib/docker/*
