@@ -156,7 +156,10 @@ def _answers(
     who, text = case.question
     _chat(case.chat, members)
     question = _chat(((who, text, 0),), members, first_id=100)[0]
-    Assistant(router, messenger, CHAT, ZONE, clock=lambda: NOW).answer(question, case.replying_to)
+    # The same features as the running bot, so the answer knows what the bot can do.
+    features = (BurstAnalyzer(router, messenger, CHAT, ZONE), JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME))
+    assistant = Assistant(router, messenger, CHAT, ZONE, features=features, clock=lambda: NOW)
+    assistant.answer(question, case.replying_to)
     if case.silent:
         return [f"answered, but should stay silent: {messenger.sent}"] if messenger.sent else []
     if not messenger.sent:

@@ -30,6 +30,11 @@ HANDLERS: dict[type, ActionHandler] = {
 }
 
 
+def capabilities() -> tuple[str, ...]:
+    """What the actions let the bot do, each said once."""
+    return tuple(dict.fromkeys(handler.capability for handler in HANDLERS.values() if handler.capability))
+
+
 def apply_action(action: Action, context: ActionContext) -> Outcome:
     """Raises ActionRejected when the action fails its handler's checks."""
     return HANDLERS[type(action)].apply(action, context)

@@ -7,6 +7,9 @@ _TEXT_MAX = 500
 
 
 class CreateReminderHandler:
+    # Saving alone reminds nobody: the sender that delivers reminders brings that capability.
+    capability = None
+
     def apply(self, action: CreateReminder, context: ActionContext) -> Outcome:
         context.source(action.message_id)
         text = required_text(action.text, "text", _TEXT_MAX)
@@ -18,6 +21,8 @@ class CreateReminderHandler:
 
 
 class CancelReminderHandler:
+    capability = None
+
     def apply(self, action: CancelReminder, context: ActionContext) -> Outcome:
         context.source(action.message_id)
         cancelled = Reminder.objects.filter(
