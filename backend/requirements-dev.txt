@@ -30,7 +30,7 @@ drf-spectacular==0.30.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
-gunicorn==23.0.0
+gunicorn==26.2.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -46,10 +46,6 @@ jsonschema-specifications==2025.4.1
     # via
     #   -c requirements.txt
     #   jsonschema
-packaging==24.1
-    # via
-    #   -c requirements.txt
-    #   gunicorn
 psycopg2-binary==2.9.13
     # via
     #   -c requirements.txt

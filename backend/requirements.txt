@@ -22,7 +22,7 @@ djangorestframework==3.18.3
     #   drf-spectacular
 drf-spectacular==0.30.0
     # via -r requirements.in
-gunicorn==23.0.0
+gunicorn==26.2.0
     # via -r requirements.in
 inflection==0.5.1
     # via drf-spectacular
@@ -30,8 +30,6 @@ jsonschema==4.25.0
     # via drf-spectacular
 jsonschema-specifications==2025.4.1
     # via jsonschema
-packaging==24.1
-    # via gunicorn
 psycopg2-binary==2.9.13
     # via -r requirements.in
 python-dotenv==1.2.4
