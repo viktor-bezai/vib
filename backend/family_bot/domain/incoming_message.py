@@ -1,0 +1,15 @@
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class IncomingMessage:
+    """A chat message as the bot needs it, whichever messenger it came from."""
+
+    chat_id: int
+    message_id: int
+    author_id: int
+    author_username: str | None
+    text: str
+    sent_at: datetime
+    edited_at: datetime | None = None

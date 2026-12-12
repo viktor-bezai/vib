@@ -49,6 +49,8 @@ cd docker && docker compose exec vib-backend python manage.py makemigrations
 cd docker && docker compose exec vib-backend python manage.py migrate
 ./scripts/check-local.sh [--build]          # Every CI check, before a PR into preview
 ./scripts/dev/doctor.sh                     # Is the local stack ready? Says how to fix what is not
+cd docker && docker compose --profile bot up -d vib-bot   # Family bot (not started by a plain `up`)
+cd docker && docker compose stop vib-bot     # Stop it before the prod bot runs: one poller per token
 ./scripts/format-all.sh                     # Prettier + Ruff (Ruff from .venv, see below)
 ./scripts/format-all.sh --check             # What CI runs
 cd frontend && npm run lint                 # ESLint, zero warnings
@@ -58,6 +60,10 @@ cd frontend && npm run typecheck            # next typegen + tsc
 `check-local.sh` and `format-all.sh` use `.venv`, with the packages `backend/requirements-dev.txt` locks.
 Create it, and sync it after a pull that changes the lockfile:
 `uv venv .venv --python 3.13 && uv pip sync backend/requirements-dev.txt --python .venv/bin/python`.
+
+Family bot: local runs use the real bot and the family group (`.env` holds its token, key and chat id).
+Telegram lets only one process poll a bot, so `vib-bot` runs only while the prod bot is stopped.
+Design, decisions and next steps: `docs/PLAN.md` section 1.
 
 Dev ports (each project has its own block, so all run at once; BucketList's are never touched):
 frontend http://localhost:3200, backend http://localhost:8200, Postgres 5434 (`vib-db`).

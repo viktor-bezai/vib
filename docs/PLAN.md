@@ -20,8 +20,11 @@ add new sections at the end.
 
 ### Now
 
-- **Family bot, phase 1** (section 1). Viktor's setup steps in 1.5, then build 1.5 on
-  the architecture in 1.7.
+- **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
+  (#228). In review: the Telegram adapter, collector and 7-day cleanup (the PR from
+  `feat/family-bot-collector`). **Next build: the analyzer** (1.5), on the architecture in 1.7.
+- The bot runs locally against the family group (`vib-bot`, see `CLAUDE.md`). Виктор, Марина and
+  Полина are in the dev database; each one's Telegram id fills in on their first message.
 
 ---
 
@@ -171,11 +174,6 @@ Telegram group --long polling--> vib-bot container (one process)
 ### 1.5 Phase 1 (MVP)
 
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
-- [ ] **Build:** the `family_bot` app with its six models (`Memory` with its kinds, `Event` apart
-      from `Reminder`), their admin screens, and the typed bot config.
-- [ ] **Build:** the AI layer (1.7): ports, the Anthropic adapter, the catalog, the router with the
-      budget check and `AIUsage`. Then the `Messenger` port and its Telegram adapter.
-- [ ] **Build:** the collector (messages and edits), the allowlist and the 7-day cleanup.
 - [ ] **Build:** the analyzer (bursts from the database, structured output, action commands incl.
       set name, remember and forget, teach / replace / list rules, the ✍️ reaction), and the eval
       set to tune its prompt.
@@ -185,11 +183,11 @@ Telegram group --long polling--> vib-bot container (one process)
       `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` through GitHub secrets and the deploy's env generation.
       Prod gets `mem_limit: 128m` (it needs about 60-90 MB; the AI runs at Anthropic). Add its row
       to the server budget table in EnvolPrep's `docs/runbooks/new-server.md`.
-- [ ] **Build:** tests through the services, with fakes: a burst with a plan creates one reminder;
-      "moved to 6" updates it; an action naming an unknown reminder is rejected; a chat not on the
-      allowlist gets no AI call; a burst is analyzed after a restart; a reminder is never sent twice;
-      over budget means no AI call; a repeating reminder schedules its next time; messages older
-      than 7 days are deleted.
+- [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
+      with fakes). Still to cover: a burst with a plan creates one event and its reminders; "moved
+      to 6" updates it; an action naming an unknown event is rejected; a burst is analyzed after a
+      restart; a reminder is never sent twice; a repeating event schedules its next time.
+- [ ] **Build:** the `Messenger` port (send, react, mention) comes with the first step that sends.
 - [ ] **Check (2027-11-30):** the `vib-bot-prod` API key (workspace `family-bot`) expires
       2027-12-12. Create a new one, put it in the GitHub secret, deploy, then delete the old key.
 - [ ] **Check (two weeks after launch):** the spend in the Console, and the reminders in the admin:
@@ -216,36 +214,40 @@ services  (services/, actions/)        use cases: analyze a burst, send due remi
 domain    (domain/)                    plain Python: dates, repeats, action schemas
 ```
 
-Layout in `backend/`:
+Layout in `backend/` (`+` built, `.` still to build):
 
 ```
 family_bot/
-├── models/          family_member, chat_message, memory, event, reminder, ai_usage
-├── admin/           one file per model
-├── domain/          no Django, no I/O
-│   ├── actions.py        Pydantic schemas of what the AI may ask for
-│   ├── schedule.py       "tomorrow at 23:50" rules, RRULE next time
-│   └── burst.py          which messages form a burst
-├── ai/
-│   ├── ports.py          TextModel and ImageModel Protocols, Task enum, AIResult
-│   ├── providers/
-│   │   └── anthropic_text_model.py  the adapter; the only file that imports `anthropic`
-│   ├── catalog.py        ModelSpec: id, provider, capabilities, prices; read from settings
-│   ├── router.py         ModelRouter: Task -> model from the catalog, budget check, usage record
-│   └── prompts/          one versioned prompt per task, as text files
-├── actions/         command pattern: one class per action, a registry by action type
-│   ├── base.py, create_reminder.py, update_reminder.py, cancel_reminder.py, save_memory.py
-├── services/        use cases; dependencies come in as arguments
-│   ├── analyzer.py       burst -> router -> actions
-│   ├── assistant.py      answers to mentions (AI with tools)
-│   ├── reminders.py      due check, send, next repeat
-│   ├── digest.py         morning digest (no AI)
-│   └── retention.py      7-day cleanup
-├── messaging/
-│   ├── ports.py          Messenger Protocol: send, react, mention
-│   └── telegram/         python-telegram-bot adapter: handlers, allowlist, Messenger implementation
-├── config.py        typed settings for the bot (one place for env values)
-└── management/commands/run_family_bot.py   wires adapters into services, starts the loops
++ models/            family_member, chat_message, memory, event, reminder, ai_usage
++ managers/          AIUsageManager.spent_between (the budget sum)
++ admin/             one file per model; raw messages and AI usage are read-only
+  domain/            no Django, no I/O
++   incoming_message.py   IncomingMessage: a chat message, whichever messenger sent it
+.   actions.py            Pydantic schemas of what the AI may ask for
+.   schedule.py           "tomorrow at 23:50" rules, RRULE next time
+.   burst.py              which messages form a burst
+  ai/
++   ports.py              TextModel Protocol, Task enum, request/result types, typed errors
++   catalog.py            ModelSpec: id, provider, prices (facts, in code)
++   router.py             ModelRouter: Task -> model, budget check, records every billed call
++   factory.py            builds the router from BotConfig; a registry of provider adapters
++   providers/anthropic_text_model.py   the only file that imports `anthropic`
+.   prompts/              one versioned prompt per task, as text files
+.   (ImageModel Protocol and its adapter come with image generation, 1.6)
+. actions/           command pattern: one class per action, a registry by action type
+  services/          use cases; dependencies come in as arguments
++   collector.py          saves family messages and edits; ignores every other chat
++   retention.py          7-day cleanup
+.   analyzer.py           burst -> router -> actions
+.   assistant.py          answers to mentions (AI with tools)
+.   reminders.py          due check, send once, next repeat
+.   digest.py             morning digest (no AI)
+  messaging/
+.   ports.py              Messenger Protocol: send, react, mention (with the first sending service)
++   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,
+                          call_sync (sync services with a fresh DB connection)
++ config.py          BotConfig: settings read and checked once (AI routes live in settings)
++ management/commands/run_family_bot.py   starts long polling
 ```
 
 **How more models fit in later (Viktor wants images and others).**
