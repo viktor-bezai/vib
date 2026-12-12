@@ -7,6 +7,6 @@ class AnswerReply(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     reply: str | None = Field(
-        description="The answer, in Russian. Null when the message is not a question (a plan, a fact or a rule "
-        "to remember): those are saved separately and get a ✍."
+        description="The answer, in Russian. Null for a dry instruction to save or remind (it gets a ✍); "
+        "a short reaction when someone tells you something with a hook."
     )

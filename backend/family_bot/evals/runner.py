@@ -1,0 +1,219 @@
+"""Runs one eval case through the real service and grades the result in code: no second AI call to judge."""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db.models import Sum
+
+from family_bot.ai.router import ModelRouter
+from family_bot.domain.jokes import JokePolicy
+from family_bot.evals.cases import (
+    FAMILY,
+    NOW,
+    ZONE,
+    AnalyzerCase,
+    AnswerCase,
+    JokeCase,
+    Line,
+    Seeds,
+    WantEvent,
+    WantMemory,
+)
+from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, Memory, Reminder
+from family_bot.services import Assistant, BurstAnalyzer, JokeTeller
+
+CHAT = -100_000_000_001
+# Any joke is allowed by the limits, so the case tests only the model's judgment.
+_ANY_TIME = JokePolicy(max_per_day=100, min_gap_hours=0, min_messages=1, min_authors=1)
+
+
+@dataclass
+class CaseResult:
+    suite: str
+    name: str
+    problems: list[str]
+    output: list[str] = field(default_factory=list)  # What the bot sent, to read by eye.
+    cost_usd: Decimal = Decimal(0)
+
+    @property
+    def passed(self) -> bool:
+        return not self.problems
+
+
+class RecordingMessenger:
+    """Messenger that sends nothing and remembers what the bot said."""
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def send(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
+        self.sent.append(text)
+        return 1_000_000 + len(self.sent)
+
+    def react(self, chat_id: int, message_id: int, emoji: str) -> None:
+        pass
+
+
+def run_case(suite: str, case: AnalyzerCase | AnswerCase | JokeCase, router: ModelRouter) -> CaseResult:
+    _wipe()
+    members = _family()
+    _seed(case.seeds, members)
+    first_usage = AIUsage.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+    messenger = RecordingMessenger()
+    runner = _RUNNERS[suite]
+    problems = runner(case, router, messenger, members)
+    cost = AIUsage.objects.filter(pk__gt=first_usage).aggregate(total=Sum("cost_usd"))["total"] or Decimal(0)
+    return CaseResult(suite, case.name, problems, messenger.sent, cost)
+
+
+# --- Setup -----------------------------------------------------------------------------------
+
+
+def _wipe() -> None:
+    # The eval database holds nothing else (see run_evals), and AI usage stays for the eval budget.
+    for model in (Reminder, Event, Memory, Joke, ChatMessage, FamilyMember):
+        model.objects.all().delete()
+
+
+def _family() -> dict[str, FamilyMember]:
+    return {
+        name: FamilyMember.objects.create(telegram_username=username, telegram_user_id=index, display_name=name)
+        for index, (name, username) in enumerate(FAMILY.items(), start=1)
+    }
+
+
+def _seed(seeds: Seeds, members: dict[str, FamilyMember]) -> None:
+    for seed in seeds.events:
+        event = Event.objects.create(
+            chat_id=CHAT, title=seed.title, starts_on=seed.on, starts_at=seed.at, recurrence=seed.recurrence
+        )
+        event.people.set(members[name] for name in seed.people)
+    for seed in seeds.memories:
+        Memory.objects.create(kind=seed.kind, text=seed.text, about=members.get(seed.about or ""))
+
+
+def _chat(lines: tuple[Line, ...], members: dict[str, FamilyMember], first_id: int = 1) -> list[ChatMessage]:
+    return [
+        ChatMessage.objects.create(
+            chat_id=CHAT,
+            message_id=first_id + index,
+            author=members[who],
+            author_telegram_id=members[who].telegram_user_id,
+            text=text,
+            sent_at=NOW - timedelta(minutes=minutes_ago),
+        )
+        for index, (who, text, minutes_ago) in enumerate(lines)
+    ]
+
+
+# --- Suites ----------------------------------------------------------------------------------
+
+
+def _analyzer(
+    case: AnalyzerCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
+) -> list[str]:
+    _chat(case.chat, members)
+    BurstAnalyzer(router, messenger, CHAT, ZONE, clock=lambda: NOW).analyze_next_burst()
+    problems = []
+    events = list(Event.objects.filter(status=Event.Status.ACTIVE).prefetch_related("people"))
+    problems += _match("event", case.want_events, events, _event_fits, _event_text)
+    memories = list(Memory.objects.select_related("about"))
+    problems += _match("memory", case.want_memories, memories, _memory_fits, _memory_text)
+    reminders = list(Reminder.objects.filter(kind=Reminder.Kind.CUSTOM, status=Reminder.Status.PENDING))
+    problems += _match(
+        "reminder",
+        case.want_reminders,
+        reminders,
+        lambda want, got: got.due_at == want.due and _has(got.text, want.text_has),
+        lambda got: f"{got.due_at.astimezone(ZONE):%Y-%m-%d %H:%M} {got.text}",
+    )
+    for word in case.want_cancelled:
+        if not Event.objects.filter(status=Event.Status.CANCELLED, title__icontains=word).exists():
+            problems.append(f"no cancelled event with '{word}'")
+    for word in case.want_reply_has:
+        if not any(word.casefold() in text.casefold() for text in messenger.sent):
+            problems.append(f"no reply with '{word}'")
+    return problems
+
+
+def _answers(
+    case: AnswerCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
+) -> list[str]:
+    who, text = case.question
+    _chat(case.chat, members)
+    question = _chat(((who, text, 0),), members, first_id=100)[0]
+    Assistant(router, messenger, CHAT, ZONE, clock=lambda: NOW).answer(question, case.replying_to)
+    if case.silent:
+        return [f"answered, but should stay silent: {messenger.sent}"] if messenger.sent else []
+    if not messenger.sent:
+        return ["no answer"]
+    answer = messenger.sent[0]
+    problems = [f"none of {group}" for group in case.must_have if not _has(answer, group)]
+    problems += [f"matches '{pattern}'" for pattern in case.must_not if re.search(pattern, answer, re.IGNORECASE)]
+    return problems
+
+
+def _jokes(
+    case: JokeCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
+) -> list[str]:
+    burst = _chat(case.chat, members)
+    JokeTeller(router, messenger, CHAT, ZONE, policy=_ANY_TIME, clock=lambda: NOW).consider(burst)
+    if case.silent and messenger.sent:
+        return [f"joked, but should stay silent: {messenger.sent}"]
+    return []
+
+
+_RUNNERS: dict[str, Callable[..., list[str]]] = {"analyzer": _analyzer, "answers": _answers, "jokes": _jokes}
+
+
+# --- Grading ---------------------------------------------------------------------------------
+
+
+def _has(text: str, words: tuple[str, ...]) -> bool:
+    return any(word.casefold() in text.casefold() for word in words)
+
+
+def _match(kind: str, wants: tuple, got: list, fits: Callable, describe: Callable) -> list[str]:
+    """Each wanted item must match its own saved item, and nothing else may be saved."""
+    left = list(got)
+    problems = []
+    for want in wants:
+        found = next((item for item in left if fits(want, item)), None)
+        if found is None:
+            problems.append(f"missing {kind}: {want}")
+        else:
+            left.remove(found)
+    problems += [f"unexpected {kind}: {describe(item)}" for item in left]
+    return problems
+
+
+def _event_fits(want: WantEvent, got: Event) -> bool:
+    if not _has(got.title, want.title_has) or got.starts_at != want.at:
+        return False
+    if "YEARLY" in want.repeats and want.on is not None:
+        # A yearly date may be saved in any year.
+        if (got.starts_on.month, got.starts_on.day) != (want.on.month, want.on.day):
+            return False
+    elif want.on is not None and got.starts_on != want.on:
+        return False
+    if not all(part in got.recurrence for part in want.repeats) or (not want.repeats and got.recurrence):
+        return False
+    return want.people is None or {person.display_name for person in got.people.all()} == set(want.people)
+
+
+def _event_text(got: Event) -> str:
+    people = ", ".join(person.display_name for person in got.people.all())
+    return f"{got.starts_on} {got.starts_at or ''} {got.title} [{got.recurrence}] ({people})"
+
+
+def _memory_fits(want: WantMemory, got: Memory) -> bool:
+    about = got.about.display_name if got.about else None
+    return got.kind in want.kind.split("|") and _has(got.text, want.text_has) and about == want.about
+
+
+def _memory_text(got: Memory) -> str:
+    about = f" about {got.about.display_name}" if got.about else ""
+    return f"{got.kind}{about}: {got.text}"

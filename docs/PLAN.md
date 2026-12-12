@@ -23,8 +23,8 @@ add new sections at the end.
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
   (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230), jokes
   (#231), instant answers (#232), the server service (#233). **Live in the family group since
-  2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. **Next build:
-  the eval set** with an Opus / Sonnet / Haiku comparison for the analyzer (1.5), then reminders.
+  2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. The eval set
+  is built and moved the analyzer to Haiku (1.5). **Next build: reminders.**
 - The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
@@ -46,13 +46,14 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   admin, CI and deploy. It does not touch the site's code.
 - **The bot reads every message** (Telegram privacy mode off), so nobody has to tag it to save
   something. Mentions still work for questions and for sure reminders.
-- **AI: Claude Opus 5.5 for every task through the Anthropic API** (`claude-opus-5-5`, $4 / $20 per
-  million input / output tokens, cache write $5; checked 2026-12-12). Viktor chose quality over cost
-  (2026-12-12); before that the analyzer ran on Haiku 5.5 at about 1/40 of the price. Our own calls
-  with the `anthropic` SDK, no hosted agents (they bill session time on top of tokens). Effort `low`
-  for reading chat and answering, `medium` for jokes.
-  - Rough cost of the analyzer: about $0.03 a burst, most of it the cached prompt write (5.5k
-    tokens), so ~20-40 bursts a day is about $17-35 a month.
+- **AI: Claude through the Anthropic API**, the model chosen per task by the eval set
+  (`python manage.py run_evals`, 1.5). Our own calls with the `anthropic` SDK, no hosted agents (they
+  bill session time on top of tokens).
+  - **Reading chat: Haiku 5.5 at effort `medium`.** On 2026-12-12 the 13 analyzer cases gave: Opus
+    13/13, Haiku `medium` 13/13 twice, Haiku `low` 11-12/13 (it once turned "никому" into "Ане"),
+    Sonnet 12/13. Haiku costs about $0.001 a burst against Opus's $0.03 (most of it the prompt
+    cache write), so under $2 a month instead of $17-35.
+  - **Answers and jokes: Opus 5.5** (`low` and `medium`), where the family sees the quality.
   - **The model is a setting, not a choice baked into code** (`AI_ROUTES`). Going back to Haiku for
     one task is a settings change. See 1.7.
   - Not the Claude subscription login: Pro / Max is for Viktor's own use in Claude apps, not a bot.
@@ -187,7 +188,10 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
 - [ ] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
       `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
-- [ ] **Build:** the eval set to tune the analyzer's prompt (`family_bot/evals/`, see 1.7). Hand
+- [x] **Build:** the eval set: `python manage.py run_evals [--model M] [--effort E] [--only S]`,
+      cases in `family_bot/evals/cases.py`, graded in code, in its own `<db>_evals` database, billed
+      to `FAMILY_BOT_EVAL_BUDGET_USD` ($5 a month), never to the bot's budgets. Run it when a prompt
+      or model changes; grow it from real mistakes. A full run costs about $0.10. Hand
       checks on 2026-12-12 found: the model picks the right action only when `type` is the first
       field of each action; and the API rejects a schema whose compiled grammar is too large (one
       more nullable field in a nested object was enough). Keep `type` first and the schema small:
@@ -201,7 +205,8 @@ Telegram group --long polling--> vib-bot container (one process)
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
       it knows nothing, it says so lightly and offers a guess only with a basis. Something to save
-      gets no answer there; the burst saves it with a ✍.
+      gets no answer there when it is a dry instruction; something told with a hook (a pet, a
+      running joke, a nickname for the bot) gets a one-line reaction. The burst saves both with a ✍.
 - [x] **Build:** the `vib-bot` service in the prod compose file, switched last by the deploy and
       checked by a heartbeat file, with `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY` and `FAMILY_CHAT_ID`
       from GitHub secrets (docs/runbooks/deploy.md). `mem_limit: 192m`: the prod image used 124 MB
