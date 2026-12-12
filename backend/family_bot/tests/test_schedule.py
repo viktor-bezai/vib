@@ -1,22 +1,30 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from itertools import islice
 from zoneinfo import ZoneInfo
 
 from django.test import SimpleTestCase
 
-from family_bot.domain.schedule import event_soon_due, occurrences, yearly_recurrence
+from family_bot.domain.schedule import event_reminder_dues, occurrences, yearly_recurrence
 
 TORONTO = ZoneInfo("America/Toronto")
 
 
-class EventSoonDueTests(SimpleTestCase):
-    def test_a_weekly_event_already_started_today_is_next_reminded_a_week_later(self) -> None:
-        # Fridays at 17:00; it is Friday 16:30, past the 16:00 reminder.
+class EventReminderDuesTests(SimpleTestCase):
+    def test_each_offset_gets_its_own_next_time_on_a_weekly_plan(self) -> None:
+        # Fridays at 17:00; it is Friday 16:30: today's "the evening before" and "1 hour before" have passed.
         now = datetime(2026, 12, 11, 16, 30, tzinfo=TORONTO)
+        offsets = [timedelta(minutes=10), timedelta(hours=1), timedelta(hours=22)]
 
-        due = event_soon_due(date(2026, 12, 4), time(17, 0), "FREQ=WEEKLY;BYDAY=FR", now, TORONTO)
+        dues = event_reminder_dues(date(2026, 12, 4), time(17, 0), "FREQ=WEEKLY;BYDAY=FR", offsets, now, TORONTO)
 
-        self.assertEqual(due, datetime(2026, 12, 18, 16, 0, tzinfo=TORONTO))
+        self.assertEqual(
+            dues,
+            [
+                datetime(2026, 12, 11, 16, 50, tzinfo=TORONTO),
+                datetime(2026, 12, 17, 19, 0, tzinfo=TORONTO),
+                datetime(2026, 12, 18, 16, 0, tzinfo=TORONTO),
+            ],
+        )
 
 
 class YearlyRecurrenceTests(SimpleTestCase):

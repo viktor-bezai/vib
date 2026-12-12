@@ -26,8 +26,8 @@ add new sections at the end.
   2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. Since then:
   calling it by name, "бот" or "бабака" (#236); the eval set, which moved the analyzer to Haiku, and
   one-line reactions to messages with a hook (#238); it says what it cannot do yet, from the
-  `capabilities` its features declare (#240). All released (#237, #239, #241). **Next build:
-  reminders** (1.5).
+  `capabilities` its features declare (#240). All released (#237, #239, #241). **In review:
+  reminders** (1.5). **Next: the adjustable morning brief, with web search** (1.5).
 - The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
@@ -62,14 +62,23 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   - Not the Claude subscription login: Pro / Max is for Viktor's own use in Claude apps, not a bot.
   - Not OpenAI's free tokens: they are free because data sharing is on, so family messages would be
     shared with OpenAI, and they eat EnvolPrep's daily allowance.
-- **Reminders:** a morning digest at 8:00 Toronto time on the day, plus one reminder 1 hour before
-  events with a set time.
+- **Alive, not hardcoded** (Viktor, 2026-12-12). The family shapes the bot by talking to it: when
+  and how it reminds, what the morning brief holds and when it comes. Code keeps only defaults to
+  start from and guardrails (send once, budgets, caps, a plain fallback when the AI fails).
+- **Reminders:** when the analyzer saves a plan, it picks when to remind (`Event.remind_before`,
+  minutes before the start) from the family's rules and preferences; with none, 1 hour before a plan
+  with a time. Custom reminders ("напомни в 15:00 ...") tag who they are for. The AI writes each
+  reminder when it is due (`write_reminder_v1.md`); if it cannot, the saved text goes out.
+- **Morning brief** (Viktor, 2026-12-12): adjustable in the chat ("добавь погоду", "убери ...",
+  "присылай в 7:30"). It starts as the day's plans at 8:00. Weather and other items come from web
+  search.
 - **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
   Never passwords or hints to them.
 - **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
-- **Budget, per task** (Viktor, 2026-12-12): the analyzer $17, answers $3, jokes $4 a month
-  (`AI_ROUTES[...].budget_usd`), so jokes or answers can never stop plan saving. Together $24, under
-  the Console workspace limit of $25, so our own stop comes first.
+- **Budget, per task** (Viktor, 2026-12-12): the analyzer $15, answers $3, jokes $4, reminder
+  wording $2 a month (`AI_ROUTES[...].budget_usd`), so no other task can stop plan saving. Together
+  $24, under the Console workspace limit of $25, so our own stop comes first. The $2 for reminders
+  came from the analyzer, which spends under $2 on Haiku. Viktor checks real spend in a week or two.
 - **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: casual, slang, jabs,
   not afraid that someone gets a bit offended. Only these lines hold: no jokes about real pain
   (illness, a death, real fears, real money trouble), none when someone is truly upset, and the
@@ -97,7 +106,7 @@ Telegram group --long polling--> vib-bot container (one process)
                                    |- analyzer tick (every 30 s): finds bursts quiet for 2 minutes,
                                    |    one AI call per burst
                                    |- reminder tick (every 30 s): sends due reminders
-                                   '- daily jobs: morning digest, 7-day cleanup of raw messages
+                                   '- daily jobs: morning brief, 7-day cleanup of raw messages
                                          |
                                    VIB Postgres: FamilyMember, ChatMessage, Memory, Event, Reminder, AIUsage
 ```
@@ -131,8 +140,9 @@ Telegram group --long polling--> vib-bot container (one process)
 - **Each reminder is sent once.** It moves `pending -> sending -> sent` (or `failed`). The tick
   takes it with `select_for_update(skip_locked=True)` and marks it `sending` before the Telegram
   call, so a crash can never send it twice. One left in `sending` after a crash (Telegram may or may not
-  have delivered it) is marked `failed` after 10 minutes and shows in the admin; it is never resent on its
-  own.
+  have delivered it) is marked `failed` and shows in the admin; it is never resent on its own.
+  One more than 30 minutes late (the bot was down) is `skipped`: "через час" two hours late only
+  confuses. After an event's reminder, its next one is booked, so repeats keep coming.
 - **A long-running Django process.** The bot is not a request, so Django does not close stale
   database connections for it. Every tick calls `close_old_connections()`. Services stay sync; only
   the Telegram adapter is async, and it calls them through `sync_to_async`.
@@ -203,12 +213,17 @@ Telegram group --long polling--> vib-bot container (one process)
       logs it and the messages wait.
 - [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
       needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
-- [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
-      The sender declares its own `capabilities` and is passed to the Assistant in `FamilyBot.build`,
-      so answers start offering reminders with no prompt edit. Decide what to do with
-      custom reminders saved before the tick existed and already overdue (skip, do not fire late;
-      prod has one from 2026-12-12). Add eval cases for timing: "через 20 минут" sent at 13:38 must
-      be due at 13:58 (Haiku saved 14:00 in the live group), "завтра в 9", "в пятницу вечером".
+- [x] **Build:** the reminder tick (`ReminderSender`): send once, AI wording with tags, reminder
+      times from the family's rules (`remind_before`), late ones skipped (prod's overdue one from
+      2026-12-12 too). Eval cases for timing and a `reminders` suite.
+- [ ] **Build:** the morning brief, adjustable in the chat (1.2). Its time and items are data the
+      analyzer changes (new actions, like rules), "что в сводке?" lists them. At brief time one AI
+      call writes it: the day's plans (birthdays too) plus each item, with web search
+      (`web_search_20260318`, a `max_uses` cap). Its own task and budget; if the AI fails, the plans
+      go out as plain text. Check first with a real call: search results carry citations, and the
+      docs say citations cannot be combined with structured output. If so, search in one step and
+      shape the answer in a second.
+- [ ] **Build:** web search in answers too ("бот, какая завтра погода?"), with the same cap.
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
@@ -222,8 +237,7 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Do:** add the bot's row (vib-bot, 192m) to the server budget table in EnvolPrep's
       `docs/runbooks/new-server.md`.
 - [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
-      with fakes). Still to cover: a reminder is never sent twice; a repeating event schedules its
-      next time after it is sent.
+      with fakes).
 - [x] **Tags:** a plain-text `@username` in the bot's message notifies that member (checked in the
       live group 2026-12-12), so answers and reminders tag by username. A `mention` on the
       `Messenger` port is needed only for a member with no username.
@@ -241,8 +255,8 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($17 / $3 /
-      $4). Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($15 / $3 /
+      $4 / $2), and the price of web search, before the brief's budget is set. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)
@@ -297,7 +311,7 @@ family_bot/
   domain/            no Django, no I/O
 +   incoming_message.py   IncomingMessage: a chat message, whichever messenger sent it
 +   actions.py            Pydantic schemas of what the AI may ask for
-+   schedule.py           local times, RRULE next time, when the 1-hour reminder is due
++   schedule.py           local times, RRULE next time, when each reminder of an event is due
 +   burst.py              which messages form a burst
 +   jokes.py              JokePolicy: how often a joke is allowed; the AI's joke answer
   ai/
@@ -318,8 +332,8 @@ family_bot/
 +   chat_lines.py         how every prompt shows the family, memories and messages
 +   jokes.py              JokeTeller: after a read burst, maybe one joke (limits in domain/jokes.py)
 +   assistant.py          Assistant: instant answers to messages addressed to the bot
-.   reminders.py          due check, send once, next repeat
-.   digest.py             morning digest (no AI)
++   reminders.py          ReminderSender: due check, send once, AI wording, next repeat
+.   brief.py              the adjustable morning brief (web search)
   messaging/
 +   ports.py              Messenger Protocol: send, react (mention comes with reminders)
 +   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,

@@ -16,7 +16,9 @@ class CreateReminderHandler:
         due_at = local_moment(action.day, action.at, context.zone)
         if due_at <= context.now:
             raise ActionRejected("the reminder time has passed")
-        Reminder.objects.create(kind=Reminder.Kind.CUSTOM, chat_id=context.chat_id, text=text, due_at=due_at)
+        people = context.members(action.people)
+        reminder = Reminder.objects.create(kind=Reminder.Kind.CUSTOM, chat_id=context.chat_id, text=text, due_at=due_at)
+        reminder.people.set(people)
         return Outcome(saved_message_id=action.message_id)
 
 

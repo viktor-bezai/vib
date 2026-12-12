@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -19,12 +19,14 @@ from family_bot.evals.cases import (
     AnswerCase,
     JokeCase,
     Line,
+    ReminderCase,
+    SeedEvent,
     Seeds,
     WantEvent,
     WantMemory,
 )
 from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, Memory, Reminder
-from family_bot.services import Assistant, BurstAnalyzer, JokeTeller
+from family_bot.services import Assistant, BurstAnalyzer, JokeTeller, ReminderSender
 
 CHAT = -100_000_000_001
 # Cases run only in a database with this name ending: they wipe the family tables (see run_evals).
@@ -60,7 +62,7 @@ class RecordingMessenger:
         pass
 
 
-def run_case(suite: str, case: AnalyzerCase | AnswerCase | JokeCase, router: ModelRouter) -> CaseResult:
+def run_case(suite: str, case: AnalyzerCase | AnswerCase | JokeCase | ReminderCase, router: ModelRouter) -> CaseResult:
     _wipe()
     members = _family()
     _seed(case.seeds, members)
@@ -98,12 +100,22 @@ def _family() -> dict[str, FamilyMember]:
 
 def _seed(seeds: Seeds, members: dict[str, FamilyMember]) -> None:
     for seed in seeds.events:
-        event = Event.objects.create(
-            chat_id=CHAT, title=seed.title, starts_on=seed.on, starts_at=seed.at, recurrence=seed.recurrence
-        )
-        event.people.set(members[name] for name in seed.people)
+        _event(seed, members)
     for seed in seeds.memories:
         Memory.objects.create(kind=seed.kind, text=seed.text, about=members.get(seed.about or ""))
+
+
+def _event(seed: SeedEvent, members: dict[str, FamilyMember]) -> Event:
+    event = Event.objects.create(
+        chat_id=CHAT,
+        title=seed.title,
+        starts_on=seed.on,
+        starts_at=seed.at,
+        recurrence=seed.recurrence,
+        remind_before=list(seed.remind_before),
+    )
+    event.people.set(members[name] for name in seed.people)
+    return event
 
 
 def _chat(lines: tuple[Line, ...], members: dict[str, FamilyMember], first_id: int = 1) -> list[ChatMessage]:
@@ -133,13 +145,13 @@ def _analyzer(
     problems += _match("event", case.want_events, events, _event_fits, _event_text)
     memories = list(Memory.objects.select_related("about"))
     problems += _match("memory", case.want_memories, memories, _memory_fits, _memory_text)
-    reminders = list(Reminder.objects.filter(kind=Reminder.Kind.CUSTOM, status=Reminder.Status.PENDING))
+    reminders = list(Reminder.objects.pending_custom(CHAT))
     problems += _match(
         "reminder",
         case.want_reminders,
         reminders,
-        lambda want, got: got.due_at == want.due and _has(got.text, want.text_has),
-        lambda got: f"{got.due_at.astimezone(ZONE):%Y-%m-%d %H:%M} {got.text}",
+        lambda want, got: got.due_at == want.due and _has(got.text, want.text_has) and _names(got) == set(want.people),
+        lambda got: f"{got.due_at.astimezone(ZONE):%Y-%m-%d %H:%M} {got.text} ({', '.join(sorted(_names(got)))})",
     )
     for word in case.want_cancelled:
         if not Event.objects.filter(status=Event.Status.CANCELLED, title__icontains=word).exists():
@@ -157,7 +169,11 @@ def _answers(
     _chat(case.chat, members)
     question = _chat(((who, text, 0),), members, first_id=100)[0]
     # The same features as the running bot, so the answer knows what the bot can do.
-    features = (BurstAnalyzer(router, messenger, CHAT, ZONE), JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME))
+    features = (
+        BurstAnalyzer(router, messenger, CHAT, ZONE),
+        JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME),
+        ReminderSender(router, messenger, CHAT, ZONE),
+    )
     assistant = Assistant(router, messenger, CHAT, ZONE, features=features, clock=lambda: NOW)
     assistant.answer(question, case.replying_to)
     if case.silent:
@@ -180,7 +196,29 @@ def _jokes(
     return []
 
 
-_RUNNERS: dict[str, Callable[..., list[str]]] = {"analyzer": _analyzer, "answers": _answers, "jokes": _jokes}
+def _reminders(
+    case: ReminderCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
+) -> list[str]:
+    people = [members[name] for name in case.people]
+    if case.event is not None:
+        event = _event(replace(case.event, people=case.people), members)
+        reminder = Reminder.objects.create(kind=Reminder.Kind.EVENT_SOON, chat_id=CHAT, event=event, due_at=NOW)
+    else:
+        reminder = Reminder.objects.create(kind=Reminder.Kind.CUSTOM, chat_id=CHAT, text=case.text, due_at=NOW)
+        reminder.people.set(people)
+    ReminderSender(router, messenger, CHAT, ZONE, clock=lambda: NOW).send_due()
+    if not messenger.sent:
+        return ["no reminder sent"]
+    text = messenger.sent[0]
+    return [f"none of {group}" for group in case.must_have if not _has(text, group)]
+
+
+_RUNNERS: dict[str, Callable[..., list[str]]] = {
+    "analyzer": _analyzer,
+    "answers": _answers,
+    "jokes": _jokes,
+    "reminders": _reminders,
+}
 
 
 # --- Grading ---------------------------------------------------------------------------------
@@ -215,12 +253,18 @@ def _event_fits(want: WantEvent, got: Event) -> bool:
         return False
     if not all(part in got.recurrence for part in want.repeats) or (not want.repeats and got.recurrence):
         return False
-    return want.people is None or {person.display_name for person in got.people.all()} == set(want.people)
+    if not set(want.remind_includes) <= set(got.remind_before):
+        return False
+    return want.people is None or _names(got) == set(want.people)
+
+
+def _names(got: Event | Reminder) -> set[str]:
+    return {person.display_name for person in got.people.all()}
 
 
 def _event_text(got: Event) -> str:
-    people = ", ".join(person.display_name for person in got.people.all())
-    return f"{got.starts_on} {got.starts_at or ''} {got.title} [{got.recurrence}] ({people})"
+    people = ", ".join(sorted(_names(got)))
+    return f"{got.starts_on} {got.starts_at or ''} {got.title} [{got.recurrence}] remind {got.remind_before} ({people})"
 
 
 def _memory_fits(want: WantMemory, got: Memory) -> bool:

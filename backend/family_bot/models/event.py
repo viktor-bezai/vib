@@ -20,6 +20,10 @@ class Event(models.Model):
     starts_at = models.TimeField(null=True, blank=True, help_text="Empty when only the day is known.")
     recurrence = models.CharField(max_length=200, blank=True, help_text="An RRULE, empty for a one-time event.")
     people = models.ManyToManyField(FamilyMember, blank=True, related_name="events")
+    # Chosen by the AI from the family's rules; kept so each repeat books the same reminders again.
+    remind_before = models.JSONField(
+        default=list, blank=True, help_text="Minutes before the start (00:00 when there is no time) to remind."
+    )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
     created_by = models.ForeignKey(
         FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="events_created"

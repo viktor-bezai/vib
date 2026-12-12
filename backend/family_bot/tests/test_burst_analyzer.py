@@ -64,6 +64,7 @@ class BurstAnalyzerTests(TestCase):
                 at=time(17, 0),
                 repeat=None,
                 people=[self.kid.pk],
+                remind_before=[60],
             )
         )
 
@@ -77,8 +78,10 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(self.messenger.reactions, [(CHAT, 1, "✍")])
 
     def test_a_moved_event_is_updated_not_made_twice(self) -> None:
-        event = Event.objects.create(chat_id=CHAT, title="Репетиция", starts_on=TOMORROW, starts_at=time(17, 0))
-        Reminder.objects.book_event_soon(event, datetime(2026, 12, 11, 16, 0, tzinfo=TORONTO))
+        event = Event.objects.create(
+            chat_id=CHAT, title="Репетиция", starts_on=TOMORROW, starts_at=time(17, 0), remind_before=[60]
+        )
+        Reminder.objects.book_for_event(event, NOW, TORONTO)
         self._message(2, "репетицию перенесли на 18")
         self._answer(
             SaveEvent(
@@ -90,6 +93,7 @@ class BurstAnalyzerTests(TestCase):
                 at=time(18, 0),
                 repeat=None,
                 people=[self.kid.pk],
+                remind_before=[60],
             )
         )
 
