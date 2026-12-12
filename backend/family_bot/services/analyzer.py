@@ -49,12 +49,12 @@ class BurstAnalyzer:
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
 
-    def analyze_next_burst(self) -> bool:
-        """Analyzes the waiting burst if the chat is quiet. Returns whether there was one to analyze."""
+    def analyze_next_burst(self) -> list[ChatMessage]:
+        """Analyzes the waiting burst if the chat is quiet. Returns the messages read, or [] when none were."""
         burst = list(ChatMessage.objects.awaiting_analysis(self._chat_id).select_related("author")[:MAX_BURST_MESSAGES])
         now = self._clock()
         if not burst or not is_quiet(ChatMessage.objects.last_activity(self._chat_id), now):
-            return False
+            return []
 
         request = StructuredRequest(
             system=load_prompt(_PROMPT),
@@ -67,14 +67,14 @@ class BurstAnalyzer:
         except (BudgetExceeded, OutOfFunds) as error:
             # The messages wait; they are read once money is there, or deleted after 7 days.
             logger.warning("Burst not analyzed, no AI budget: %s", error)
-            return False
+            return []
         except ProviderUnavailable as error:
             logger.warning("Burst not analyzed, AI unavailable, will try again: %s", error)
-            return False
+            return []
         except AIError as error:
             # A broken or refused answer is billed, so it counts toward giving up on this burst.
             self._count_failure(burst, error)
-            return True
+            return []
 
         try:
             outcomes = self._apply(burst, analysis.actions, now)
@@ -82,9 +82,9 @@ class BurstAnalyzer:
             # A bug in a handler must not make the same burst (and its AI call) repeat forever.
             logger.exception("Burst actions failed")
             self._count_failure(burst, error)
-            return True
+            return []
         self._show(outcomes)
-        return True
+        return burst
 
     def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
         today = now.astimezone(self._zone).date()

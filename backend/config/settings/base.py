@@ -156,12 +156,16 @@ FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
 FAMILY_TIMEZONE = "America/Toronto"
 # Local settings turn this on: there the bot may talk only in a private chat, never in a group.
 FAMILY_BOT_PRIVATE_CHAT_ONLY = False
-AI_MONTHLY_BUDGET_USD = "3"
-# Which model runs each task. Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
+# Which model runs each task, and its own monthly budget in USD, so one task can never use up another's.
+# Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
 AI_ROUTES = {
-    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "low"},
-    "answer_question": {"model": "claude-haiku-5-5", "effort": "low"},
+    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "low", "budget_usd": "3"},
+    "answer_question": {"model": "claude-haiku-5-5", "effort": "low", "budget_usd": "1"},
+    # Humor is where a stronger model pays off, and joke calls are rare (FAMILY_BOT_JOKES).
+    "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "7"},
 }
+# How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
+FAMILY_BOT_JOKES = {"max_per_day": 1, "min_gap_hours": 6, "min_messages": 3, "min_authors": 2}
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
 # (no ADMINS here), so a 500 would leave no trace. Send warnings and errors to stdout for docker logs.

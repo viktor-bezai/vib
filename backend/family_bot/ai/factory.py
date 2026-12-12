@@ -35,4 +35,5 @@ def build_router(config: BotConfig) -> ModelRouter:
     for task, route in config.routes.items():
         spec = CATALOG[route.model_id]
         models[task] = _PROVIDERS[spec.provider](spec, route, config)
-    return ModelRouter(models=models, monthly_budget_usd=config.monthly_budget_usd)
+    budgets = {task: route.monthly_budget_usd for task, route in config.routes.items()}
+    return ModelRouter(models=models, budgets=budgets)

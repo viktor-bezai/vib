@@ -29,7 +29,8 @@ class ModelSpec:
         ) / _MILLION
 
 
-# Checked 2026-12-12. Haiku 5.5 costs more above 100K input tokens; our prompts stay far below that.
+# Checked 2026-12-12 (cache writes are 1.25x input). Haiku 5.5 costs more above 100K input tokens; our prompts
+# stay far below that.
 CATALOG: dict[str, ModelSpec] = {
     spec.model_id: spec
     for spec in (
@@ -40,6 +41,14 @@ CATALOG: dict[str, ModelSpec] = {
             output_price=Decimal("0.50"),
             cache_read_price=Decimal("0.01"),
             cache_write_price=Decimal("0.125"),
+        ),
+        ModelSpec(
+            model_id="claude-opus-5-5",
+            provider="anthropic",
+            input_price=Decimal("4.00"),
+            output_price=Decimal("20.00"),
+            cache_read_price=Decimal("0.20"),
+            cache_write_price=Decimal("5.00"),
         ),
     )
 }

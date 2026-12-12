@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class ModelRouter:
-    """Strategy: picks the model for each task, keeps spend under the monthly budget, records every call.
+    """Strategy: picks the model for each task, keeps each task under its own monthly budget, records every call.
 
     Services call the router with a Task and never name a model, so a model change is a settings change.
     """
@@ -30,16 +30,16 @@ class ModelRouter:
     def __init__(
         self,
         models: Mapping[Task, TextModel],
-        monthly_budget_usd: Decimal,
+        budgets: Mapping[Task, Decimal],
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
         self._models = models
-        self._monthly_budget_usd = monthly_budget_usd
+        self._budgets = budgets
         self._clock = clock
 
     def generate_structured(self, task: Task, request: StructuredRequest[OutputT]) -> StructuredResult[OutputT]:
         model = self._models[task]
-        self._check_budget()
+        self._check_budget(task)
         try:
             result = model.generate_structured(request)
         except InvalidOutput as error:
@@ -69,11 +69,12 @@ class ModelRouter:
             cost,
         )
 
-    def _check_budget(self) -> None:
+    def _check_budget(self, task: Task) -> None:
         # Calendar month in UTC, the same month the Console's spend limit uses.
         now = self._clock().astimezone(UTC)
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         next_month = (month_start + timedelta(days=32)).replace(day=1)
-        spent = AIUsage.objects.spent_between(month_start, next_month)
-        if spent >= self._monthly_budget_usd:
-            raise BudgetExceeded(f"spent ${spent} of ${self._monthly_budget_usd} this month")
+        spent = AIUsage.objects.spent_between(month_start, next_month, task=task.value)
+        budget = self._budgets[task]
+        if spent >= budget:
+            raise BudgetExceeded(f"{task.value} spent ${spent} of ${budget} this month")

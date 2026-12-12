@@ -6,8 +6,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
-
-_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+from family_bot.services.chat_lines import local_time, member_line, memory_line, message_line, section
 
 
 @dataclass(frozen=True)
@@ -26,36 +25,15 @@ class BurstSnapshot:
 
 def render(snapshot: BurstSnapshot) -> str:
     sections = [
-        f"Now: {_local(snapshot.now, snapshot.zone)} ({snapshot.zone.key})",
-        _section("Family", [_member(member) for member in snapshot.members]),
-        _section("Memories", [_memory(memory) for memory in snapshot.memories]),
-        _section("Upcoming events", [_event(event) for event in snapshot.events]),
-        _section("Pending reminders", [_reminder(reminder, snapshot.zone) for reminder in snapshot.reminders]),
-        _section("Earlier messages, already handled", [_message(m, snapshot.zone) for m in snapshot.context]),
-        _section("New messages", [_message(m, snapshot.zone, with_id=True) for m in snapshot.burst]),
+        f"Now: {local_time(snapshot.now, snapshot.zone)} ({snapshot.zone.key})",
+        section("Family", [member_line(member) for member in snapshot.members]),
+        section("Memories", [memory_line(memory) for memory in snapshot.memories]),
+        section("Upcoming events", [_event(event) for event in snapshot.events]),
+        section("Pending reminders", [_reminder(reminder, snapshot.zone) for reminder in snapshot.reminders]),
+        section("Earlier messages, already handled", [message_line(m, snapshot.zone) for m in snapshot.context]),
+        section("New messages", [message_line(m, snapshot.zone, with_id=True) for m in snapshot.burst]),
     ]
     return "\n\n".join(sections)
-
-
-def _section(title: str, lines: list[str]) -> str:
-    return f"## {title}\n" + ("\n".join(lines) if lines else "(none)")
-
-
-def _local(moment: datetime, zone: ZoneInfo) -> str:
-    local = moment.astimezone(zone)
-    return f"{local:%Y-%m-%d} {_WEEKDAYS[local.weekday()]} {local:%H:%M}"
-
-
-def _member(member: FamilyMember) -> str:
-    also = f", also called {', '.join(member.nicknames)}" if member.nicknames else ""
-    return f"- id {member.pk}: {member.display_name} (@{member.telegram_username}){also}"
-
-
-def _memory(memory: Memory) -> str:
-    about = f", about {memory.about.display_name}" if memory.about else ""
-    said_by = f", said by {memory.said_by.display_name}" if memory.said_by else ""
-    day = f" {memory.date:%Y-%m-%d}" if memory.date else ""
-    return f"- id {memory.pk} [{memory.kind}{about}{said_by}]{day} {memory.text}"
 
 
 def _event(event: Event) -> str:
@@ -66,11 +44,4 @@ def _event(event: Event) -> str:
 
 
 def _reminder(reminder: Reminder, zone: ZoneInfo) -> str:
-    return f"- id {reminder.pk}: at {_local(reminder.due_at, zone)} {reminder.text}"
-
-
-def _message(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) -> str:
-    author = message.author.display_name if message.author else "someone outside the family list"
-    edited = ", edited" if message.edited_at else ""
-    message_id = f"message {message.message_id}, " if with_id else ""
-    return f"[{message_id}{_local(message.sent_at, zone)}, {author}{edited}] {message.text}"
+    return f"- id {reminder.pk}: at {local_time(reminder.due_at, zone)} {reminder.text}"

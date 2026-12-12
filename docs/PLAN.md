@@ -21,8 +21,9 @@ add new sections at the end.
 ### Now
 
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
-  (#228), the Telegram adapter, collector and 7-day cleanup (#229). In review: the analyzer (the PR
-  from `feat/family-bot-analyzer`). **Next build: the eval set** for the analyzer's prompt (1.5).
+  (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230). In review:
+  jokes (the PR from `feat/family-bot-jokes`). **Next build: the eval set** for the analyzer's prompt
+  (1.5).
 - The bot runs only on the server, and it is not deployed yet (1.5), so it is off for now. Local
   tests use a dev bot in a private chat with Viktor (1.4).
 
@@ -60,7 +61,13 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
 - **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
   Never passwords or hints to them.
 - **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
-- **Budget:** the bot's own stop is `AI_MONTHLY_BUDGET_USD = 3`; the Console workspace limit is $5.
+- **Budget, per task** (Viktor, 2026-12-12): the analyzer $3, answers $1, jokes $7 a month
+  (`AI_ROUTES[...].budget_usd`), so jokes can never stop plan saving. The Console workspace limit is
+  about $12.
+- **Humor** (Viktor, 2026-12-12): the bot sometimes jokes, as a reply, when the conversation hands it
+  the moment: smart, dry, with an edge, never about who people are, silent when someone is upset.
+  Opus 5.5 writes jokes (humor is where a stronger model pays off); code allows at most one a day,
+  6 hours apart, after a real conversation (`FAMILY_BOT_JOKES`). The prompt is `ai/prompts/joke_v1.md`.
 - **Family:** Viktor, Marina and Polina. Their Telegram usernames and names go into the admin
   (`FamilyMember`), never into git: this repo is public.
 - **Everyone can teach the bot rules** in the chat: add, change, remove, list (see 1.4).
@@ -161,13 +168,13 @@ Telegram group --long polling--> vib-bot container (one process)
   (`Memory.source_message` is `SET_NULL`, so the fact outlives its message). The API does not train
   on our data by default. Logs carry ids, token counts and timings, never message text.
 - **Where the money comes from.** The bot uses the Console workspace `family-bot` (its own key and a
-  $5 spend limit). The organization is shared with EnvolPrep, so the bot can never use up
+  spend limit of about $12). The organization is shared with EnvolPrep, so the bot can never use up
   EnvolPrep's credit, and each one's usage shows apart. The Max plan gives a $100 promotional API
   credit, granted monthly so far; no payment method is on file. A "no credit" error from the API is
   handled like the budget stop below.
 - **Spend has a hard stop in our code too.** Every AI call writes an `AIUsage` row (task, model,
-  tokens, cost). The router refuses calls once the month passes `AI_MONTHLY_BUDGET_USD`, and the bot
-  says so once in the group. The Console spend limit is the second fence, not the only one.
+  tokens, cost). The router refuses a task's calls once its month passes the task's budget, and the
+  bot says so once in the group. The Console spend limit is the second fence, not the only one.
 - **Healthy or not, visible.** Each tick writes a heartbeat time; the container healthcheck fails if
   it is older than 2 minutes, so a frozen poller shows in `docker ps`.
 
@@ -203,6 +210,8 @@ Telegram group --long polling--> vib-bot container (one process)
       2027-12-12. Create a new one, put it in the GitHub secret, deploy, then delete the old key.
 - [ ] **Check (two weeks after launch):** the spend in the Console, and the reminders in the admin:
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
+- [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
+      family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
 
 ### 1.6 Later (only if wanted)
 
@@ -237,6 +246,7 @@ family_bot/
 +   actions.py            Pydantic schemas of what the AI may ask for
 +   schedule.py           local times, RRULE next time, when the 1-hour reminder is due
 +   burst.py              which messages form a burst
++   jokes.py              JokePolicy: how often a joke is allowed; the AI's joke answer
   ai/
 +   ports.py              TextModel Protocol, Task enum, request/result types, typed errors
 +   catalog.py            ModelSpec: id, provider, prices (facts, in code)
@@ -252,6 +262,8 @@ family_bot/
 +   analyzer.py           burst -> router -> actions
 +   burst_prompt.py       what the analyzer tells the AI about a burst
 +   memory_context.py     MemoryContext strategy: which memories the AI sees
++   chat_lines.py         how every prompt shows the family, memories and messages
++   jokes.py              JokeTeller: after a read burst, maybe one joke (limits in domain/jokes.py)
 .   assistant.py          answers to mentions (AI with tools)
 .   reminders.py          due check, send once, next repeat
 .   digest.py             morning digest (no AI)

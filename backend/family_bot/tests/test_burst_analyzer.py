@@ -27,7 +27,9 @@ class BurstAnalyzerTests(TestCase):
         self.now = NOW
 
     def _analyzer(self) -> BurstAnalyzer:
-        router = ModelRouter({Task.ANALYZE_BURST: self.model}, Decimal("3"), clock=lambda: self.now)
+        router = ModelRouter(
+            {Task.ANALYZE_BURST: self.model}, {Task.ANALYZE_BURST: Decimal("3")}, clock=lambda: self.now
+        )
         return BurstAnalyzer(router, self.messenger, CHAT, TORONTO, clock=lambda: self.now)
 
     def _message(self, message_id: int, text: str, age: timedelta = timedelta(minutes=3)) -> ChatMessage:
@@ -170,7 +172,7 @@ class BurstAnalyzerTests(TestCase):
         self.model.fail_with = InvalidOutput("cut off", USAGE, "claude-haiku-5-5")
 
         for _ in range(ChatMessage.MAX_ANALYSIS_ATTEMPTS):
-            self.assertTrue(self._analyzer().analyze_next_burst())
+            self.assertEqual(self._analyzer().analyze_next_burst(), [])
 
-        self.assertFalse(self._analyzer().analyze_next_burst())
+        self._analyzer().analyze_next_burst()
         self.assertEqual(self.model.calls, ChatMessage.MAX_ANALYSIS_ATTEMPTS)
