@@ -1,8 +1,9 @@
 import logging
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from django.db import DatabaseError
 from django.utils import timezone
 
 from family_bot.ai.ports import AIError, StructuredRequest, Task
@@ -87,13 +88,18 @@ class JokeTeller:
             logger.warning("Could not send the joke: %s", error)
             return None
         logger.info("Joke sent as a reply to message %s", answer.reply_to)
-        return Joke.objects.create(
-            chat_id=self._chat_id,
-            text=text,
-            reply_to_message_id=answer.reply_to,
-            sent_message_id=sent_message_id,
-            sent_at=now,
-        )
+        try:
+            return Joke.objects.create(
+                chat_id=self._chat_id,
+                text=text,
+                reply_to_message_id=answer.reply_to,
+                sent_message_id=sent_message_id,
+                sent_at=now,
+            )
+        except DatabaseError:
+            # The joke is out, but the limits will not see it: loud, so it is noticed in the logs.
+            logger.exception("Joke sent but not saved; the joke limits miss it")
+            return None
 
     def _render(self, burst: Sequence[ChatMessage], jokes: Sequence[Joke], now: datetime) -> str:
         burst_ids = [message.pk for message in burst]

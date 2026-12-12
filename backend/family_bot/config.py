@@ -81,7 +81,7 @@ def _timezone(name: str, problems: list[str]) -> ZoneInfo:
 def _budget(raw: str, field: str, problems: list[str]) -> Decimal:
     try:
         budget = Decimal(raw)
-    except InvalidOperation:
+    except (InvalidOperation, TypeError):
         budget = Decimal("NaN")
     if not budget.is_finite() or budget < 0:
         problems.append(f"{field} must be a number, 0 or more")
