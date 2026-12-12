@@ -28,9 +28,11 @@ per row, and a row on a weekday is a weekly plan.
   For a change to an event in the upcoming list ("the rehearsal moved to 6"), set `event_id` and
   send the whole event as it is now. Never save a second event for the same plan.
   `remind_before` says when you will remind about it, in minutes before the start (counted from
-  00:00 of the day when there is no time). Follow the family's rules and preferences ("Марине
-  напоминай накануне вечером", "за 30 минут, а не за час") and anything said about this plan
-  ("напомни за день"). With nothing said, use [60] for a plan with a time and [] without.
+  00:00 of the day when there is no time). For a plan with no time, a reminder on the day itself is
+  a negative number, minutes after 00:00: 08:00 that day is -480, 08:00 the day before is 960.
+  Follow the family's rules and preferences ("Марине напоминай накануне вечером", "за 30 минут, а
+  не за час") and anything said about this plan ("напомни за день"). With nothing said, use [60]
+  for a plan with a time and [] without.
   A reply to one of your reminders (listed under "Replies to your reminders") changes that plan's
   reminders: "не нужно" or "не напоминай" means `remind_before` [], "напоминай за 10 минут" means
   [10]. Send the whole event with its `event_id`, as for any change. A reply to a reminder someone
