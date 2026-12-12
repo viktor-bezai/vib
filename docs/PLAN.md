@@ -125,6 +125,8 @@ family_bot/
 - [ ] **Build:** answers to mentions ("@bot when is...?") from memories and reminders.
 - [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,
       `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` through GitHub secrets and the deploy's env generation.
+      Prod gets `mem_limit: 128m` (it needs about 60-90 MB; the AI runs at Anthropic). Add its row
+      to the server budget table in EnvolPrep's `docs/runbooks/new-server.md`.
 - [ ] **Build:** tests through the services: a burst with a plan creates one reminder; "moved to 6"
       updates it; a chat not on the allowlist gets no AI call; a repeating reminder schedules its
       next time; messages older than 7 days are deleted.
