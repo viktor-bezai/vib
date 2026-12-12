@@ -36,6 +36,18 @@ NO_BUDGET_NOTICE = (
 NOTICE_GAP = timedelta(hours=24)
 
 
+@dataclass(frozen=True)
+class _Applied:
+    outcomes: list[Outcome]
+    # Actions a check refused or the database could not save: the family is told, or the plan is silently lost.
+    not_done: list[Action]
+
+
+def _not_done_notice(actions: Sequence[Action]) -> str:
+    what = "; ".join(dict.fromkeys(action.summary() for action in actions))
+    return f"Не получилось записать: {what}. Скажи ещё раз, чуть по-другому."
+
+
 class BurstAnalyzer:
     """Use case: when the chat goes quiet, one AI call reads the new messages and its actions are applied.
 
@@ -126,7 +138,7 @@ class BurstAnalyzer:
         )
 
     @transaction.atomic
-    def _apply(self, burst: Sequence[ChatMessage], actions: Sequence[Action], now: datetime) -> "_Applied":
+    def _apply(self, burst: Sequence[ChatMessage], actions: Sequence[Action], now: datetime) -> _Applied:
         context = ActionContext(
             chat_id=self._chat_id, now=now, zone=self._zone, messages={m.message_id: m for m in burst}
         )
@@ -197,22 +209,10 @@ class BurstAnalyzer:
     def _say_not_done(self, actions: Sequence[Action]) -> None:
         """A plain text, not the AI's: the family must see what was not saved, even when the AI is what failed."""
         if actions:
-            self._deliver(self._messenger.send, self._chat_id, not_done_notice(actions), actions[0].message_id)
+            self._deliver(self._messenger.send, self._chat_id, _not_done_notice(actions), actions[0].message_id)
 
     def _deliver(self, send: Callable[..., object], *args: object) -> None:
         try:
             send(*args)
         except DeliveryFailed as error:
             logger.warning("Could not show an outcome in the chat: %s", error)
-
-
-@dataclass(frozen=True)
-class _Applied:
-    outcomes: list[Outcome]
-    # Actions a check refused or the database could not save: the family is told, or the plan is silently lost.
-    not_done: list[Action]
-
-
-def not_done_notice(actions: Sequence[Action]) -> str:
-    what = "; ".join(dict.fromkeys(action.summary() for action in actions))
-    return f"Не получилось записать: {what}. Скажи ещё раз, чуть по-другому."

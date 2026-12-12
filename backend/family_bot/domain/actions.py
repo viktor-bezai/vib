@@ -1,5 +1,6 @@
 """What the analyzer's AI may ask for. Its answer is parsed into these; handlers check each action again."""
 
+from abc import abstractmethod
 from datetime import date, time
 from typing import Annotated, Literal
 
@@ -7,6 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 # Structured outputs keep only a few string formats, and "time" there means "17:00:00Z". We want a local "17:00".
 LocalTime = Annotated[time, WithJsonSchema({"type": "string", "description": "24-hour HH:MM, family local time."})]
+
+
+_SUMMARY_TEXT_LENGTH = 60
+
+
+def _shortened(text: str) -> str:
+    return text if len(text) <= _SUMMARY_TEXT_LENGTH else text[: _SUMMARY_TEXT_LENGTH - 1].rstrip() + "…"
 
 
 class _Action(BaseModel):
@@ -17,9 +25,10 @@ class _Action(BaseModel):
     type: str
     message_id: int = Field(description="The id of the new message this action comes from.")
 
+    # Pydantic models are ABCs, so an action type without it cannot be built.
+    @abstractmethod
     def summary(self) -> str:
         """What it was about, in Russian, for telling the family it could not be done."""
-        raise NotImplementedError
 
 
 class Repeat(BaseModel):
@@ -98,7 +107,8 @@ class Remember(_Action):
     replaces_memory_id: int | None = Field(description="Id of an older memory of the same kind this one replaces.")
 
     def summary(self) -> str:
-        return f"«{self.text}»"
+        # Repeated in the group, so a long memory is cut to its start.
+        return f"«{_shortened(self.text)}»"
 
 
 class Forget(_Action):

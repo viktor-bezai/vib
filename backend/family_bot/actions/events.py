@@ -1,11 +1,9 @@
-from datetime import timedelta
-
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, required_text
 from family_bot.domain.actions import CancelEvent, Repeat, SaveEvent
 from family_bot.domain.schedule import (
     MAX_EVENT_REMINDERS,
     MAX_REMIND_BEFORE,
-    MAX_SAME_DAY_AFTER,
+    allowed_remind_before,
     build_recurrence,
     local_moment,
     occurrences,
@@ -35,8 +33,8 @@ def _remind_before(minutes: list[int], has_time: bool) -> list[int]:
     offsets = sorted(set(minutes))
     if len(offsets) > MAX_EVENT_REMINDERS:
         raise ActionRejected(f"at most {MAX_EVENT_REMINDERS} reminders for one event")
-    latest = 0 if has_time else -MAX_SAME_DAY_AFTER / timedelta(minutes=1)
-    if any(not latest <= offset <= MAX_REMIND_BEFORE / timedelta(minutes=1) for offset in offsets):
+    allowed = allowed_remind_before(has_time)
+    if any(offset not in allowed for offset in offsets):
         same_day = "" if has_time else ", or on the day itself up to 23:59"
         raise ActionRejected(f"a reminder must be 0 minutes to {MAX_REMIND_BEFORE.days} days before{same_day}")
     return offsets
