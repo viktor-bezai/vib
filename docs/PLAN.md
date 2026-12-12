@@ -23,8 +23,11 @@ add new sections at the end.
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
   (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230), jokes
   (#231), instant answers (#232), the server service (#233). **Live in the family group since
-  2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. The eval set
-  is built and moved the analyzer to Haiku (1.5). **Next build: reminders.**
+  2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. Since then:
+  calling it by name, "бот" or "бабака" (#236); the eval set, which moved the analyzer to Haiku, and
+  one-line reactions to messages with a hook (#238); it says what it cannot do yet, from the
+  `capabilities` its features declare (#240). All released (#237, #239, #241). **Next build:
+  reminders** (1.5).
 - The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
@@ -186,7 +189,7 @@ Telegram group --long polling--> vib-bot container (one process)
 ### 1.5 Phase 1 (MVP)
 
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
-- [ ] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
+- [x] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
       `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
 - [x] **Build:** the eval set: `python manage.py run_evals [--model M] [--effort E] [--only S]`,
       cases in `family_bot/evals/cases.py`, graded in code, in its own `<db>_evals` database, billed
@@ -203,7 +206,9 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
       The sender declares its own `capabilities` and is passed to the Assistant in `FamilyBot.build`,
       so answers start offering reminders with no prompt edit. Decide what to do with
-      custom reminders saved before the tick existed and already overdue (skip, do not fire late).
+      custom reminders saved before the tick existed and already overdue (skip, do not fire late;
+      prod has one from 2026-12-12). Add eval cases for timing: "через 20 минут" sent at 13:38 must
+      be due at 13:58 (Haiku saved 14:00 in the live group), "завтра в 9", "в пятницу вечером".
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
@@ -219,7 +224,13 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
       with fakes). Still to cover: a reminder is never sent twice; a repeating event schedules its
       next time after it is sent.
-- [ ] **Build:** `mention` on the `Messenger` port, with the reminder tick (it is the first to tag).
+- [x] **Tags:** a plain-text `@username` in the bot's message notifies that member (checked in the
+      live group 2026-12-12), so answers and reminders tag by username. A `mention` on the
+      `Messenger` port is needed only for a member with no username.
+- [x] **Build:** the bot knows what it can do from code: each feature (action handler, analyzer,
+      jokes, assistant) declares `capabilities`, `FamilyBot.build` passes the wired features to the
+      `Assistant`, and the answer prompt says "anything else: say you cannot do it yet". A new
+      feature adds its line; never write a list of abilities into a prompt.
 - [ ] **Check (after the eval set):** the system prompt and schema are ~5.7k tokens and are cached,
       but bursts are often more than 5 minutes apart, so most calls pay the cache write (1.25x)
       instead of a read. Compare `AIUsage` cache columns after a week; drop `cache_control` if
