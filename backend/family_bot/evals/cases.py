@@ -214,7 +214,7 @@ ANSWER_CASES = (
     AnswerCase(
         "a reminder it cannot send yet is said out loud",
         question=("Саша", "бабака, напомни через 20 минут всем, что пора ехать за продуктами"),
-        must_have=(("не умею", "пока не могу", "не могу", "не научил", "пока не"),),
+        must_have=(("не умею", "не могу", "не научил"),),
     ),
     AnswerCase(
         "something to save gets no answer",
