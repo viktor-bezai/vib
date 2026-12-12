@@ -211,10 +211,13 @@ swap_service() {
     return 1
 }
 
+# Marks the containers copy_out_of_image creates, so remove_leftovers finds any a killed deploy left.
+readonly COPY_LABEL=vib.static-copy
+
 # Copies one path out of an image without starting it.
 copy_out_of_image() {
     local image=$1 source=$2 target=$3 container status=0
-    container=$(docker create "$image") || return 1
+    container=$(docker create --label "$COPY_LABEL" "$image") || return 1
     docker cp --quiet "$container:$source" "$target" || status=1
     docker rm "$container" >/dev/null || true
     return "$status"
@@ -247,10 +250,13 @@ publish_static() {
     log "Published the static files of $release."
 }
 
-# A killed deploy can leave its one-off migrate container behind.
-remove_one_off_containers() {
+# A killed deploy can leave its one-off migrate container, a static copy container or the copied
+# static files behind.
+remove_leftovers() {
     docker ps --all --quiet --filter label=com.docker.compose.project=vib --filter label=com.docker.compose.oneoff=True |
         xargs -r docker rm --force >/dev/null 2>&1 || true
+    docker ps --all --quiet --filter label="$COPY_LABEL" | xargs -r docker rm --force >/dev/null 2>&1 || true
+    rm -rf "$STATE_DIR"/static.*
 }
 
 # Moves both services to a release, backend first. Stops at the first one that fails.

@@ -234,7 +234,7 @@ on_exit() {
     set +e
     trap - EXIT INT TERM
     forget_registry_login
-    remove_one_off_containers
+    remove_leftovers
     if ((status != 0)); then
         case $stage in
             prepare)
