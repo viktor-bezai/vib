@@ -39,6 +39,7 @@ class MessageCollector:
         if message.image is None or self._image_reader is None:
             return ""
         # A caption edit keeps the same picture: what was read stays, and nothing pays to read it again.
+        # Empty text means the last read failed, so an edit tries again.
         known = (
             ChatMessage.objects.filter(
                 chat_id=message.chat_id, message_id=message.message_id, image_file_id=message.image.file_id
@@ -46,7 +47,7 @@ class MessageCollector:
             .values_list("image_text", flat=True)
             .first()
         )
-        return known if known is not None else self._image_reader.read(message.image, message.text)
+        return known or self._image_reader.read(message.image, message.text)
 
     @transaction.atomic
     def _save(self, message: IncomingMessage, image_text: str) -> ChatMessage:

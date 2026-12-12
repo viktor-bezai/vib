@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 
-from family_bot.ai.ports import Task, TokenUsage
+from family_bot.ai.ports import ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain import IncomingImage, IncomingMessage
 from family_bot.domain.images import ImageReading
@@ -96,6 +96,16 @@ class PictureTests(TestCase):
         saved.refresh_from_db()
         self.assertEqual(saved.image_text, "Ср 17:00 рисование")
         self.assertIsNone(saved.analyzed_at)
+
+    def test_a_failed_read_is_tried_again_on_the_next_edit(self) -> None:
+        self.model.fail_with = ProviderUnavailable("busy")
+        saved = self.collector.record(self._picture())
+        self.model.fail_with = None
+
+        self.collector.record(self._picture(caption="расписание Лизы", edited_at=SENT))
+
+        saved.refresh_from_db()
+        self.assertEqual(saved.image_text, "Пн 16:30 плавание")
 
     def test_a_picture_too_big_for_the_ai_is_kept_unread_without_a_download(self) -> None:
         image = IncomingImage(file_id="file_1", media_type="image/png", size_bytes=20_000_000)
