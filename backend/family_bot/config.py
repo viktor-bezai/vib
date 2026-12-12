@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from family_bot.ai.catalog import CATALOG
-from family_bot.ai.ports import Task
+from family_bot.ai.ports import ROUTED_TASKS, Task
 from family_bot.domain.call_names import normalize_name
 from family_bot.domain.jokes import JokePolicy
 
@@ -34,6 +34,8 @@ class BotConfig:
     routes: Mapping[Task, Route]
     jokes: JokePolicy
     call_names: frozenset[str]
+    # What test runs may spend in a month, apart from the bot's own budgets.
+    eval_budget_usd: Decimal
 
     @classmethod
     def from_settings(cls) -> "BotConfig":
@@ -47,6 +49,7 @@ class BotConfig:
         routes = _routes(settings.AI_ROUTES, problems)
         jokes = _jokes(settings.FAMILY_BOT_JOKES, problems)
         call_names = _call_names(settings.FAMILY_BOT_CALL_NAMES, problems)
+        eval_budget = _budget(settings.FAMILY_BOT_EVAL_BUDGET_USD, "FAMILY_BOT_EVAL_BUDGET_USD", problems)
         if problems:
             local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN and DEV_FAMILY_CHAT_ID)"
             hint = local if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY else ""
@@ -59,6 +62,7 @@ class BotConfig:
             routes=routes,
             jokes=jokes,
             call_names=call_names,
+            eval_budget_usd=eval_budget,
         )
 
 
@@ -95,7 +99,7 @@ def _budget(raw: str, field: str, problems: list[str]) -> Decimal:
 
 def _routes(raw: Mapping[str, Mapping[str, str]], problems: list[str]) -> dict[Task, Route]:
     routes: dict[Task, Route] = {}
-    for task in Task:
+    for task in ROUTED_TASKS:
         route = raw.get(task.value)
         if route is None:
             problems.append(f"AI_ROUTES has no route for {task.value}")

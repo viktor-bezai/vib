@@ -1,6 +1,7 @@
 """Builds the ModelRouter from BotConfig. The one place that knows which adapter serves which provider."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from functools import cache
 
 import anthropic
@@ -37,3 +38,16 @@ def build_router(config: BotConfig) -> ModelRouter:
         models[task] = _PROVIDERS[spec.provider](spec, route, config)
     budgets = {task: route.monthly_budget_usd for task, route in config.routes.items()}
     return ModelRouter(models=models, budgets=budgets)
+
+
+def build_eval_router(config: BotConfig, model_id: str | None = None, effort: str | None = None) -> ModelRouter:
+    """The bot's routes, optionally all on one other model or effort, billed to the eval budget, not the bot's."""
+    models: dict[Task, TextModel] = {}
+    for task, route in config.routes.items():
+        if model_id is not None:
+            route = replace(route, model_id=model_id)
+        if effort is not None:
+            route = replace(route, effort=effort)
+        spec = CATALOG[route.model_id]
+        models[task] = _PROVIDERS[spec.provider](spec, route, config)
+    return ModelRouter(models=models, budgets={Task.EVAL: config.eval_budget_usd}, bill_as=Task.EVAL)

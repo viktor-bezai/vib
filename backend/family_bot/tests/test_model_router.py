@@ -62,6 +62,20 @@ class ModelRouterTests(TestCase):
 
         self.assertEqual(self.model.calls, 1)
 
+    def test_eval_runs_spend_their_own_budget_never_the_bots(self) -> None:
+        evals = ModelRouter(
+            {Task.ANALYZE_BURST: self.model}, {Task.EVAL: Decimal("5")}, clock=lambda: NOW, bill_as=Task.EVAL
+        )
+        _record("3.00", NOW)  # The analyzer's own budget is used up.
+
+        evals.generate_structured(Task.ANALYZE_BURST, REQUEST)
+        _record("5.00", NOW, task=Task.EVAL)
+
+        self.assertEqual(AIUsage.objects.filter(task=Task.EVAL).count(), 2)
+        with self.assertRaises(BudgetExceeded):
+            evals.generate_structured(Task.ANALYZE_BURST, REQUEST)
+        self.assertEqual(AIUsage.objects.filter(task=Task.ANALYZE_BURST).count(), 1)
+
     def test_a_billed_failure_counts_toward_the_budget(self) -> None:
         refused = InvalidOutput("refusal", TokenUsage(input_tokens=1_000_000, output_tokens=0), "claude-haiku-5-5")
         self.model.fail_with = refused
