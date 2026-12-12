@@ -1,0 +1,164 @@
+import logging
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from django.db import DatabaseError, transaction
+from django.db.models import F, Q
+from django.utils import timezone
+
+from family_bot.actions import ActionContext, ActionRejected, Outcome, apply_action
+from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, ProviderUnavailable, StructuredRequest, Task
+from family_bot.ai.prompts import load_prompt
+from family_bot.ai.router import ModelRouter
+from family_bot.domain.actions import Action, BurstAnalysis
+from family_bot.domain.burst import CONTEXT_MESSAGES, MAX_BURST_MESSAGES, is_quiet
+from family_bot.messaging.ports import DeliveryFailed, Messenger
+from family_bot.models import ChatMessage, Event, FamilyMember, Reminder
+from family_bot.services.burst_prompt import BurstSnapshot, render
+from family_bot.services.memory_context import AllMemories, MemoryContext
+
+logger = logging.getLogger(__name__)
+
+SAVED_REACTION = "✍"
+_PROMPT = "analyze_burst_v1"
+# Room for low-effort thinking plus a long list of actions; a typical answer is a few hundred tokens.
+_MAX_TOKENS = 4000
+
+
+class BurstAnalyzer:
+    """Use case: when the chat goes quiet, one AI call reads the new messages and its actions are applied.
+
+    All state is in the database (`ChatMessage.analyzed_at`), so a restart loses nothing. Each action is checked
+    by its handler (command pattern, actions/registry.py), and a bad one is skipped without stopping the rest.
+    """
+
+    def __init__(
+        self,
+        router: ModelRouter,
+        messenger: Messenger,
+        family_chat_id: int,
+        zone: ZoneInfo,
+        memory_context: MemoryContext | None = None,
+        clock: Callable[[], datetime] = timezone.now,
+    ) -> None:
+        self._router = router
+        self._messenger = messenger
+        self._chat_id = family_chat_id
+        self._zone = zone
+        self._memory_context = memory_context or AllMemories()
+        self._clock = clock
+
+    def analyze_next_burst(self) -> bool:
+        """Analyzes the waiting burst if the chat is quiet. Returns whether there was one to analyze."""
+        burst = list(ChatMessage.objects.awaiting_analysis(self._chat_id).select_related("author")[:MAX_BURST_MESSAGES])
+        now = self._clock()
+        if not burst or not is_quiet(ChatMessage.objects.last_activity(self._chat_id), now):
+            return False
+
+        request = StructuredRequest(
+            system=load_prompt(_PROMPT),
+            user=render(self._snapshot(burst, now)),
+            schema=BurstAnalysis,
+            max_tokens=_MAX_TOKENS,
+        )
+        try:
+            analysis = self._router.generate_structured(Task.ANALYZE_BURST, request).value
+        except (BudgetExceeded, OutOfFunds) as error:
+            # The messages wait; they are read once money is there, or deleted after 7 days.
+            logger.warning("Burst not analyzed, no AI budget: %s", error)
+            return False
+        except ProviderUnavailable as error:
+            logger.warning("Burst not analyzed, AI unavailable, will try again: %s", error)
+            return False
+        except AIError as error:
+            # A broken or refused answer is billed, so it counts toward giving up on this burst.
+            self._count_failure(burst, error)
+            return True
+
+        try:
+            outcomes = self._apply(burst, analysis.actions, now)
+        except Exception as error:
+            # A bug in a handler must not make the same burst (and its AI call) repeat forever.
+            logger.exception("Burst actions failed")
+            self._count_failure(burst, error)
+            return True
+        self._show(outcomes)
+        return True
+
+    def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
+        today = now.astimezone(self._zone).date()
+        first = burst[0]
+        earlier = (
+            ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=first.sent_at)
+            .exclude(pk__in=[message.pk for message in burst])
+            .select_related("author")
+            .order_by("-sent_at", "-message_id")[:CONTEXT_MESSAGES]
+        )
+        events = (
+            Event.objects.filter(chat_id=self._chat_id, status=Event.Status.ACTIVE)
+            .filter(Q(starts_on__gte=today) | ~Q(recurrence=""))
+            .prefetch_related("people")
+        )
+        reminders = Reminder.objects.filter(
+            chat_id=self._chat_id, kind=Reminder.Kind.CUSTOM, status=Reminder.Status.PENDING
+        )
+        return BurstSnapshot(
+            now=now,
+            zone=self._zone,
+            members=list(FamilyMember.objects.filter(is_active=True)),
+            memories=self._memory_context.memories(),
+            events=list(events),
+            reminders=list(reminders),
+            context=list(reversed(earlier)),
+            burst=burst,
+        )
+
+    @transaction.atomic
+    def _apply(self, burst: Sequence[ChatMessage], actions: Sequence[Action], now: datetime) -> list[Outcome]:
+        context = ActionContext(
+            chat_id=self._chat_id, now=now, zone=self._zone, messages={m.message_id: m for m in burst}
+        )
+        outcomes = []
+        for action in actions:
+            try:
+                # A savepoint per action, so a rejected one leaves nothing half-written.
+                with transaction.atomic():
+                    outcomes.append(apply_action(action, context))
+            except ActionRejected as reason:
+                logger.warning("Rejected %s from message %s: %s", action.type, action.message_id, reason)
+            except DatabaseError as error:
+                # The savepoint undid only this action; a constraint it breaks would break it on every retry too.
+                logger.error("Skipped %s from message %s: %s", action.type, action.message_id, type(error).__name__)
+        # A message edited during the call keeps waiting: its new text is read in the next burst.
+        read = Q()
+        for message in burst:
+            read |= Q(pk=message.pk, text=message.text)
+        ChatMessage.objects.filter(read).update(analyzed_at=now)
+        logger.info("Analyzed %d messages: %d actions, %d applied", len(burst), len(actions), len(outcomes))
+        return outcomes
+
+    def _count_failure(self, burst: Sequence[ChatMessage], error: Exception) -> None:
+        ChatMessage.objects.filter(pk__in=[message.pk for message in burst]).update(
+            analysis_attempts=F("analysis_attempts") + 1
+        )
+        attempts = max(message.analysis_attempts for message in burst) + 1
+        if attempts >= ChatMessage.MAX_ANALYSIS_ATTEMPTS:
+            logger.error("Burst of %d messages gave up after %d tries: %s", len(burst), attempts, type(error).__name__)
+        else:
+            logger.warning("Burst of %d messages failed (try %d): %s", len(burst), attempts, type(error).__name__)
+
+    def _show(self, outcomes: Sequence[Outcome]) -> None:
+        """Runs after the commit. A failed reaction or reply is logged; what was saved stays saved."""
+        saved = dict.fromkeys(o.saved_message_id for o in outcomes if o.saved_message_id is not None)
+        for message_id in saved:
+            self._deliver(self._messenger.react, self._chat_id, message_id, SAVED_REACTION)
+        for outcome in outcomes:
+            if outcome.reply:
+                self._deliver(self._messenger.send, self._chat_id, outcome.reply, outcome.reply_to)
+
+    def _deliver(self, send: Callable[..., object], *args: object) -> None:
+        try:
+            send(*args)
+        except DeliveryFailed as error:
+            logger.warning("Could not show an outcome in the chat: %s", error)

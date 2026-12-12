@@ -1,5 +1,6 @@
 from django.db import models
 
+from family_bot.managers.chat_message_manager import ChatMessageManager
 from family_bot.models.family_member import FamilyMember
 
 
@@ -19,6 +20,8 @@ class ChatMessage(models.Model):
     analyzed_at = models.DateTimeField(null=True, blank=True)
     analysis_attempts = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ChatMessageManager()
 
     class Meta:
         db_table = "family_bot_chat_messages"

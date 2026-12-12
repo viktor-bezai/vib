@@ -36,11 +36,16 @@ class BotConfig:
         """Build the config, or fail with every problem listed, so a bad deploy stops at start."""
         problems = [f"{name} is not set" for name in _REQUIRED_SECRETS if not getattr(settings, name)]
         family_chat_id = _chat_id(settings.FAMILY_CHAT_ID, problems)
+        if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY and family_chat_id < 0:
+            # Telegram gives groups negative ids and private chats the person's (positive) user id.
+            problems.append("FAMILY_CHAT_ID is a group; a local run may only use a private chat with the dev bot")
         zone = _timezone(settings.FAMILY_TIMEZONE, problems)
         budget = _budget(settings.AI_MONTHLY_BUDGET_USD, problems)
         routes = _routes(settings.AI_ROUTES, problems)
         if problems:
-            raise ImproperlyConfigured("Family bot config: " + "; ".join(problems))
+            local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN and DEV_FAMILY_CHAT_ID)"
+            hint = local if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY else ""
+            raise ImproperlyConfigured("Family bot config: " + "; ".join(problems) + hint)
         return cls(
             telegram_bot_token=settings.TELEGRAM_BOT_TOKEN,
             anthropic_api_key=settings.ANTHROPIC_API_KEY,

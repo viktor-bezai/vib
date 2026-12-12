@@ -1,0 +1,176 @@
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from django.test import TestCase
+
+from family_bot.ai.ports import InvalidOutput, Task, TokenUsage
+from family_bot.ai.router import ModelRouter
+from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, Remember, SaveEvent
+from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
+from family_bot.services import BurstAnalyzer
+from family_bot.tests.fakes import FakeMessenger, FakeTextModel
+
+CHAT = -1001
+TORONTO = ZoneInfo("America/Toronto")
+# Thursday evening; "tomorrow" is Friday 2026-12-11.
+NOW = datetime(2026, 12, 10, 20, 0, tzinfo=TORONTO)
+TOMORROW = date(2026, 12, 11)
+USAGE = TokenUsage(input_tokens=3000, output_tokens=400)
+
+
+class BurstAnalyzerTests(TestCase):
+    def setUp(self) -> None:
+        self.kid = FamilyMember.objects.create(telegram_username="kid", telegram_user_id=42, display_name="Саша")
+        self.messenger = FakeMessenger()
+        self.model = FakeTextModel(BurstAnalysis(actions=[]), USAGE)
+        self.now = NOW
+
+    def _analyzer(self) -> BurstAnalyzer:
+        router = ModelRouter({Task.ANALYZE_BURST: self.model}, Decimal("3"), clock=lambda: self.now)
+        return BurstAnalyzer(router, self.messenger, CHAT, TORONTO, clock=lambda: self.now)
+
+    def _message(self, message_id: int, text: str, age: timedelta = timedelta(minutes=3)) -> ChatMessage:
+        return ChatMessage.objects.create(
+            chat_id=CHAT, message_id=message_id, author=self.kid, author_telegram_id=42, text=text, sent_at=NOW - age
+        )
+
+    def _answer(self, *actions) -> None:
+        self.model.answer = BurstAnalysis(actions=list(actions))
+
+    def test_waits_for_a_quiet_chat_and_reads_the_burst_after_a_restart(self) -> None:
+        message = self._message(1, "завтра репетиция", age=timedelta(minutes=1))
+
+        self.assertFalse(self._analyzer().analyze_next_burst())
+        self.assertEqual(self.model.calls, 0)
+
+        self.now = NOW + timedelta(minutes=1)
+        self.assertTrue(self._analyzer().analyze_next_burst())
+        message.refresh_from_db()
+        self.assertIsNotNone(message.analyzed_at)
+        self.assertEqual(self.model.calls, 1)
+
+    def test_a_plan_becomes_one_event_with_its_reminder_and_a_reaction(self) -> None:
+        self._message(1, "Саша, завтра в 17:00 репетиция")
+        self._answer(
+            SaveEvent(
+                type="save_event",
+                message_id=1,
+                event_id=None,
+                title="Репетиция",
+                day=TOMORROW,
+                at=time(17, 0),
+                repeat=None,
+                people=[self.kid.pk],
+            )
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        event = Event.objects.get()
+        self.assertEqual(list(event.people.all()), [self.kid])
+        reminder = Reminder.objects.get()
+        self.assertEqual(reminder.event, event)
+        self.assertEqual(reminder.due_at, datetime(2026, 12, 11, 16, 0, tzinfo=TORONTO))
+        self.assertEqual(self.messenger.reactions, [(CHAT, 1, "✍")])
+
+    def test_a_moved_event_is_updated_not_made_twice(self) -> None:
+        event = Event.objects.create(chat_id=CHAT, title="Репетиция", starts_on=TOMORROW, starts_at=time(17, 0))
+        Reminder.objects.book_event_soon(event, datetime(2026, 12, 11, 16, 0, tzinfo=TORONTO))
+        self._message(2, "репетицию перенесли на 18")
+        self._answer(
+            SaveEvent(
+                type="save_event",
+                message_id=2,
+                event_id=event.pk,
+                title="Репетиция",
+                day=TOMORROW,
+                at=time(18, 0),
+                repeat=None,
+                people=[self.kid.pk],
+            )
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        event = Event.objects.get()
+        self.assertEqual(event.starts_at, time(18, 0))
+        pending = Reminder.objects.get(status=Reminder.Status.PENDING)
+        self.assertEqual(pending.due_at, datetime(2026, 12, 11, 17, 0, tzinfo=TORONTO))
+
+    def test_an_action_on_an_unknown_event_is_skipped_and_the_rest_still_apply(self) -> None:
+        message = self._message(3, "размер обуви у Саши 37, и отмени ту встречу")
+        self._answer(
+            CancelEvent(type="cancel_event", message_id=3, event_id=999),
+            Remember(
+                type="remember",
+                message_id=3,
+                kind="fact",
+                text="Размер обуви у Саши 37",
+                about=self.kid.pk,
+                day=None,
+                replaces_memory_id=None,
+            ),
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(Memory.objects.get().about, self.kid)
+        message.refresh_from_db()
+        self.assertIsNotNone(message.analyzed_at)
+
+    def test_a_new_rule_replaces_the_one_it_contradicts_and_says_so(self) -> None:
+        old = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай в 8:00")
+        self._message(4, "бот, по выходным напоминай не раньше 10")
+        self._answer(
+            Remember(
+                type="remember",
+                message_id=4,
+                kind="rule",
+                text="По выходным напоминай не раньше 10:00",
+                about=None,
+                day=None,
+                replaces_memory_id=old.pk,
+            )
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        rule = Memory.objects.get()
+        self.assertEqual(rule.said_by, self.kid)
+        self.assertEqual(
+            self.messenger.sent,
+            [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
+        )
+
+    def test_forgetting_a_birthday_also_removes_its_yearly_event(self) -> None:
+        self._message(6, "у Саши день рождения 3 марта")
+        self._answer(
+            Remember(
+                type="remember",
+                message_id=6,
+                kind="date",
+                text="День рождения Саши",
+                about=self.kid.pk,
+                day=date(2027, 3, 3),
+                replaces_memory_id=None,
+            )
+        )
+        self._analyzer().analyze_next_burst()
+        self.assertEqual(Event.objects.get().recurrence, "FREQ=YEARLY")
+
+        self._message(7, "забудь про день рождения")
+        self._answer(Forget(type="forget", message_id=7, memory_id=Memory.objects.get().pk))
+        self._analyzer().analyze_next_burst()
+
+        self.assertFalse(Event.objects.exists())
+
+    def test_a_burst_that_keeps_failing_is_given_up_after_three_tries(self) -> None:
+        self._message(5, "...")
+        self.model.fail_with = InvalidOutput("cut off", USAGE, "claude-haiku-5-5")
+
+        for _ in range(ChatMessage.MAX_ANALYSIS_ATTEMPTS):
+            self.assertTrue(self._analyzer().analyze_next_burst())
+
+        self.assertFalse(self._analyzer().analyze_next_burst())
+        self.assertEqual(self.model.calls, ChatMessage.MAX_ANALYSIS_ATTEMPTS)

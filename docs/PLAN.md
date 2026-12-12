@@ -21,10 +21,10 @@ add new sections at the end.
 ### Now
 
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
-  (#228). In review: the Telegram adapter, collector and 7-day cleanup (the PR from
-  `feat/family-bot-collector`). **Next build: the analyzer** (1.5), on the architecture in 1.7.
-- The bot runs locally against the family group (`vib-bot`, see `CLAUDE.md`). Виктор, Марина and
-  Полина are in the dev database; each one's Telegram id fills in on their first message.
+  (#228), the Telegram adapter, collector and 7-day cleanup (#229). In review: the analyzer (the PR
+  from `feat/family-bot-analyzer`). **Next build: the eval set** for the analyzer's prompt (1.5).
+- The bot runs only on the server, and it is not deployed yet (1.5), so it is off for now. Local
+  tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
 
@@ -150,10 +150,10 @@ Telegram group --long polling--> vib-bot container (one process)
   search), not the services. The data itself lives only in our database; Anthropic sees it only
   inside a call and does not train on it.
 - **Allowlist.** The bot only works in `FAMILY_CHAT_ID`. Anything else gets no reply and no AI call.
-- **Local runs use the real bot and the family group** (Viktor, 2026-12-12): it is the family's own
-  group and they know about the bot. Until launch the bot runs only locally. After launch, the prod
-  bot is stopped (with Viktor's OK) before a local run, because of the rule below. If that gets in
-  the way, a second bot added to the same group is the fix; no test group is needed.
+- **The bot runs only on the server** (Viktor, 2026-12-12). Local runs use a separate dev bot in its
+  private chat with Viktor (`DEV_TELEGRAM_BOT_TOKEN`, `DEV_FAMILY_CHAT_ID`). Local settings read only
+  these and refuse a group chat id, so a local run never reaches the family group and never competes
+  with the server's poller.
 - **One poller only.** Telegram allows one process to poll a bot (a second gets a 409). The bot is
   one container, never two; if VIB moves to blue-green slots, the bot stays outside the slots, like
   EnvolPrep's Celery workers.
@@ -174,9 +174,17 @@ Telegram group --long polling--> vib-bot container (one process)
 ### 1.5 Phase 1 (MVP)
 
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
-- [ ] **Build:** the analyzer (bursts from the database, structured output, action commands incl.
-      set name, remember and forget, teach / replace / list rules, the ✍️ reaction), and the eval
-      set to tune its prompt.
+- [ ] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
+      `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
+- [ ] **Build:** the eval set to tune the analyzer's prompt (`family_bot/evals/`, see 1.7). Hand
+      checks on 2026-12-12 found: the model picks the right action only when `type` is the first
+      field of each action; and the API rejects a schema whose compiled grammar is too large (one
+      more nullable field in a nested object was enough). Keep `type` first and the schema small:
+      check each new field with a real call.
+- [ ] **Build:** when the budget runs out, say so once in the group (1.4). Today the analyzer only
+      logs it and the messages wait.
+- [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
+      needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
 - [ ] **Build:** answers to mentions ("@bot when is...?") from memories and reminders.
 - [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,
@@ -184,10 +192,13 @@ Telegram group --long polling--> vib-bot container (one process)
       Prod gets `mem_limit: 128m` (it needs about 60-90 MB; the AI runs at Anthropic). Add its row
       to the server budget table in EnvolPrep's `docs/runbooks/new-server.md`.
 - [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
-      with fakes). Still to cover: a burst with a plan creates one event and its reminders; "moved
-      to 6" updates it; an action naming an unknown event is rejected; a burst is analyzed after a
-      restart; a reminder is never sent twice; a repeating event schedules its next time.
-- [ ] **Build:** the `Messenger` port (send, react, mention) comes with the first step that sends.
+      with fakes). Still to cover: a reminder is never sent twice; a repeating event schedules its
+      next time after it is sent.
+- [ ] **Build:** `mention` on the `Messenger` port, with the reminder tick (it is the first to tag).
+- [ ] **Check (after the eval set):** the system prompt and schema are ~5.7k tokens and are cached,
+      but bursts are often more than 5 minutes apart, so most calls pay the cache write (1.25x)
+      instead of a read. Compare `AIUsage` cache columns after a week; drop `cache_control` if
+      writes win.
 - [ ] **Check (2027-11-30):** the `vib-bot-prod` API key (workspace `family-bot`) expires
       2027-12-12. Create a new one, put it in the GitHub secret, deploy, then delete the old key.
 - [ ] **Check (two weeks after launch):** the spend in the Console, and the reminders in the admin:
@@ -219,33 +230,35 @@ Layout in `backend/` (`+` built, `.` still to build):
 ```
 family_bot/
 + models/            family_member, chat_message, memory, event, reminder, ai_usage
-+ managers/          AIUsageManager.spent_between (the budget sum)
++ managers/          the budget sum, messages waiting for analysis, booking event reminders
 + admin/             one file per model; raw messages and AI usage are read-only
   domain/            no Django, no I/O
 +   incoming_message.py   IncomingMessage: a chat message, whichever messenger sent it
-.   actions.py            Pydantic schemas of what the AI may ask for
-.   schedule.py           "tomorrow at 23:50" rules, RRULE next time
-.   burst.py              which messages form a burst
++   actions.py            Pydantic schemas of what the AI may ask for
++   schedule.py           local times, RRULE next time, when the 1-hour reminder is due
++   burst.py              which messages form a burst
   ai/
 +   ports.py              TextModel Protocol, Task enum, request/result types, typed errors
 +   catalog.py            ModelSpec: id, provider, prices (facts, in code)
 +   router.py             ModelRouter: Task -> model, budget check, records every billed call
 +   factory.py            builds the router from BotConfig; a registry of provider adapters
 +   providers/anthropic_text_model.py   the only file that imports `anthropic`
-.   prompts/              one versioned prompt per task, as text files
++   prompts/              one versioned prompt per task, as text files
 .   (ImageModel Protocol and its adapter come with image generation, 1.6)
-. actions/           command pattern: one class per action, a registry by action type
++ actions/           command pattern: one class per action, a registry by action type
   services/          use cases; dependencies come in as arguments
 +   collector.py          saves family messages and edits; ignores every other chat
 +   retention.py          7-day cleanup
-.   analyzer.py           burst -> router -> actions
++   analyzer.py           burst -> router -> actions
++   burst_prompt.py       what the analyzer tells the AI about a burst
++   memory_context.py     MemoryContext strategy: which memories the AI sees
 .   assistant.py          answers to mentions (AI with tools)
 .   reminders.py          due check, send once, next repeat
 .   digest.py             morning digest (no AI)
   messaging/
-.   ports.py              Messenger Protocol: send, react, mention (with the first sending service)
++   ports.py              Messenger Protocol: send, react (mention comes with reminders)
 +   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,
-                          call_sync (sync services with a fresh DB connection)
+                          TelegramMessenger, call_sync (sync services with a fresh DB connection)
 + config.py          BotConfig: settings read and checked once (AI routes live in settings)
 + management/commands/run_family_bot.py   starts long polling
 ```

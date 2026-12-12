@@ -2,6 +2,7 @@ from django.db import models
 
 from family_bot.models.chat_message import ChatMessage
 from family_bot.models.family_member import FamilyMember
+from family_bot.models.memory import Memory
 
 
 class Event(models.Model):
@@ -25,6 +26,8 @@ class Event(models.Model):
     source_message = models.ForeignKey(
         ChatMessage, null=True, blank=True, on_delete=models.SET_NULL, related_name="events"
     )
+    # The yearly event of a birthday or anniversary goes with its memory when that is forgotten or replaced.
+    memory = models.ForeignKey(Memory, null=True, blank=True, on_delete=models.CASCADE, related_name="events")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

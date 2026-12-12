@@ -1,5 +1,6 @@
 from django.db import models
 
+from family_bot.managers.reminder_manager import ReminderManager
 from family_bot.models.event import Event
 
 
@@ -30,6 +31,8 @@ class Reminder(models.Model):
     # The bot's own message, so a reply "не нужно" to it can find this reminder.
     sent_message_id = models.BigIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ReminderManager()
 
     class Meta:
         db_table = "family_bot_reminders"

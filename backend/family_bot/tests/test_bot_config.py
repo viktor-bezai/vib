@@ -25,3 +25,8 @@ class BotConfigTests(SimpleTestCase):
             "no route for answer_question",
         ):
             self.assertIn(problem, str(context.exception))
+
+    @override_settings(**SECRETS, FAMILY_BOT_PRIVATE_CHAT_ONLY=True)
+    def test_a_local_run_never_talks_in_a_group(self) -> None:
+        with self.assertRaisesMessage(ImproperlyConfigured, "FAMILY_CHAT_ID is a group"):
+            BotConfig.from_settings()
