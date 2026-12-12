@@ -250,6 +250,11 @@ ANALYZER_CASES = (
         want_reminders=(WantReminder(datetime(2026, 12, 11, 9, 0, tzinfo=ZONE), ("чеснок",), ("Саша",)),),
     ),
     AnalyzerCase(
+        "a plan with no time is reminded of on its own morning too",
+        chat=(("Аня", "в понедельник у Лизы в школе день пижам, напомни в 8 утра накануне и в сам день", 4),),
+        want_events=(WantEvent(("пижам",), date(2026, 12, 14), None, people=("Лиза",), remind_exact=(-480, 960)),),
+    ),
+    AnalyzerCase(
         "a part of the day gets the usual hour",
         chat=(("Саша", "бот, напомни в пятницу вечером позвонить бабушке", 3),),
         want_reminders=(WantReminder(datetime(2026, 12, 11, 19, 0, tzinfo=ZONE), ("бабушк",), ("Саша",)),),

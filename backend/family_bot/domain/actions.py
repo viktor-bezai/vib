@@ -1,5 +1,6 @@
 """What the analyzer's AI may ask for. Its answer is parsed into these; handlers check each action again."""
 
+from abc import abstractmethod
 from datetime import date, time
 from typing import Annotated, Literal
 
@@ -9,6 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 LocalTime = Annotated[time, WithJsonSchema({"type": "string", "description": "24-hour HH:MM, family local time."})]
 
 
+_SUMMARY_TEXT_LENGTH = 60
+
+
+def _shortened(text: str) -> str:
+    return text if len(text) <= _SUMMARY_TEXT_LENGTH else text[: _SUMMARY_TEXT_LENGTH - 1].rstrip() + "…"
+
+
 class _Action(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -16,6 +24,11 @@ class _Action(BaseModel):
     # should say which action it means before it writes the action's fields.
     type: str
     message_id: int = Field(description="The id of the new message this action comes from.")
+
+    # Pydantic models are ABCs, so an action type without it cannot be built.
+    @abstractmethod
+    def summary(self) -> str:
+        """What it was about, in Russian, for telling the family it could not be done."""
 
 
 class Repeat(BaseModel):
@@ -41,9 +54,13 @@ class SaveEvent(_Action):
     repeat: Repeat | None = Field(description="How it repeats, or null for a one-time event.")
     people: list[int] = Field(description="Ids of the family members it is for.")
     remind_before: list[int] = Field(
-        description="When to remind, in minutes before the start (before 00:00 of the day when there is no time). "
+        description="When to remind, in minutes before the start (before 00:00 of the day when there is no time; "
+        "then a negative number is that many minutes after 00:00 on the day itself, -480 for 08:00). "
         "Follow the family's rules and preferences; with none, [60] for a plan with a time and [] without."
     )
+
+    def summary(self) -> str:
+        return f"план «{self.title}» на {self.day:%d.%m}"
 
 
 class CancelEvent(_Action):
@@ -51,6 +68,9 @@ class CancelEvent(_Action):
 
     type: Literal["cancel_event"]
     event_id: int
+
+    def summary(self) -> str:
+        return "отмена плана"
 
 
 class CreateReminder(_Action):
@@ -62,12 +82,18 @@ class CreateReminder(_Action):
     day: date
     at: LocalTime
 
+    def summary(self) -> str:
+        return f"напоминание «{self.text}» на {self.day:%d.%m} в {self.at:%H:%M}"
+
 
 class CancelReminder(_Action):
     """A pending reminder is not needed any more."""
 
     type: Literal["cancel_reminder"]
     reminder_id: int
+
+    def summary(self) -> str:
+        return "отмена напоминания"
 
 
 class Remember(_Action):
@@ -80,6 +106,10 @@ class Remember(_Action):
     day: date | None = Field(description="Only for the date kind: the date itself. Null otherwise.")
     replaces_memory_id: int | None = Field(description="Id of an older memory of the same kind this one replaces.")
 
+    def summary(self) -> str:
+        # Repeated in the group, so a long memory is cut to its start.
+        return f"«{_shortened(self.text)}»"
+
 
 class Forget(_Action):
     """Someone asks to forget something the bot remembers."""
@@ -87,12 +117,18 @@ class Forget(_Action):
     type: Literal["forget"]
     memory_id: int
 
+    def summary(self) -> str:
+        return "просьба забыть"
+
 
 class SetName(_Action):
     """The author asks to be called another name ("зови меня Саша"). It always renames the author."""
 
     type: Literal["set_name"]
     name: str
+
+    def summary(self) -> str:
+        return f"новое имя «{self.name}»"
 
 
 class AddNickname(_Action):
@@ -102,11 +138,17 @@ class AddNickname(_Action):
     member_id: int
     nickname: str
 
+    def summary(self) -> str:
+        return f"прозвище «{self.nickname}»"
+
 
 class ListRules(_Action):
     """Someone asks which rules the bot has."""
 
     type: Literal["list_rules"]
+
+    def summary(self) -> str:
+        return "список правил"
 
 
 Action = Annotated[

@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -33,6 +34,18 @@ NO_BUDGET_NOTICE = (
 )
 # Once a day is enough to be noticed, and not so often that it fills the chat.
 NOTICE_GAP = timedelta(hours=24)
+
+
+@dataclass(frozen=True)
+class _Applied:
+    outcomes: list[Outcome]
+    # Actions a check refused or the database could not save: the family is told, or the plan is silently lost.
+    not_done: list[Action]
+
+
+def _not_done_notice(actions: Sequence[Action]) -> str:
+    what = "; ".join(dict.fromkeys(action.summary() for action in actions))
+    return f"Не получилось записать: {what}. Скажи ещё раз, чуть по-другому."
 
 
 class BurstAnalyzer:
@@ -93,13 +106,14 @@ class BurstAnalyzer:
             return []
 
         try:
-            outcomes = self._apply(burst, analysis.actions, now)
+            applied = self._apply(burst, analysis.actions, now)
         except Exception as error:
             # A bug in a handler must not make the same burst (and its AI call) repeat forever.
             logger.exception("Burst actions failed")
             self._count_failure(burst, error)
             return []
-        self._show(outcomes)
+        self._show(applied.outcomes)
+        self._say_not_done(applied.not_done)
         return burst
 
     def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
@@ -124,11 +138,12 @@ class BurstAnalyzer:
         )
 
     @transaction.atomic
-    def _apply(self, burst: Sequence[ChatMessage], actions: Sequence[Action], now: datetime) -> list[Outcome]:
+    def _apply(self, burst: Sequence[ChatMessage], actions: Sequence[Action], now: datetime) -> _Applied:
         context = ActionContext(
             chat_id=self._chat_id, now=now, zone=self._zone, messages={m.message_id: m for m in burst}
         )
         outcomes = []
+        not_done: list[Action] = []
         for action in actions:
             try:
                 # A savepoint per action, so a rejected one leaves nothing half-written.
@@ -136,16 +151,18 @@ class BurstAnalyzer:
                     outcomes.append(apply_action(action, context))
             except ActionRejected as reason:
                 logger.warning("Rejected %s from message %s: %s", action.type, action.message_id, reason)
+                not_done.append(action)
             except DatabaseError as error:
                 # The savepoint undid only this action; a constraint it breaks would break it on every retry too.
                 logger.error("Skipped %s from message %s: %s", action.type, action.message_id, type(error).__name__)
+                not_done.append(action)
         # A message edited during the call keeps waiting: its new text is read in the next burst.
         read = Q()
         for message in burst:
             read |= Q(pk=message.pk, text=message.text)
         ChatMessage.objects.filter(read).update(analyzed_at=now)
         logger.info("Analyzed %d messages: %d actions, %d applied", len(burst), len(actions), len(outcomes))
-        return outcomes
+        return _Applied(outcomes, not_done)
 
     def _say_no_budget(self, now: datetime) -> None:
         """Tells the family once a day. The bot's own messages are kept, so a restart does not say it again."""
@@ -188,6 +205,11 @@ class BurstAnalyzer:
             if outcome.reply:
                 text = self._confirmations.write(outcome.reply, answered.get(outcome.reply_to))
                 self._deliver(self._messenger.send, self._chat_id, text, outcome.reply_to)
+
+    def _say_not_done(self, actions: Sequence[Action]) -> None:
+        """A plain text, not the AI's: the family must see what was not saved, even when the AI is what failed."""
+        if actions:
+            self._deliver(self._messenger.send, self._chat_id, _not_done_notice(actions), actions[0].message_id)
 
     def _deliver(self, send: Callable[..., object], *args: object) -> None:
         try:
