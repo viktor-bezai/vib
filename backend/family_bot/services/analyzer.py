@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import DatabaseError, transaction
@@ -25,6 +25,13 @@ SAVED_REACTION = "✍"
 _PROMPT = "analyze_burst_v1"
 # Room for low-effort thinking plus a long list of actions; a typical answer is a few hundred tokens.
 _MAX_TOKENS = 4000
+# A fixed text: the AI is what is missing. Messages wait 7 days, so plans said now can still be read later.
+NO_BUDGET_NOTICE = (
+    "Деньги на ИИ закончились, так что новые планы из чата пока не сохраняю. "
+    "Сообщения подожду неделю: если деньги появятся, прочитаю их. Напоминания о старых планах придут."
+)
+# Once a day is enough to be noticed, and not so often that it fills the chat.
+NOTICE_GAP = timedelta(hours=24)
 
 
 class BurstAnalyzer:
@@ -72,6 +79,7 @@ class BurstAnalyzer:
         except (BudgetExceeded, OutOfFunds) as error:
             # The messages wait; they are read once money is there, or deleted after 7 days.
             logger.warning("Burst not analyzed, no AI budget: %s", error)
+            self._say_no_budget(now)
             return []
         except ProviderUnavailable as error:
             logger.warning("Burst not analyzed, AI unavailable, will try again: %s", error)
@@ -135,6 +143,25 @@ class BurstAnalyzer:
         ChatMessage.objects.filter(read).update(analyzed_at=now)
         logger.info("Analyzed %d messages: %d actions, %d applied", len(burst), len(actions), len(outcomes))
         return outcomes
+
+    def _say_no_budget(self, now: datetime) -> None:
+        """Tells the family once a day. The bot's own messages are kept, so a restart does not say it again."""
+        # The text is the key: after a change of wording, the new text goes out once more, which is fine.
+        said = ChatMessage.objects.filter(
+            chat_id=self._chat_id, from_bot=True, text=NO_BUDGET_NOTICE, sent_at__gte=now - NOTICE_GAP
+        )
+        if said.exists():
+            return
+        try:
+            sent_id = self._messenger.send(self._chat_id, NO_BUDGET_NOTICE)
+        except DeliveryFailed as error:
+            logger.warning("Could not say the budget is out: %s", error)
+            return
+        try:
+            ChatMessage.objects.record_bot_message(self._chat_id, sent_id, NO_BUDGET_NOTICE, now)
+        except DatabaseError:
+            # Said but not kept, so it may be said again on the next tick: loud, so it is noticed.
+            logger.exception("Budget notice sent but not saved")
 
     def _count_failure(self, burst: Sequence[ChatMessage], error: Exception) -> None:
         ChatMessage.objects.filter(pk__in=[message.pk for message in burst]).update(
