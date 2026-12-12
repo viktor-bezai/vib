@@ -337,6 +337,17 @@ ANSWER_CASES = (
         must_not=(r"-?\d+\s*°",),
     ),
     AnswerCase(
+        # Prod 2026-12-12: the plans were refused, and the bot still promised a reminder on the 15th.
+        "a reminder asked for in the chat but not saved is not promised",
+        question=("Саша", "бот, когда ты напомнишь про дни пижам и шапок?"),
+        chat=(
+            ("Саша", "у Лизы в школе: в понедельник день пижам, во вторник день шапок", 6),
+            ("Саша", "напоминай про такие дни утром накануне и в сам день", 5),
+        ),
+        must_have=(("не запис", "не сохран", "ничего", "пуст", "повтори", "ещё раз"),),
+        must_not=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b"),
+    ),
+    AnswerCase(
         "something to save gets no answer",
         question=("Аня", "бот, запомни: у Лизы размер обуви 36"),
         silent=True,
