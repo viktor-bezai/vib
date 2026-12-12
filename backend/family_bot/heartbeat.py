@@ -16,6 +16,11 @@ def beat() -> None:
     HEARTBEAT_FILE.touch()
 
 
+def clear() -> None:
+    """At start: a restarted container keeps its files, and an old beat must not vouch for a new process."""
+    HEARTBEAT_FILE.unlink(missing_ok=True)
+
+
 def is_alive() -> bool:
     try:
         return time.time() - HEARTBEAT_FILE.stat().st_mtime < MAX_AGE_SECONDS

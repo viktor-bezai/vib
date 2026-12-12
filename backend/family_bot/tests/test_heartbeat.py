@@ -22,3 +22,7 @@ class HeartbeatTests(SimpleTestCase):
             stale = time.time() - heartbeat.MAX_AGE_SECONDS - 1
             os.utime(heartbeat.HEARTBEAT_FILE, (stale, stale))
             self.assertFalse(heartbeat.is_alive())
+
+            heartbeat.beat()
+            heartbeat.clear()
+            self.assertFalse(heartbeat.is_alive())
