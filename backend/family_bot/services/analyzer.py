@@ -14,7 +14,7 @@ from family_bot.ai.router import ModelRouter
 from family_bot.domain.actions import Action, BurstAnalysis
 from family_bot.domain.burst import CONTEXT_MESSAGES, MAX_BURST_MESSAGES, is_quiet
 from family_bot.messaging.ports import DeliveryFailed, Messenger
-from family_bot.models import ChatMessage
+from family_bot.models import ChatMessage, Reminder
 from family_bot.services.burst_prompt import BurstSnapshot, render
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
@@ -98,10 +98,13 @@ class BurstAnalyzer:
             .select_related("author")
             .order_by("-sent_at", "-message_id")[:CONTEXT_MESSAGES]
         )
+        replies = {m.reply_to_message_id: m.message_id for m in burst if m.reply_to_message_id}
+        replied = {replies[r.sent_message_id]: r for r in Reminder.objects.sent_as(self._chat_id, replies)}
         return BurstSnapshot(
             state=FamilyState.load(self._chat_id, now, self._zone, self._memory_context),
             context=list(reversed(earlier)),
             burst=burst,
+            replied_reminders=replied,
         )
 
     @transaction.atomic
