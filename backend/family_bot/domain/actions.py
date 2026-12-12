@@ -18,25 +18,28 @@ class _Action(BaseModel):
     message_id: int = Field(description="The id of the new message this action comes from.")
 
 
-class _EventDetails(_Action):
+class Repeat(BaseModel):
+    """How a plan repeats. Code builds the RRULE from this, so no rule can be one that never happens."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    every: Literal["day", "week", "month", "year"]
+    interval: int = Field(description="1 for every week, 2 for every other week, and so on.")
+    # Plain strings, checked in code. The API compiles the schema into a grammar with a size limit; keep it small.
+    weekdays: list[str] | None = Field(description="Only for weekly plans on set days: MO TU WE TH FR SA SU.")
+    until: date | None = Field(description="The last day it can happen, or null when it has no end.")
+
+
+class SaveEvent(_Action):
+    """A clear plan with a day, new or changed. Carries the whole event as it is now, not only the changed part."""
+
+    type: Literal["save_event"]
+    event_id: int | None = Field(description="Id of the upcoming event this changes, or null for a new plan.")
     title: str = Field(description="Short, in Russian, for example 'Репетиция у Саши'.")
     day: date = Field(description="The first day it happens.")
     at: LocalTime | None = Field(description="Start time, or null when only the day is known.")
-    recurrence: str | None = Field(description="An RRULE such as FREQ=WEEKLY;BYDAY=MO, or null for a one-time event.")
+    repeat: Repeat | None = Field(description="How it repeats, or null for a one-time event.")
     people: list[int] = Field(description="Ids of the family members it is for.")
-
-
-class CreateEvent(_EventDetails):
-    """A clear plan with a day that is not in the upcoming events yet."""
-
-    type: Literal["create_event"]
-
-
-class UpdateEvent(_EventDetails):
-    """A change to an upcoming event. Carries the whole event as it is now, not only the changed part."""
-
-    type: Literal["update_event"]
-    event_id: int
 
 
 class CancelEvent(_Action):
@@ -102,16 +105,7 @@ class ListRules(_Action):
 
 
 Action = Annotated[
-    CreateEvent
-    | UpdateEvent
-    | CancelEvent
-    | CreateReminder
-    | CancelReminder
-    | Remember
-    | Forget
-    | SetName
-    | AddNickname
-    | ListRules,
+    SaveEvent | CancelEvent | CreateReminder | CancelReminder | Remember | Forget | SetName | AddNickname | ListRules,
     Field(discriminator="type"),
 ]
 

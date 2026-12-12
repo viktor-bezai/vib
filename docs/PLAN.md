@@ -23,8 +23,8 @@ add new sections at the end.
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
   (#228), the Telegram adapter, collector and 7-day cleanup (#229). In review: the analyzer (the PR
   from `feat/family-bot-analyzer`). **Next build: the eval set** for the analyzer's prompt (1.5).
-- The bot runs locally against the family group (`vib-bot`, see `CLAUDE.md`). Виктор, Марина and
-  Полина are in the dev database; each one's Telegram id fills in on their first message.
+- The bot runs only on the server, and it is not deployed yet (1.5), so it is off for now. Local
+  tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
 
@@ -150,10 +150,10 @@ Telegram group --long polling--> vib-bot container (one process)
   search), not the services. The data itself lives only in our database; Anthropic sees it only
   inside a call and does not train on it.
 - **Allowlist.** The bot only works in `FAMILY_CHAT_ID`. Anything else gets no reply and no AI call.
-- **Local runs use the real bot and the family group** (Viktor, 2026-12-12): it is the family's own
-  group and they know about the bot. Until launch the bot runs only locally. After launch, the prod
-  bot is stopped (with Viktor's OK) before a local run, because of the rule below. If that gets in
-  the way, a second bot added to the same group is the fix; no test group is needed.
+- **The bot runs only on the server** (Viktor, 2026-12-12). Local runs use a separate dev bot in its
+  private chat with Viktor (`DEV_TELEGRAM_BOT_TOKEN`, `DEV_FAMILY_CHAT_ID`). Local settings read only
+  these and refuse a group chat id, so a local run never reaches the family group and never competes
+  with the server's poller.
 - **One poller only.** Telegram allows one process to poll a bot (a second gets a 409). The bot is
   one container, never two; if VIB moves to blue-green slots, the bot stays outside the slots, like
   EnvolPrep's Celery workers.
@@ -174,15 +174,17 @@ Telegram group --long polling--> vib-bot container (one process)
 ### 1.5 Phase 1 (MVP)
 
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
-- [ ] **Build:** the eval set to tune the analyzer's prompt (`family_bot/evals/`, see 1.7). A
-      hand check on 2026-12-12 found the model picks the right action only when `type` is the first
-      field of each action; keep it first.
+- [ ] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
+      `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
+- [ ] **Build:** the eval set to tune the analyzer's prompt (`family_bot/evals/`, see 1.7). Hand
+      checks on 2026-12-12 found: the model picks the right action only when `type` is the first
+      field of each action; and the API rejects a schema whose compiled grammar is too large (one
+      more nullable field in a nested object was enough). Keep `type` first and the schema small:
+      check each new field with a real call.
 - [ ] **Build:** when the budget runs out, say so once in the group (1.4). Today the analyzer only
       logs it and the messages wait.
 - [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
       needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
-- [ ] **Build:** forgetting or replacing a `date` memory relies on the prompt to cancel its yearly
-      event too. Link the two (a `Memory` -> `Event` key) if the eval set shows it gets missed.
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
 - [ ] **Build:** answers to mentions ("@bot when is...?") from memories and reminders.
 - [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,

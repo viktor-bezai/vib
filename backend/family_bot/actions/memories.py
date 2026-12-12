@@ -1,5 +1,3 @@
-from datetime import date
-
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, required_text
 from family_bot.domain.actions import Forget, ListRules, Remember
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory
@@ -21,13 +19,13 @@ class RememberHandler:
         about = context.member(action.about) if action.about is not None else None
         replaced = self._replaced(action, kind)
 
-        Memory.objects.create(
+        memory = Memory.objects.create(
             kind=kind, text=text, date=action.day, about=about, said_by=source.author, source_message=source
         )
         if replaced is not None:
             replaced.delete()
         if kind == Memory.Kind.DATE:
-            self._add_yearly_event(action.day, text, about, source, context)
+            self._add_yearly_event(memory, about, source, context)
 
         if kind != Memory.Kind.RULE:
             return Outcome(saved_message_id=action.message_id)
@@ -46,14 +44,15 @@ class RememberHandler:
         return replaced
 
     def _add_yearly_event(
-        self, day: date, text: str, about: FamilyMember | None, source: ChatMessage, context: ActionContext
+        self, memory: Memory, about: FamilyMember | None, source: ChatMessage, context: ActionContext
     ) -> None:
         """A birthday or anniversary also lands in the morning digest every year."""
         event = Event.objects.create(
             chat_id=context.chat_id,
-            title=text[:_EVENT_TITLE_MAX],
-            starts_on=day,
+            title=memory.text[:_EVENT_TITLE_MAX],
+            starts_on=memory.date,
             recurrence=_YEARLY,
+            memory=memory,
             created_by=source.author,
             source_message=source,
         )

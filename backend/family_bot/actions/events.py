@@ -1,6 +1,6 @@
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, required_text
-from family_bot.domain.actions import CancelEvent, CreateEvent, UpdateEvent
-from family_bot.domain.schedule import event_soon_due, is_valid_recurrence, local_moment, occurrences
+from family_bot.domain.actions import CancelEvent, Repeat, SaveEvent
+from family_bot.domain.schedule import build_recurrence, event_soon_due, local_moment, occurrences
 from family_bot.models import Event, Reminder
 
 _TITLE_MAX = Event._meta.get_field("title").max_length
@@ -13,12 +13,19 @@ def _active_event(event_id: int, context: ActionContext) -> Event:
     return event
 
 
-def _save(event: Event, action: CreateEvent | UpdateEvent, context: ActionContext) -> Outcome:
-    """Checks the details, saves them and books the 1-hour reminder. Shared by create and update."""
+def _recurrence(repeat: Repeat | None) -> str:
+    if repeat is None:
+        return ""
+    try:
+        return build_recurrence(repeat.every, repeat.interval, repeat.weekdays or [], repeat.until)
+    except ValueError as error:
+        raise ActionRejected(str(error)) from error
+
+
+def _save(event: Event, action: SaveEvent, context: ActionContext) -> Outcome:
+    """Checks the details, saves them and books the 1-hour reminder."""
     title = required_text(action.title, "title", _TITLE_MAX)
-    recurrence = action.recurrence or ""
-    if recurrence and not is_valid_recurrence(recurrence):
-        raise ActionRejected("the recurrence is not a valid RRULE")
+    recurrence = _recurrence(action.repeat)
     if next(occurrences(action.day, recurrence, context.today), None) is None:
         raise ActionRejected("the event never happens from today on")
     if action.at and not recurrence and local_moment(action.day, action.at, context.zone) <= context.now:
@@ -36,19 +43,16 @@ def _save(event: Event, action: CreateEvent | UpdateEvent, context: ActionContex
     return Outcome(saved_message_id=action.message_id)
 
 
-class CreateEventHandler:
-    def apply(self, action: CreateEvent, context: ActionContext) -> Outcome:
+class SaveEventHandler:
+    """Creates a plan, or changes the same event ("moved to 6"), so the family never gets two reminders."""
+
+    def apply(self, action: SaveEvent, context: ActionContext) -> Outcome:
         source = context.source(action.message_id)
-        event = Event(chat_id=context.chat_id, created_by=source.author, source_message=source)
+        if action.event_id is None:
+            event = Event(chat_id=context.chat_id, created_by=source.author, source_message=source)
+        else:
+            event = _active_event(action.event_id, context)
         return _save(event, action, context)
-
-
-class UpdateEventHandler:
-    """Applies "the rehearsal moved to 6" to the same event, so the family never gets two reminders."""
-
-    def apply(self, action: UpdateEvent, context: ActionContext) -> Outcome:
-        context.source(action.message_id)
-        return _save(_active_event(action.event_id, context), action, context)
 
 
 class CancelEventHandler:

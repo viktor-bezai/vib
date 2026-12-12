@@ -1,5 +1,5 @@
 from family_bot.actions.base import ActionContext, ActionHandler, Outcome
-from family_bot.actions.events import CancelEventHandler, CreateEventHandler, UpdateEventHandler
+from family_bot.actions.events import CancelEventHandler, SaveEventHandler
 from family_bot.actions.members import AddNicknameHandler, SetNameHandler
 from family_bot.actions.memories import ForgetHandler, ListRulesHandler, RememberHandler
 from family_bot.actions.reminders import CancelReminderHandler, CreateReminderHandler
@@ -8,19 +8,17 @@ from family_bot.domain.actions import (
     AddNickname,
     CancelEvent,
     CancelReminder,
-    CreateEvent,
     CreateReminder,
     Forget,
     ListRules,
     Remember,
+    SaveEvent,
     SetName,
-    UpdateEvent,
 )
 
 # Registry: a new action is one schema in domain/actions.py, one handler and one line here.
 HANDLERS: dict[type, ActionHandler] = {
-    CreateEvent: CreateEventHandler(),
-    UpdateEvent: UpdateEventHandler(),
+    SaveEvent: SaveEventHandler(),
     CancelEvent: CancelEventHandler(),
     CreateReminder: CreateReminderHandler(),
     CancelReminder: CancelReminderHandler(),

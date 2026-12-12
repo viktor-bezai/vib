@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from family_bot.ai.ports import InvalidOutput, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.actions import BurstAnalysis, CancelEvent, CreateEvent, Remember, UpdateEvent
+from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, Remember, SaveEvent
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
 from family_bot.services import BurstAnalyzer
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
@@ -53,13 +53,14 @@ class BurstAnalyzerTests(TestCase):
     def test_a_plan_becomes_one_event_with_its_reminder_and_a_reaction(self) -> None:
         self._message(1, "Саша, завтра в 17:00 репетиция")
         self._answer(
-            CreateEvent(
-                type="create_event",
+            SaveEvent(
+                type="save_event",
                 message_id=1,
+                event_id=None,
                 title="Репетиция",
                 day=TOMORROW,
                 at=time(17, 0),
-                recurrence=None,
+                repeat=None,
                 people=[self.kid.pk],
             )
         )
@@ -78,14 +79,14 @@ class BurstAnalyzerTests(TestCase):
         Reminder.objects.book_event_soon(event, datetime(2026, 12, 11, 16, 0, tzinfo=TORONTO))
         self._message(2, "репетицию перенесли на 18")
         self._answer(
-            UpdateEvent(
-                type="update_event",
+            SaveEvent(
+                type="save_event",
                 message_id=2,
                 event_id=event.pk,
                 title="Репетиция",
                 day=TOMORROW,
                 at=time(18, 0),
-                recurrence=None,
+                repeat=None,
                 people=[self.kid.pk],
             )
         )
@@ -141,6 +142,28 @@ class BurstAnalyzerTests(TestCase):
             self.messenger.sent,
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
         )
+
+    def test_forgetting_a_birthday_also_removes_its_yearly_event(self) -> None:
+        self._message(6, "у Саши день рождения 3 марта")
+        self._answer(
+            Remember(
+                type="remember",
+                message_id=6,
+                kind="date",
+                text="День рождения Саши",
+                about=self.kid.pk,
+                day=date(2027, 3, 3),
+                replaces_memory_id=None,
+            )
+        )
+        self._analyzer().analyze_next_burst()
+        self.assertEqual(Event.objects.get().recurrence, "FREQ=YEARLY")
+
+        self._message(7, "забудь про день рождения")
+        self._answer(Forget(type="forget", message_id=7, memory_id=Memory.objects.get().pk))
+        self._analyzer().analyze_next_burst()
+
+        self.assertFalse(Event.objects.exists())
 
     def test_a_burst_that_keeps_failing_is_given_up_after_three_tries(self) -> None:
         self._message(5, "...")

@@ -3,7 +3,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -127,6 +127,9 @@ class BurstAnalyzer:
                     outcomes.append(apply_action(action, context))
             except ActionRejected as reason:
                 logger.warning("Rejected %s from message %s: %s", action.type, action.message_id, reason)
+            except DatabaseError as error:
+                # The savepoint undid only this action; a constraint it breaks would break it on every retry too.
+                logger.error("Skipped %s from message %s: %s", action.type, action.message_id, type(error).__name__)
         # A message edited during the call keeps waiting: its new text is read in the next burst.
         read = Q()
         for message in burst:
@@ -149,13 +152,13 @@ class BurstAnalyzer:
         """Runs after the commit. A failed reaction or reply is logged; what was saved stays saved."""
         saved = dict.fromkeys(o.saved_message_id for o in outcomes if o.saved_message_id is not None)
         for message_id in saved:
-            self._deliver(lambda: self._messenger.react(self._chat_id, message_id, SAVED_REACTION))
+            self._deliver(self._messenger.react, self._chat_id, message_id, SAVED_REACTION)
         for outcome in outcomes:
             if outcome.reply:
-                self._deliver(lambda: self._messenger.send(self._chat_id, outcome.reply, reply_to=outcome.reply_to))
+                self._deliver(self._messenger.send, self._chat_id, outcome.reply, outcome.reply_to)
 
-    def _deliver(self, send: Callable[[], object]) -> None:
+    def _deliver(self, send: Callable[..., object], *args: object) -> None:
         try:
-            send()
+            send(*args)
         except DeliveryFailed as error:
             logger.warning("Could not show an outcome in the chat: %s", error)

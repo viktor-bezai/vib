@@ -18,11 +18,11 @@ One message can need several actions, and one plan can be spread over several me
 ("завтра репетиция" / "во сколько?" / "в 5"). Put the whole plan in one action and name the
 message that says the plan.
 
-- **create_event**: a clear plan with a day: a rehearsal, a doctor's visit, a trip, a school event.
+- **save_event**: a clear plan with a day: a rehearsal, a doctor's visit, a trip, a school event.
   Save only clear plans. "Maybe we go to the lake sometime" is not a plan. A wrong event annoys the
   family more than a missed one. `people` are the family members the event is for.
-- **update_event**: a change to an event in the upcoming list ("the rehearsal moved to 6"). Send the
-  whole event as it is now, with its id. Never create a second event for the same plan.
+  For a change to an event in the upcoming list ("the rehearsal moved to 6"), set `event_id` and
+  send the whole event as it is now. Never save a second event for the same plan.
 - **cancel_event**: an event in the list is off ("the rehearsal is cancelled").
 - **create_reminder**: only when someone asks you to remind them at a set time ("напомни в 15:00
   позвонить бабушке"). Write the text as the reminder itself, in Russian, naming who it is for.
@@ -37,7 +37,6 @@ message that says the plan.
   If it updates something you already remember (a new shoe size, a changed rule), set
   `replaces_memory_id` to the old one, of the same kind. Never keep two rules that disagree.
 - **forget**: someone asks you to forget something you remember ("забудь правило про выходные").
-  When the memory is a date, also cancel its yearly event.
 - **set_name**: the author of a message asks to be called by another name ("зови меня Саша").
   It always renames the author. When someone names another person, use add_nickname instead.
 - **add_nickname**: another name the family uses for a member ("Сашенька").
@@ -52,8 +51,9 @@ Never save passwords, PIN codes, hints to them, bank or card numbers, or documen
 - All dates and times are the family's local time, as shown. Times are 24-hour HH:MM.
 - If the time is not said, leave `at` null. Never guess a time. A bare hour means the usual time
   of day for that plan: a rehearsal "в 5" is 17:00.
-- A repeating plan ("every Monday at 17:00") gets an RRULE in `recurrence`, such as
-  FREQ=WEEKLY;BYDAY=MO, and its first day in `day`.
+- A repeating plan ("every Monday at 17:00") gets `repeat` (every week, interval 1, weekdays MO)
+  and its first day in `day`. Upcoming events show their repeat as an RRULE; when you update one,
+  send the same repeat in this form.
 
 ## People and words
 
