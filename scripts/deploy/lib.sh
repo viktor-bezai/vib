@@ -19,6 +19,9 @@ fi
 readonly IMAGE_NAMESPACE=ghcr.io/viktor-bezai
 # Compose service, container and GHCR package share each name. Backend first: the frontend calls it.
 readonly SERVICES=(vib-backend vib-frontend)
+# The family bot runs the backend image with another command, so it has no GHCR package of its own.
+# It is switched last, and only in releases whose compose file has it.
+readonly BOT_SERVICE=vib-bot
 readonly COMPOSE_FILE=docker/docker-compose.prod.yml
 # Where releases before the move into docker/ keep it, for a rollback that reads it from git.
 readonly OLD_COMPOSE_FILE=docker-compose.prod.yml
@@ -59,6 +62,13 @@ die() {
 image_ref() {
     local service=$1 release=$2
     printf '%s/%s:%s\n' "$IMAGE_NAMESPACE" "$service" "$release"
+}
+
+# The image a Compose service runs: its own package, or the backend's for the bot.
+service_image() {
+    local service=$1 release=$2
+    if [[ $service == "$BOT_SERVICE" ]]; then service=vib-backend; fi
+    image_ref "$service" "$release"
 }
 
 release_images_present() {
@@ -138,7 +148,7 @@ set_live_release() {
 # --- Health ----------------------------------------------------------------------------------
 
 # The host port nginx proxies to, and a page there that must answer 200. Same ports as the
-# compose file and server-configs/nginx/viktorbezai.com.
+# compose file and server-configs/nginx/viktorbezai.com. The bot has no port: its healthcheck is enough.
 probe_url() {
     case $1 in
         vib-backend) printf 'http://127.0.0.1:8002/api/health/\n' ;;
@@ -149,6 +159,7 @@ probe_url() {
 # Host header: Django only answers hosts in ALLOWED_HOSTS, and localhost is one of them.
 port_answers() {
     local status
+    [[ -n $(probe_url "$1") ]] || return 0
     status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H 'Host: localhost' "$(probe_url "$1")" || true)
     [[ $status == 200 ]]
 }
@@ -159,7 +170,7 @@ wait_healthy() {
     local service=$1 release=$2 timeout=$HEALTH_TIMEOUT deadline image health restarts first_restarts
     if [[ $release == "$LEGACY_RELEASE" ]]; then timeout=$LEGACY_HEALTH_TIMEOUT; fi
     deadline=$((SECONDS + timeout))
-    image=$(image_ref "$service" "$release")
+    image=$(service_image "$service" "$release")
     first_restarts=$(docker inspect --format '{{.RestartCount}}' "$service" 2>/dev/null || echo 0)
     while ((SECONDS < deadline)); do
         if [[ $(docker inspect --format '{{.Config.Image}}' "$service" 2>/dev/null) != "$image" ]]; then
@@ -198,7 +209,7 @@ save_logs() {
 swap_service() {
     local service=$1 release=$2 up_args=(--detach --no-deps) running_image wanted_image
     running_image=$(docker inspect --format '{{.Image}}' "$service" 2>/dev/null || true)
-    wanted_image=$(docker image inspect --format '{{.Id}}' "$(image_ref "$service" "$release")")
+    wanted_image=$(docker image inspect --format '{{.Id}}' "$(service_image "$service" "$release")")
     # Compose 2.23.3 misses a rebuilt image under the same tag, so a new image forces the recreate.
     # Same image: Compose recreates only if the config changed, else it leaves the container alone.
     if [[ $running_image != "$wanted_image" ]]; then
@@ -259,12 +270,19 @@ remove_leftovers() {
     rm -rf "$STATE_DIR"/static.*
 }
 
-# Moves both services to a release, backend first. Stops at the first one that fails.
+# Moves every service to a release, backend first, the bot last. Stops at the first one that fails.
 switch_to() {
     local release=$1 service
     for service in "${SERVICES[@]}"; do
         swap_service "$service" "$release" || return 1
     done
+    if grep -q "^  $BOT_SERVICE:" "$(compose_file_of "$release")"; then
+        swap_service "$BOT_SERVICE" "$release" || return 1
+    elif docker inspect "$BOT_SERVICE" >/dev/null 2>&1; then
+        # A release from before the bot: its code must not keep polling Telegram.
+        docker rm --force "$BOT_SERVICE" >/dev/null
+        log "Removed $BOT_SERVICE: $release has no bot."
+    fi
 }
 
 # --- Cleanup ---------------------------------------------------------------------------------

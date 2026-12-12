@@ -201,10 +201,12 @@ Telegram group --long polling--> vib-bot container (one process)
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
       it knows nothing, it says so lightly and offers a guess only with a basis. Something to save
       gets no answer there; the burst saves it with a ✍.
-- [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,
-      `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` through GitHub secrets and the deploy's env generation.
-      Prod gets `mem_limit: 128m` (it needs about 60-90 MB; the AI runs at Anthropic). Add its row
-      to the server budget table in EnvolPrep's `docs/runbooks/new-server.md`.
+- [x] **Build:** the `vib-bot` service in the prod compose file, switched last by the deploy and
+      checked by a heartbeat file, with `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY` and `FAMILY_CHAT_ID`
+      from GitHub secrets (docs/runbooks/deploy.md). `mem_limit: 192m`: the prod image used 124 MB
+      in a local run.
+- [ ] **Do:** add the bot's row (vib-bot, 192m) to the server budget table in EnvolPrep's
+      `docs/runbooks/new-server.md`.
 - [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
       with fakes). Still to cover: a reminder is never sent twice; a repeating event schedules its
       next time after it is sent.

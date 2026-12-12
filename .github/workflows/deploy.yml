@@ -232,6 +232,9 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
           NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FAMILY_CHAT_ID: ${{ secrets.FAMILY_CHAT_ID }}
         run: bash scripts/deploy/remote.sh
 
   # Keeps the 10 newest versions of each image in GHCR. The server keeps the last three releases

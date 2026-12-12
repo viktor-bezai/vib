@@ -52,8 +52,8 @@ services:
     # entrypoint.sh installs the dev packages and migrates first.
     command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
-  # The family bot. Not started by `docker compose up`: only one copy may poll a bot token, so it runs
-  # here only while the prod bot is stopped. Start: docker compose --profile bot up -d vib-bot
+  # The dev family bot: a separate dev token in Viktor's private chat (config/settings/local.py), so it never
+  # competes with the server's bot. Not started by `docker compose up`: docker compose --profile bot up -d vib-bot
   vib-bot:
     build:
       context: ../backend
