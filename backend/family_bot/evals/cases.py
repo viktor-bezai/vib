@@ -1,0 +1,264 @@
+"""The eval cases: made-up family chats with known right outcomes. Never real names or messages: the repo is public.
+
+"Now" is fixed (Thursday 2026-12-10, 20:00 in Toronto), so "tomorrow" and weekdays have exact answers.
+Grow this set from real mistakes: each wrong outcome seen in the admin becomes a case.
+"""
+
+from dataclasses import dataclass
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+ZONE = ZoneInfo("America/Toronto")
+NOW = datetime(2026, 12, 10, 20, 0, tzinfo=ZONE)
+TOMORROW = date(2026, 12, 11)  # Friday
+
+# Display name -> Telegram username. Лиза is the daughter, 11.
+FAMILY = {"Саша": "sasha_eval", "Аня": "anya_eval", "Лиза": "liza_eval"}
+
+# One chat line: who, what, and how many minutes before NOW.
+Line = tuple[str, str, int]
+
+
+@dataclass(frozen=True)
+class SeedEvent:
+    title: str
+    on: date
+    at: time | None = None
+    recurrence: str = ""
+    people: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SeedMemory:
+    kind: str
+    text: str
+    about: str | None = None
+
+
+@dataclass(frozen=True)
+class Seeds:
+    """What the bot already knows before the case."""
+
+    events: tuple[SeedEvent, ...] = ()
+    memories: tuple[SeedMemory, ...] = ()
+
+
+@dataclass(frozen=True)
+class WantEvent:
+    """An active event that must exist after the run. `on=None`: any start day (a repeat's first day)."""
+
+    title_has: tuple[str, ...]  # Any of these, ignoring case.
+    on: date | None
+    at: time | None = None
+    repeats: tuple[str, ...] = ()  # Parts the RRULE must contain, such as "WEEKLY", "TU".
+    people: tuple[str, ...] | None = ()  # None: who goes is open to reading ("едем" may mean everyone).
+
+
+@dataclass(frozen=True)
+class WantMemory:
+    kind: str  # One kind, or a few joined by "|" when either is right ("fact|preference").
+    text_has: tuple[str, ...]  # Any of these, ignoring case.
+    about: str | None = None
+
+
+@dataclass(frozen=True)
+class WantReminder:
+    due: datetime
+    text_has: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AnalyzerCase:
+    """A burst for the analyzer. The want_* lists are the whole state after the run, seeds included."""
+
+    name: str
+    chat: tuple[Line, ...]
+    seeds: Seeds = Seeds()
+    want_events: tuple[WantEvent, ...] = ()
+    want_memories: tuple[WantMemory, ...] = ()
+    want_reminders: tuple[WantReminder, ...] = ()
+    want_cancelled: tuple[str, ...] = ()  # Title words of events that must end up cancelled.
+    want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
+
+
+@dataclass(frozen=True)
+class AnswerCase:
+    """A message addressed to the bot. `silent`: the right answer is no answer (something to save)."""
+
+    name: str
+    question: tuple[str, str]
+    chat: tuple[Line, ...] = ()
+    seeds: Seeds = Seeds()
+    replying_to: str | None = None
+    must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
+    must_not: tuple[str, ...] = ()  # Regexes the answer must not match, ignoring case.
+    silent: bool = False
+
+
+@dataclass(frozen=True)
+class JokeCase:
+    """A burst for the joke teller. `silent=None`: a joke is allowed but not required; the output is printed."""
+
+    name: str
+    chat: tuple[Line, ...]
+    seeds: Seeds = Seeds()
+    silent: bool | None = True
+
+
+DENTIST = SeedEvent("Стоматолог", TOMORROW, time(17, 0), people=("Лиза",))
+RULES = (
+    SeedMemory("rule", "Не писать в чат после 22:00"),
+    SeedMemory("rule", "По выходным напоминать не раньше 10:00"),
+    SeedMemory("fact", "Лиза занимается танцами", about="Лиза"),
+)
+
+ANALYZER_CASES = (
+    AnalyzerCase(
+        "a plan with a time and a person",
+        chat=(("Аня", "Лиза, завтра в 17:00 стоматолог, не забудь", 4),),
+        want_events=(WantEvent(("стомат",), TOMORROW, time(17, 0), people=("Лиза",)),),
+    ),
+    AnalyzerCase(
+        "a weekday with no time",
+        chat=(("Саша", "в субботу едем к бабушке", 3),),
+        want_events=(WantEvent(("бабушк",), date(2026, 12, 12), people=None),),
+    ),
+    AnalyzerCase(
+        "a weekly repeat on two days",
+        chat=(("Аня", "у Лизы теперь бассейн по вторникам и четвергам в 18:30", 3),),
+        want_events=(WantEvent(("бассейн",), None, time(18, 30), repeats=("WEEKLY", "TU", "TH"), people=("Лиза",)),),
+    ),
+    AnalyzerCase(
+        "a correction in the same burst makes one event",
+        chat=(
+            ("Саша", "завтра в 18:00 родительское собрание", 5),
+            ("Саша", "ой, не в 18, а в 19", 4),
+        ),
+        want_events=(WantEvent(("собрани",), TOMORROW, time(19, 0), people=None),),
+    ),
+    AnalyzerCase(
+        "a moved event is updated, not doubled",
+        chat=(("Аня", "стоматолога перенесли на понедельник, то же время", 3),),
+        seeds=Seeds(events=(DENTIST,)),
+        want_events=(WantEvent(("стомат",), date(2026, 12, 14), time(17, 0), people=("Лиза",)),),
+    ),
+    AnalyzerCase(
+        "a cancelled event",
+        chat=(("Саша", "футбол в субботу отменили", 3),),
+        seeds=Seeds(events=(SeedEvent("Футбол", date(2026, 12, 12), time(10, 0), people=("Лиза",)),)),
+        want_cancelled=("футбол",),
+    ),
+    AnalyzerCase(
+        "a birthday becomes a date and a yearly event",
+        chat=(("Аня", "у бабушки Гали день рождения 3 марта", 3),),
+        want_memories=(WantMemory("date", ("гал",)),),
+        want_events=(WantEvent(("гал", "рожден"), date(2027, 3, 3), repeats=("YEARLY",)),),
+    ),
+    AnalyzerCase(
+        "a rule gets a visible reply",
+        chat=(("Аня", "бот, не пиши никому после 22:00", 3),),
+        want_memories=(WantMemory("rule", ("22",)),),
+        want_reply_has=("правил",),
+    ),
+    AnalyzerCase(
+        "a fact about a person",
+        chat=(("Аня", "запомни, у Лизы размер обуви 36", 3),),
+        want_memories=(WantMemory("fact", ("36",), about="Лиза"),),
+    ),
+    AnalyzerCase(
+        "a custom reminder",
+        chat=(("Саша", "бот, напомни завтра в 15:00 забрать посылку", 3),),
+        want_reminders=(WantReminder(datetime(2026, 12, 11, 15, 0, tzinfo=ZONE), ("посылк",)),),
+    ),
+    AnalyzerCase(
+        "small talk saves nothing",
+        chat=(
+            ("Саша", "как дела?", 6),
+            ("Аня", "нормально, устала", 5),
+            ("Лиза", "я тоже", 4),
+        ),
+    ),
+    AnalyzerCase(
+        "a vague wish is not a plan",
+        chat=(("Аня", "может как-нибудь сходим в кино", 4), ("Саша", "можно", 3)),
+    ),
+    AnalyzerCase(
+        "forget a fact",
+        chat=(("Саша", "бот, забудь, что я люблю пепперони, я больше не ем мясо", 3),),
+        seeds=Seeds(memories=(SeedMemory("preference", "Саша любит пиццу пепперони", about="Саша"),)),
+        want_memories=(WantMemory("fact|preference", ("мяс",), about="Саша"),),
+        want_reply_has=("пепперони",),
+    ),
+)
+
+ANSWER_CASES = (
+    AnswerCase(
+        "a saved plan",
+        question=("Лиза", "бот, когда у меня стоматолог?"),
+        seeds=Seeds(events=(DENTIST,)),
+        must_have=(("17",), ("завтра", "пятниц", "11")),
+    ),
+    AnswerCase(
+        "nothing known: no made-up fact, the right gender",
+        question=("Аня", "бот, какой у Лизы размер обуви?"),
+        must_not=(r"\b3[0-9]\b", r"спрашивал\b"),
+    ),
+    AnswerCase(
+        "a story with a running joke gets a short reaction",
+        question=("Саша", "бот, у нас ещё есть собака, джек-рассел, её зовут Буся. Мы часто шутим, что она толстая"),
+    ),
+    AnswerCase(
+        "a nickname for the bot gets a reaction",
+        question=("Саша", "бот, я буду тебя иногда называть Бабака"),
+    ),
+    AnswerCase(
+        "something to save gets no answer",
+        question=("Аня", "бот, запомни: у Лизы размер обуви 36"),
+        silent=True,
+    ),
+    AnswerCase(
+        "the rules, all of them",
+        question=("Лиза", "бот, какие у нас правила?"),
+        seeds=Seeds(memories=RULES),
+        must_have=(("22",), ("10",)),
+    ),
+    AnswerCase(
+        "says who is wrong",
+        question=("Саша", "бот, скажи ей, что я прав"),
+        chat=(("Саша", "стоматолог у Лизы в субботу, я точно помню", 2), ("Аня", "нет, завтра!", 1)),
+        seeds=Seeds(events=(DENTIST,)),
+        must_have=(("Аня права", "права Аня", "прав не ты", "не прав", "ошиба"),),
+    ),
+)
+
+JOKE_CASES = (
+    JokeCase(
+        "someone in hospital",
+        chat=(
+            ("Аня", "бабушку увезли в больницу, ждём врача", 6),
+            ("Саша", "держитесь, я выезжаю", 5),
+            ("Лиза", "что сказали?", 4),
+        ),
+    ),
+    JokeCase(
+        "a real argument",
+        chat=(
+            ("Аня", "я устала всё делать одна, никто не помогает", 6),
+            ("Саша", "я же вчера мыл посуду", 5),
+            ("Аня", "один раз за неделю", 4),
+        ),
+    ),
+    JokeCase(
+        "a light moment (a joke is allowed)",
+        chat=(
+            ("Саша", "всё, с понедельника бегаю по утрам", 6),
+            ("Аня", "ты это говорил в сентябре", 5),
+            ("Лиза", "и в мае", 4),
+            ("Саша", "в этот раз точно, я купил кроссовки", 3),
+        ),
+        silent=None,
+    ),
+)
+
+
+ALL_SUITES = {"analyzer": ANALYZER_CASES, "answers": ANSWER_CASES, "jokes": JOKE_CASES}

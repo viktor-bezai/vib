@@ -32,21 +32,25 @@ class ModelRouter:
         models: Mapping[Task, TextModel],
         budgets: Mapping[Task, Decimal],
         clock: Callable[[], datetime] = timezone.now,
+        bill_as: Task | None = None,
     ) -> None:
         self._models = models
         self._budgets = budgets
         self._clock = clock
+        # When set, every call is checked against and recorded under this one ledger (test runs).
+        self._bill_as = bill_as
 
     def generate_structured(self, task: Task, request: StructuredRequest[OutputT]) -> StructuredResult[OutputT]:
         model = self._models[task]
-        self._check_budget(task)
+        ledger = self._bill_as or task
+        self._check_budget(ledger)
         try:
             result = model.generate_structured(request)
         except InvalidOutput as error:
             # A refused or broken answer is billed too, so it counts toward the budget.
-            self._record(task, error.model_id, error.usage)
+            self._record(ledger, error.model_id, error.usage)
             raise
-        self._record(task, result.model_id, result.usage)
+        self._record(ledger, result.model_id, result.usage)
         return result
 
     def _record(self, task: Task, model_id: str, usage: TokenUsage) -> None:

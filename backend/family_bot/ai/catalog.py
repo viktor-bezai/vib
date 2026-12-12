@@ -43,6 +43,14 @@ CATALOG: dict[str, ModelSpec] = {
             cache_write_price=Decimal("0.125"),
         ),
         ModelSpec(
+            model_id="claude-sonnet-5-5",
+            provider="anthropic",
+            input_price=Decimal("2.00"),
+            output_price=Decimal("10.00"),
+            cache_read_price=Decimal("0.10"),
+            cache_write_price=Decimal("2.50"),
+        ),
+        ModelSpec(
             model_id="claude-opus-5-5",
             provider="anthropic",
             input_price=Decimal("4.00"),
