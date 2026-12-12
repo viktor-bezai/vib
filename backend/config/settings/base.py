@@ -160,12 +160,14 @@ FAMILY_BOT_PRIVATE_CHAT_ONLY = False
 # Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
 AI_ROUTES = {
     # Haiku at medium matched Opus on the eval set (13/13 twice, 2026-12-12) at about 1/20 of the cost.
-    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "15"},
+    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "14"},
     "answer_question": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
     # Humor is where a stronger model pays off, and joke calls are rare (FAMILY_BOT_JOKES).
     "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
     # The family reads every reminder, so its words come from the stronger model; a few short calls a day.
     "write_reminder": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "2"},
+    # One line after a saved reminder or rule, in the bot's voice; a few a day.
+    "confirm": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "1"},
 }
 # What `python manage.py run_evals` may spend in a month. Billed as its own task, so tests never use the bot's budgets.
 FAMILY_BOT_EVAL_BUDGET_USD = "5"

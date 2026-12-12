@@ -7,7 +7,7 @@ from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from family_bot.ai.ports import AIError, StructuredRequest, Task
-from family_bot.ai.prompts import load_prompt
+from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.reminders import ReminderText
 from family_bot.domain.schedule import next_start
@@ -138,7 +138,7 @@ class ReminderSender:
     def _words(self, reminder: Reminder, now: datetime) -> str:
         people = list(self._people(reminder))
         request = StructuredRequest(
-            system=load_prompt(_PROMPT),
+            system=with_voice(_PROMPT),
             user=self._render(reminder, people, now),
             schema=ReminderText,
             max_tokens=_MAX_TOKENS,

@@ -15,6 +15,7 @@ from family_bot.messaging.telegram.updates import to_incoming
 from family_bot.services import (
     Assistant,
     BurstAnalyzer,
+    ConfirmationWriter,
     JokeTeller,
     MessageCollector,
     ReminderSender,
@@ -47,8 +48,15 @@ class FamilyBot:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
+        confirmations = ConfirmationWriter(
+            router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
+        )
         analyzer = BurstAnalyzer(
-            router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+            confirmations=confirmations,
         )
         jokes = JokeTeller(
             router=router,

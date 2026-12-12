@@ -4,11 +4,20 @@ from zoneinfo import ZoneInfo
 
 from django.test import TestCase
 
-from family_bot.ai.ports import BudgetExceeded, InvalidOutput, Task, TokenUsage
+from family_bot.ai.ports import BudgetExceeded, InvalidOutput, ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, ListRules, Remember, SaveEvent
+from family_bot.domain.actions import (
+    BurstAnalysis,
+    CancelEvent,
+    CreateReminder,
+    Forget,
+    ListRules,
+    Remember,
+    SaveEvent,
+)
+from family_bot.domain.confirmations import ConfirmationText
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
-from family_bot.services import BurstAnalyzer
+from family_bot.services import BurstAnalyzer, ConfirmationWriter
 from family_bot.services.analyzer import NO_BUDGET_NOTICE
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
@@ -25,13 +34,19 @@ class BurstAnalyzerTests(TestCase):
         self.kid = FamilyMember.objects.create(telegram_username="kid", telegram_user_id=42, display_name="Саша")
         self.messenger = FakeMessenger()
         self.model = FakeTextModel(BurstAnalysis(actions=[]), USAGE)
+        # Down unless a test gives it words, so a reply goes out as its plain facts.
+        self.voice = FakeTextModel(ConfirmationText(text=""), USAGE, model_id="claude-opus-5-5")
+        self.voice.fail_with = ProviderUnavailable("down")
         self.now = NOW
 
     def _analyzer(self) -> BurstAnalyzer:
         router = ModelRouter(
-            {Task.ANALYZE_BURST: self.model}, {Task.ANALYZE_BURST: Decimal("3")}, clock=lambda: self.now
+            {Task.ANALYZE_BURST: self.model, Task.CONFIRM: self.voice},
+            {Task.ANALYZE_BURST: Decimal("3"), Task.CONFIRM: Decimal("1")},
+            clock=lambda: self.now,
         )
-        return BurstAnalyzer(router, self.messenger, CHAT, TORONTO, clock=lambda: self.now)
+        confirmations = ConfirmationWriter(router, CHAT, TORONTO, clock=lambda: self.now)
+        return BurstAnalyzer(router, self.messenger, CHAT, TORONTO, confirmations, clock=lambda: self.now)
 
     def _message(
         self, message_id: int, text: str, age: timedelta = timedelta(minutes=3), reply_to: int | None = None
@@ -220,6 +235,45 @@ class BurstAnalyzerTests(TestCase):
             self.messenger.sent,
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
         )
+
+    def _garlic_reminder(self) -> CreateReminder:
+        return CreateReminder(
+            type="create_reminder", message_id=7, text="купить чеснок", people=[self.kid.pk], day=NOW.date(), at="20:30"
+        )
+
+    def test_a_reminder_is_confirmed_in_the_bots_voice_with_the_time_it_saved(self) -> None:
+        self._message(7, "бот, напомни мне через 30 минут купить чеснок")
+        self._answer(self._garlic_reminder())
+        self.voice.fail_with = None
+        self.voice.answer = ConfirmationText(text="Саша, сегодня в 20:30 напомню про чеснок. Вампиры, держитесь.")
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.reactions, [(CHAT, 7, "✍")])
+        self.assertEqual(
+            self.messenger.sent, [(CHAT, "Саша, сегодня в 20:30 напомню про чеснок. Вампиры, держитесь.", 7)]
+        )
+        self.assertIn("Напомню сегодня в 20:30: купить чеснок. Для: Саша", self.voice.requests[0].user)
+
+    def test_a_voiced_confirmation_that_lost_the_time_goes_out_as_the_plain_facts(self) -> None:
+        self._message(7, "бот, напомни мне через 30 минут купить чеснок")
+        self._answer(self._garlic_reminder())
+        self.voice.fail_with = None
+        self.voice.answer = ConfirmationText(text="Саша, через полчасика напомню про чеснок.")
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "Напомню сегодня в 20:30: купить чеснок. Для: Саша", 7)])
+
+    def test_a_voiced_confirmation_with_the_wrong_day_goes_out_as_the_plain_facts(self) -> None:
+        self._message(7, "бот, напомни мне через 30 минут купить чеснок")
+        self._answer(self._garlic_reminder())
+        self.voice.fail_with = None
+        self.voice.answer = ConfirmationText(text="Саша, завтра в 20:30 напомню про чеснок.")
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "Напомню сегодня в 20:30: купить чеснок. Для: Саша", 7)])
 
     def test_rules_are_listed_once_whether_or_not_the_assistant_answered(self) -> None:
         Memory.objects.create(kind=Memory.Kind.RULE, text="Не писать после 22:00")
