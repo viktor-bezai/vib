@@ -191,8 +191,8 @@ Telegram group --long polling--> vib-bot container (one process)
   credit, granted monthly so far; no payment method is on file. A "no credit" error from the API is
   handled like the budget stop below.
 - **Spend has a hard stop in our code too.** Every AI call writes an `AIUsage` row (task, model,
-  tokens, cost). The router refuses a task's calls once its month passes the task's budget, and the
-  bot says so once in the group. The Console spend limit is the second fence, not the only one.
+  tokens, cost). The router refuses a task's calls once its month passes the task's budget. When
+  plan saving stops, the bot says so in the group, at most once a day. The Console spend limit is the second fence, not the only one.
 - **Healthy or not, visible.** Each tick writes a heartbeat time; the container healthcheck fails if
   it is older than 2 minutes, so a frozen poller shows in `docker ps`.
 
@@ -209,8 +209,8 @@ Telegram group --long polling--> vib-bot container (one process)
       field of each action; and the API rejects a schema whose compiled grammar is too large (one
       more nullable field in a nested object was enough). Keep `type` first and the schema small:
       check each new field with a real call.
-- [ ] **Build:** when the budget runs out, say so once in the group (1.4). Today the analyzer only
-      logs it and the messages wait.
+- [x] **Build:** when the analyzer's budget or the Console credit runs out, it says so in the group,
+      at most once a day (`NO_BUDGET_NOTICE`); the messages wait up to 7 days.
 - [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
       needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
 - [x] **Build:** the reminder tick (`ReminderSender`): send once, AI wording with tags, reminder

@@ -4,11 +4,12 @@ from zoneinfo import ZoneInfo
 
 from django.test import TestCase
 
-from family_bot.ai.ports import InvalidOutput, Task, TokenUsage
+from family_bot.ai.ports import BudgetExceeded, InvalidOutput, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, ListRules, Remember, SaveEvent
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
 from family_bot.services import BurstAnalyzer
+from family_bot.services.analyzer import NO_BUDGET_NOTICE
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
 CHAT = -1001
@@ -103,6 +104,18 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(event.starts_at, time(18, 0))
         pending = Reminder.objects.get(status=Reminder.Status.PENDING)
         self.assertEqual(pending.due_at, datetime(2026, 12, 11, 17, 0, tzinfo=TORONTO))
+
+    def test_no_budget_is_said_once_a_day_and_the_messages_wait(self) -> None:
+        message = self._message(10, "завтра в 17:00 репетиция")
+        self.model.fail_with = BudgetExceeded("analyze_burst: $15 used")
+
+        self._analyzer().analyze_next_burst()
+        self.now = NOW + timedelta(minutes=1)
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [(CHAT, NO_BUDGET_NOTICE, None)])
+        message.refresh_from_db()
+        self.assertIsNone(message.analyzed_at)
 
     def test_an_action_on_an_unknown_event_is_skipped_and_the_rest_still_apply(self) -> None:
         message = self._message(3, "размер обуви у Саши 37, и отмени ту встречу")
