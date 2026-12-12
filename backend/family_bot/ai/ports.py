@@ -14,6 +14,7 @@ class Task(StrEnum):
 
     ANALYZE_BURST = "analyze_burst"
     ANSWER_QUESTION = "answer_question"
+    JOKE = "joke"
 
 
 @dataclass(frozen=True)

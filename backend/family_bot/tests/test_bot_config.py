@@ -10,8 +10,11 @@ class BotConfigTests(SimpleTestCase):
     @override_settings(
         **{**SECRETS, "TELEGRAM_BOT_TOKEN": "", "FAMILY_CHAT_ID": "abc"},
         FAMILY_TIMEZONE="Mars/Base",
-        AI_MONTHLY_BUDGET_USD="NaN",
-        AI_ROUTES={"analyze_burst": {"model": "claude-haiku-5-5"}},
+        AI_ROUTES={
+            "analyze_burst": {"model": "claude-haiku-5-5"},
+            "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "NaN"},
+        },
+        FAMILY_BOT_JOKES={"max_per_day": 1},
     )
     def test_a_bad_deploy_names_every_problem(self) -> None:
         with self.assertRaises(ImproperlyConfigured) as context:
@@ -20,8 +23,9 @@ class BotConfigTests(SimpleTestCase):
             "TELEGRAM_BOT_TOKEN is not set",
             "FAMILY_CHAT_ID must be a number",
             "FAMILY_TIMEZONE 'Mars/Base'",
-            "AI_MONTHLY_BUDGET_USD must be a number",
-            "AI_ROUTES[analyze_burst] needs both a model and an effort",
+            "AI_ROUTES[joke].budget_usd must be a number",
+            "AI_ROUTES[analyze_burst] needs a model, an effort and a budget_usd",
+            "FAMILY_BOT_JOKES needs exactly",
             "no route for answer_question",
         ):
             self.assertIn(problem, str(context.exception))

@@ -11,7 +11,7 @@ from family_bot.config import BotConfig
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.messaging.telegram.sync_bridge import call_sync
 from family_bot.messaging.telegram.updates import to_incoming
-from family_bot.services import BurstAnalyzer, MessageCollector, delete_expired_messages
+from family_bot.services import BurstAnalyzer, JokeTeller, MessageCollector, delete_expired_messages
 
 logger = logging.getLogger(__name__)
 
@@ -35,15 +35,24 @@ class FamilyBot:
             # Which update types arrive is set once, in ALLOWED_UPDATES.
             MessageHandler(filters.TEXT | filters.CAPTION, self._on_message)
         )
+        router = build_router(self._config)
+        messenger = TelegramMessenger(application.bot)
         analyzer = BurstAnalyzer(
-            router=build_router(self._config),
-            messenger=TelegramMessenger(application.bot),
+            router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
+        )
+        jokes = JokeTeller(
+            router=router,
+            messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
+            policy=self._config.jokes,
         )
 
         async def analyze(context: ContextTypes.DEFAULT_TYPE) -> None:
-            await call_sync(analyzer.analyze_next_burst)
+            # A joke comes only after its burst is read, so plans are saved first and never wait on humor.
+            burst = await call_sync(analyzer.analyze_next_burst)
+            if burst:
+                await call_sync(jokes.consider, burst)
 
         application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, name="analyzer")
         application.job_queue.run_daily(

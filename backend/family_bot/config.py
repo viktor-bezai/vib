@@ -10,16 +10,18 @@ from django.core.exceptions import ImproperlyConfigured
 
 from family_bot.ai.catalog import CATALOG
 from family_bot.ai.ports import Task
+from family_bot.domain.jokes import JokePolicy
 
 _REQUIRED_SECRETS = ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY", "FAMILY_CHAT_ID")
 
 
 @dataclass(frozen=True)
 class Route:
-    """The model, and how hard it should think, for one task."""
+    """The model, how hard it should think, and the monthly budget for one task."""
 
     model_id: str
     effort: str
+    monthly_budget_usd: Decimal
 
 
 @dataclass(frozen=True)
@@ -28,8 +30,8 @@ class BotConfig:
     anthropic_api_key: str
     family_chat_id: int
     timezone: ZoneInfo
-    monthly_budget_usd: Decimal
     routes: Mapping[Task, Route]
+    jokes: JokePolicy
 
     @classmethod
     def from_settings(cls) -> "BotConfig":
@@ -40,8 +42,8 @@ class BotConfig:
             # Telegram gives groups negative ids and private chats the person's (positive) user id.
             problems.append("FAMILY_CHAT_ID is a group; a local run may only use a private chat with the dev bot")
         zone = _timezone(settings.FAMILY_TIMEZONE, problems)
-        budget = _budget(settings.AI_MONTHLY_BUDGET_USD, problems)
         routes = _routes(settings.AI_ROUTES, problems)
+        jokes = _jokes(settings.FAMILY_BOT_JOKES, problems)
         if problems:
             local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN and DEV_FAMILY_CHAT_ID)"
             hint = local if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY else ""
@@ -51,8 +53,8 @@ class BotConfig:
             anthropic_api_key=settings.ANTHROPIC_API_KEY,
             family_chat_id=family_chat_id,
             timezone=zone,
-            monthly_budget_usd=budget,
             routes=routes,
+            jokes=jokes,
         )
 
 
@@ -76,13 +78,13 @@ def _timezone(name: str, problems: list[str]) -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
-def _budget(raw: str, problems: list[str]) -> Decimal:
+def _budget(raw: str, field: str, problems: list[str]) -> Decimal:
     try:
         budget = Decimal(raw)
-    except InvalidOperation:
+    except (InvalidOperation, TypeError):
         budget = Decimal("NaN")
     if not budget.is_finite() or budget < 0:
-        problems.append("AI_MONTHLY_BUDGET_USD must be a number, 0 or more")
+        problems.append(f"{field} must be a number, 0 or more")
         return Decimal(0)
     return budget
 
@@ -93,10 +95,23 @@ def _routes(raw: Mapping[str, Mapping[str, str]], problems: list[str]) -> dict[T
         route = raw.get(task.value)
         if route is None:
             problems.append(f"AI_ROUTES has no route for {task.value}")
-        elif not route.get("model") or not route.get("effort"):
-            problems.append(f"AI_ROUTES[{task.value}] needs both a model and an effort")
+        elif not route.get("model") or not route.get("effort") or "budget_usd" not in route:
+            problems.append(f"AI_ROUTES[{task.value}] needs a model, an effort and a budget_usd")
         elif route["model"] not in CATALOG:
             problems.append(f"AI_ROUTES[{task.value}] names {route['model']}, which is not in the catalog")
         else:
-            routes[task] = Route(model_id=route["model"], effort=route["effort"])
+            budget = _budget(route["budget_usd"], f"AI_ROUTES[{task.value}].budget_usd", problems)
+            routes[task] = Route(model_id=route["model"], effort=route["effort"], monthly_budget_usd=budget)
     return routes
+
+
+def _jokes(raw: Mapping[str, int], problems: list[str]) -> JokePolicy:
+    try:
+        policy = JokePolicy(**raw)
+    except TypeError:
+        problems.append(f"FAMILY_BOT_JOKES needs exactly: {', '.join(JokePolicy.__dataclass_fields__)}")
+        return JokePolicy.never()
+    if not policy.is_sane():
+        problems.append("FAMILY_BOT_JOKES values must be whole numbers, 0 or more")
+        return JokePolicy.never()
+    return policy

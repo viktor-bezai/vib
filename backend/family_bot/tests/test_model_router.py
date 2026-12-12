@@ -20,9 +20,9 @@ class Answer(BaseModel):
 REQUEST = StructuredRequest(system="s", user="u", schema=Answer, max_tokens=100)
 
 
-def _record(cost: str, created_at: datetime) -> None:
+def _record(cost: str, created_at: datetime, task: Task = Task.ANALYZE_BURST) -> None:
     usage = AIUsage.objects.create(
-        task=Task.ANALYZE_BURST, model_id="claude-haiku-5-5", input_tokens=1, output_tokens=1, cost_usd=Decimal(cost)
+        task=task, model_id="claude-haiku-5-5", input_tokens=1, output_tokens=1, cost_usd=Decimal(cost)
     )
     AIUsage.objects.filter(pk=usage.pk).update(created_at=created_at)
 
@@ -30,7 +30,9 @@ def _record(cost: str, created_at: datetime) -> None:
 class ModelRouterTests(TestCase):
     def setUp(self) -> None:
         self.model = FakeTextModel(Answer(text="ok"), TokenUsage(input_tokens=2_000_000, output_tokens=1_000_000))
-        self.router = ModelRouter({Task.ANALYZE_BURST: self.model}, Decimal("3"), clock=lambda: NOW)
+        self.router = ModelRouter(
+            {Task.ANALYZE_BURST: self.model}, {Task.ANALYZE_BURST: Decimal("3")}, clock=lambda: NOW
+        )
 
     def test_records_the_cost_of_each_call(self) -> None:
         result = self.router.generate_structured(Task.ANALYZE_BURST, REQUEST)
@@ -48,6 +50,13 @@ class ModelRouterTests(TestCase):
 
     def test_last_months_spend_does_not_count(self) -> None:
         _record("3.00", datetime(2026, 11, 30, 23, 59, tzinfo=UTC))
+
+        self.router.generate_structured(Task.ANALYZE_BURST, REQUEST)
+
+        self.assertEqual(self.model.calls, 1)
+
+    def test_jokes_spending_their_budget_never_stop_plan_saving(self) -> None:
+        _record("7.00", NOW, task=Task.JOKE)
 
         self.router.generate_structured(Task.ANALYZE_BURST, REQUEST)
 
