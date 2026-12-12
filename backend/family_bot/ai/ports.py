@@ -87,7 +87,16 @@ class TextModel(Protocol):
 
 
 class AIError(Exception):
-    """Base for every AI failure a service may need to handle."""
+    """Base for every AI failure a service may need to handle.
+
+    `usage` is set when billed work came before the failure (a broken answer, a search turn before an error),
+    so the budget still counts it.
+    """
+
+    def __init__(self, message: str, usage: TokenUsage | None = None, model_id: str = "") -> None:
+        super().__init__(message)
+        self.usage = usage
+        self.model_id = model_id
 
 
 class BudgetExceeded(AIError):
@@ -109,6 +118,4 @@ class InvalidOutput(AIError):
     """
 
     def __init__(self, message: str, usage: TokenUsage, model_id: str) -> None:
-        super().__init__(message)
-        self.usage = usage
-        self.model_id = model_id
+        super().__init__(message, usage=usage, model_id=model_id)

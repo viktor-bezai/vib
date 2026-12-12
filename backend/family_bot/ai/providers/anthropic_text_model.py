@@ -55,8 +55,14 @@ class AnthropicTextModel:
         messages: list[MessageParam] = [{"role": "user", "content": request.user}]
         usage = TokenUsage(input_tokens=0, output_tokens=0)
         container: str | None = None
-        for _ in range(_MAX_RESUMES + 1):
-            response = self._call(request, schema, tools, messages, container)
+        for turn in range(_MAX_RESUMES + 1):
+            try:
+                response = self._call(request, schema, tools, messages, container)
+            except AIError as error:
+                if turn == 0:
+                    raise
+                # The turns before this one were billed; the error carries them to the budget.
+                raise type(error)(str(error), usage=usage, model_id=self._model_id) from error
             usage += _usage(response)
             if response.container is not None:
                 container = response.container.id
@@ -65,6 +71,7 @@ class AnthropicTextModel:
             # The server stopped mid-search; sending its turn back unchanged lets it continue.
             messages.append({"role": "assistant", "content": response.content})
 
+        # Still paused after the last resume lands here too, with every turn's usage.
         if response.stop_reason != "end_turn":
             raise InvalidOutput(f"stop reason {response.stop_reason}", usage=usage, model_id=self._model_id)
         try:

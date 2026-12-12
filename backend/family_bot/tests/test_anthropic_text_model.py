@@ -6,7 +6,14 @@ import anthropic
 import httpx2
 from pydantic import BaseModel
 
-from family_bot.ai.ports import InvalidOutput, OutOfFunds, StructuredRequest, TokenUsage, WebSearch
+from family_bot.ai.ports import (
+    InvalidOutput,
+    OutOfFunds,
+    ProviderUnavailable,
+    StructuredRequest,
+    TokenUsage,
+    WebSearch,
+)
 from family_bot.ai.providers import AnthropicTextModel
 
 
@@ -48,6 +55,27 @@ def _search_turn(content: list[dict], stop_reason: str) -> dict:
     }
 
 
+SEARCH = {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {"query": "погода"}}
+SEARCH_REQUEST = StructuredRequest(
+    system="s", user="u", schema=Answer, max_tokens=100, web_search=WebSearch(3, "America/Toronto")
+)
+
+
+def _replaying(responses: list[tuple[int, dict]], sent: list[dict]) -> AnthropicTextModel:
+    """The adapter on a client that answers each request with the next response and keeps what was sent."""
+    replies = iter(responses)
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        status, body = next(replies)
+        return httpx2.Response(status, json=body)
+
+    client = anthropic.Anthropic(
+        api_key="test", max_retries=0, http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(respond))
+    )
+    return AnthropicTextModel(client=client, model_id="claude-haiku-5-5", effort="low")
+
+
 def _error(status: int, error_type: str, error_code: str | None = None) -> AnthropicTextModel:
     error = {"type": error_type, "message": "no"}
     if error_code:
@@ -75,35 +103,26 @@ class AnthropicTextModelTests(SimpleTestCase):
             model.generate_structured(REQUEST)
 
     def test_a_paused_search_is_resumed_and_both_turns_are_billed(self) -> None:
-        search = {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {"query": "погода"}}
         found = {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": []}
-        turns = iter(
-            [
-                _search_turn([search], "pause_turn"),
-                _search_turn([found, {"type": "text", "text": json.dumps({"text": "+6, дождь"})}], "end_turn"),
-            ]
-        )
+        answer = {"type": "text", "text": json.dumps({"text": "+6, дождь"})}
         sent: list[dict] = []
-
-        def respond(request: httpx2.Request) -> httpx2.Response:
-            sent.append(json.loads(request.content))
-            return httpx2.Response(200, json=next(turns))
-
-        client = anthropic.Anthropic(
-            api_key="test",
-            max_retries=0,
-            http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(respond)),
-        )
-        model = AnthropicTextModel(client=client, model_id="claude-haiku-5-5", effort="low")
-        request = StructuredRequest(
-            system="s", user="u", schema=Answer, max_tokens=100, web_search=WebSearch(3, "America/Toronto")
+        model = _replaying(
+            [(200, _search_turn([SEARCH], "pause_turn")), (200, _search_turn([found, answer], "end_turn"))], sent
         )
 
-        result = model.generate_structured(request)
+        result = model.generate_structured(SEARCH_REQUEST)
 
         self.assertEqual(result.value, Answer(text="+6, дождь"))
         self.assertEqual(result.usage, TokenUsage(input_tokens=2000, output_tokens=100, web_searches=2))
         # The resume sends the paused turn back unchanged, in the same code container.
-        self.assertEqual(sent[1]["messages"][1], {"role": "assistant", "content": [search]})
+        self.assertEqual(sent[1]["messages"][1], {"role": "assistant", "content": [SEARCH]})
         self.assertEqual(sent[1]["container"], "container_1")
         self.assertEqual(sent[0]["tools"][0]["max_uses"], 3)
+
+    def test_a_failed_resume_still_carries_the_billed_search_turn(self) -> None:
+        overloaded = {"type": "error", "error": {"type": "overloaded_error", "message": "busy"}}
+        model = _replaying([(200, _search_turn([SEARCH], "pause_turn")), (529, overloaded)], [])
+
+        with self.assertRaises(ProviderUnavailable) as context:
+            model.generate_structured(SEARCH_REQUEST)
+        self.assertEqual(context.exception.usage, TokenUsage(input_tokens=1000, output_tokens=50, web_searches=1))
