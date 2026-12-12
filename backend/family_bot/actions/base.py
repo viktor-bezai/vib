@@ -21,6 +21,7 @@ class Reply:
 
     facts: str
     exact: str = ""
+    keep: tuple[str, ...] = ()  # Words the voiced line must contain as they are, besides every time in `facts`.
 
 
 @dataclass(frozen=True)

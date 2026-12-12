@@ -24,8 +24,10 @@ class CreateReminderHandler:
         reminder.people.set(people)
         # Said back with the time as saved, so a misread "через 20 минут" is caught at once.
         names = ", ".join(person.display_name for person in people) or "всех"
-        facts = f"Напомню {_when(due_at, context.now, context.zone)}: {text}. Для: {names}"
-        return Outcome(saved_message_id=action.message_id, reply=Reply(facts), reply_to=action.message_id)
+        day = _day(due_at, context.now, context.zone)
+        facts = f"Напомню {day} в {due_at.astimezone(context.zone):%H:%M}: {text}. Для: {names}"
+        reply = Reply(facts, keep=(day,))
+        return Outcome(saved_message_id=action.message_id, reply=reply, reply_to=action.message_id)
 
 
 class CancelReminderHandler:
@@ -44,12 +46,10 @@ class CancelReminderHandler:
         return Outcome(saved_message_id=action.message_id)
 
 
-def _when(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
-    local, today = moment.astimezone(zone), now.astimezone(zone).date()
-    if local.date() == today:
-        day = "сегодня"
-    elif local.date() == today + timedelta(days=1):
-        day = "завтра"
-    else:
-        day = f"{local:%d.%m}"
-    return f"{day} в {local:%H:%M}"
+def _day(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
+    day, today = moment.astimezone(zone).date(), now.astimezone(zone).date()
+    if day == today:
+        return "сегодня"
+    if day == today + timedelta(days=1):
+        return "завтра"
+    return f"{day:%d.%m}"

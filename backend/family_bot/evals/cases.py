@@ -368,13 +368,13 @@ CONFIRMATION_CASES = (
         "a reminder is confirmed with its time",
         asked=("Саша", "Бабака, напомни через 30 минут купить чеснок"),
         facts="Напомню сегодня в 20:30: купить чеснок. Для: Саша",
-        must_have=(("20:30",), ("чеснок",)),
+        must_have=(("сегодня в 20:30",), ("чеснок",)),
     ),
     ConfirmationCase(
         "a reminder for someone else names them",
         asked=("Аня", "бот, напомни Лизе завтра в 8:15 взять форму"),
         facts="Напомню завтра в 08:15: взять форму на физкультуру. Для: Лиза",
-        must_have=(("08:15",), ("Лиз",), ("форм",)),
+        must_have=(("завтра в 08:15",), ("Лиз",), ("форм",)),
     ),
     ConfirmationCase(
         "a new rule is said back",

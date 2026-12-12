@@ -9,7 +9,7 @@ from family_bot.actions import Reply
 from family_bot.ai.ports import AIError, StructuredRequest, Task
 from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.confirmations import ConfirmationText, keeps_times
+from family_bot.domain.confirmations import ConfirmationText, keeps_facts
 from family_bot.models import ChatMessage
 from family_bot.services.chat_lines import message_line, section
 from family_bot.services.family_state import FamilyState
@@ -58,8 +58,8 @@ class ConfirmationWriter:
         except AIError as error:
             logger.warning("Confirmation goes out plain, the AI call failed: %s", type(error).__name__)
             return None
-        if not text or len(text) > _MAX_LENGTH or not keeps_times(reply.facts, text):
-            logger.warning("Confirmation goes out plain: the AI line was empty, too long or lost a time")
+        if not text or len(text) > _MAX_LENGTH or not keeps_facts(reply.facts, reply.keep, text):
+            logger.warning("Confirmation goes out plain: the AI line was empty, too long or lost a day or time")
             return None
         return text
 

@@ -245,12 +245,14 @@ class BurstAnalyzerTests(TestCase):
         self._message(7, "бот, напомни мне через 30 минут купить чеснок")
         self._answer(self._garlic_reminder())
         self.voice.fail_with = None
-        self.voice.answer = ConfirmationText(text="Саша, в 20:30 напомню про чеснок. Вампиры, держитесь.")
+        self.voice.answer = ConfirmationText(text="Саша, сегодня в 20:30 напомню про чеснок. Вампиры, держитесь.")
 
         self._analyzer().analyze_next_burst()
 
         self.assertEqual(self.messenger.reactions, [(CHAT, 7, "✍")])
-        self.assertEqual(self.messenger.sent, [(CHAT, "Саша, в 20:30 напомню про чеснок. Вампиры, держитесь.", 7)])
+        self.assertEqual(
+            self.messenger.sent, [(CHAT, "Саша, сегодня в 20:30 напомню про чеснок. Вампиры, держитесь.", 7)]
+        )
         self.assertIn("Напомню сегодня в 20:30: купить чеснок. Для: Саша", self.voice.requests[0].user)
 
     def test_a_voiced_confirmation_that_lost_the_time_goes_out_as_the_plain_facts(self) -> None:
@@ -258,6 +260,16 @@ class BurstAnalyzerTests(TestCase):
         self._answer(self._garlic_reminder())
         self.voice.fail_with = None
         self.voice.answer = ConfirmationText(text="Саша, через полчасика напомню про чеснок.")
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "Напомню сегодня в 20:30: купить чеснок. Для: Саша", 7)])
+
+    def test_a_voiced_confirmation_with_the_wrong_day_goes_out_as_the_plain_facts(self) -> None:
+        self._message(7, "бот, напомни мне через 30 минут купить чеснок")
+        self._answer(self._garlic_reminder())
+        self.voice.fail_with = None
+        self.voice.answer = ConfirmationText(text="Саша, завтра в 20:30 напомню про чеснок.")
 
         self._analyzer().analyze_next_burst()
 

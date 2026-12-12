@@ -13,6 +13,6 @@ class ConfirmationText(BaseModel):
     text: str = Field(description="One short line in Russian that says the facts in your voice.")
 
 
-def keeps_times(facts: str, text: str) -> bool:
-    """Every time in the facts is in the text: a confirmation that shows another time is worse than none."""
-    return all(time in text for time in _TIME.findall(facts))
+def keeps_facts(facts: str, keep: tuple[str, ...], text: str) -> bool:
+    """Every time in the facts and every word to keep is in the text: a wrong day or time is worse than none."""
+    return all(word.casefold() in text.casefold() for word in (*_TIME.findall(facts), *keep))
