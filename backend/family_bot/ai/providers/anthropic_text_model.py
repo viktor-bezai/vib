@@ -1,10 +1,11 @@
 """The Anthropic adapter for TextModel. The only module that imports the `anthropic` SDK."""
 
+import base64
 from collections.abc import Sequence
 
 import anthropic
 import pydantic
-from anthropic.types import ContentBlock, Message, MessageParam, ToolUnionParam
+from anthropic.types import ContentBlock, ContentBlockParam, Message, MessageParam, ToolUnionParam
 
 from family_bot.ai.ports import (
     AIError,
@@ -52,7 +53,7 @@ class AnthropicTextModel:
         # and a refused or cut-off answer is billed too.
         schema = anthropic.transform_schema(request.schema.model_json_schema())
         tools = _tools(request.web_search)
-        messages: list[MessageParam] = [{"role": "user", "content": request.user}]
+        messages: list[MessageParam] = [{"role": "user", "content": _user_content(request)}]
         usage = TokenUsage(input_tokens=0, output_tokens=0)
         container: str | None = None
         for turn in range(_MAX_RESUMES + 1):
@@ -105,6 +106,23 @@ class AnthropicTextModel:
             raise ProviderUnavailable(str(error)) from error
         except anthropic.AnthropicError as error:
             raise AIError(str(error)) from error
+
+
+def _user_content(request: StructuredRequest[OutputT]) -> str | list[ContentBlockParam]:
+    if not request.images:
+        return request.user
+    images: list[ContentBlockParam] = [
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": image.media_type,
+                "data": base64.standard_b64encode(image.data).decode("ascii"),
+            },
+        }
+        for image in request.images
+    ]
+    return [*images, {"type": "text", "text": request.user}]
 
 
 def _tools(web_search: WebSearch | None) -> list[ToolUnionParam]:

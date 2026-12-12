@@ -1,10 +1,15 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from django.test import TestCase
 
-from family_bot.domain import IncomingMessage
+from family_bot.ai.ports import Task, TokenUsage
+from family_bot.ai.router import ModelRouter
+from family_bot.domain import IncomingImage, IncomingMessage
+from family_bot.domain.images import ImageReading
 from family_bot.models import ChatMessage, FamilyMember
-from family_bot.services import MessageCollector
+from family_bot.services import ImageReader, MessageCollector
+from family_bot.tests.fakes import FakeFiles, FakeTextModel
 
 FAMILY_CHAT = -1001
 SENT = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
@@ -56,3 +61,46 @@ class MessageCollectorTests(TestCase):
         kid.refresh_from_db()
         self.assertEqual(saved.author, kid)
         self.assertEqual(kid.telegram_user_id, 42)
+
+
+class PictureTests(TestCase):
+    """A picture is read once, on arrival; what was read is what the rest of the bot sees."""
+
+    def setUp(self) -> None:
+        self.model = FakeTextModel(ImageReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
+        router = ModelRouter({Task.READ_IMAGE: self.model}, {Task.READ_IMAGE: Decimal("1")}, lambda: SENT)
+        self.files = FakeFiles()
+        reader = ImageReader(router=router, files=self.files)
+        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, image_reader=reader, clock=lambda: SENT)
+
+    def _picture(self, file_id: str = "file_1", caption: str = "расписание", **changes) -> IncomingMessage:
+        image = IncomingImage(file_id=file_id, media_type="image/jpeg", size_bytes=1000)
+        return _message(caption, image=image, **changes)
+
+    def test_a_caption_edit_keeps_what_was_read_without_reading_again(self) -> None:
+        saved = self.collector.record(self._picture())
+        self.collector.record(self._picture(caption="расписание Лизы", edited_at=SENT))
+
+        saved.refresh_from_db()
+        self.assertEqual((saved.text, saved.image_text), ("расписание Лизы", "Пн 16:30 плавание"))
+        self.assertEqual(self.model.calls, 1)
+        self.assertEqual(self.model.requests[0].images[0].data, b"picture")
+
+    def test_a_new_picture_is_read_and_analyzed_again(self) -> None:
+        saved = self.collector.record(self._picture())
+        ChatMessage.objects.filter(pk=saved.pk).update(analyzed_at=SENT)
+        self.model.answer = ImageReading(text="Ср 17:00 рисование")
+
+        self.collector.record(self._picture(file_id="file_2", edited_at=SENT))
+
+        saved.refresh_from_db()
+        self.assertEqual(saved.image_text, "Ср 17:00 рисование")
+        self.assertIsNone(saved.analyzed_at)
+
+    def test_a_picture_too_big_for_the_ai_is_kept_unread_without_a_download(self) -> None:
+        image = IncomingImage(file_id="file_1", media_type="image/png", size_bytes=20_000_000)
+
+        saved = self.collector.record(_message("", image=image))
+
+        self.assertEqual((saved.image_file_id, saved.image_text), ("file_1", ""))
+        self.assertEqual((self.files.downloads, self.model.calls), (0, 0))

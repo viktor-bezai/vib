@@ -2,11 +2,11 @@ from asgiref.sync import async_to_sync
 from telegram import Bot, ReactionTypeEmoji, ReplyParameters
 from telegram.error import TelegramError
 
-from family_bot.messaging.ports import DeliveryFailed
+from family_bot.messaging.ports import DeliveryFailed, DownloadFailed
 
 
 class TelegramMessenger:
-    """Adapter: the Messenger port on the bot's own Telegram client.
+    """Adapter: the Messenger and FileSource ports on the bot's own Telegram client.
 
     Call it only from code that call_sync started: async_to_sync then runs each request on the bot's event loop.
     """
@@ -29,3 +29,10 @@ class TelegramMessenger:
             )
         except TelegramError as error:
             raise DeliveryFailed(str(error)) from error
+
+    def download(self, file_id: str) -> bytes:
+        try:
+            file = async_to_sync(self._bot.get_file)(file_id)
+            return bytes(async_to_sync(file.download_as_bytearray)())
+        except TelegramError as error:
+            raise DownloadFailed(str(error)) from error

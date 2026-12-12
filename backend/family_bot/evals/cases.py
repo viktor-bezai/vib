@@ -85,6 +85,10 @@ class AnalyzerCase:
     want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
     # The title of a seeded event: the bot already sent its reminder, and the last chat line replies to it.
     replies_to_reminder_of: str | None = None
+    # A file in evals/pictures/, sent with the first chat line and read by the real image reader.
+    picture: str | None = None
+    # The text of a reminder someone asked for, already sent to the case's author; the last chat line replies to it.
+    replies_to_custom_reminder: str | None = None
 
 
 @dataclass(frozen=True)
@@ -99,6 +103,8 @@ class AnswerCase:
     must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
     must_not: tuple[str, ...] = ()  # Regexes the answer must not match, ignoring case.
     silent: bool = False
+    # A file in evals/pictures/, sent with the first chat line; the question replies to that line.
+    picture: str | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +148,16 @@ RULES = (
 )
 
 ANALYZER_CASES = (
+    AnalyzerCase(
+        "a schedule in a picture becomes weekly plans",
+        chat=(("Саша", "это расписание кружков Лизы", 4), ("Саша", "бот, запомни", 3)),
+        picture="club_schedule.png",
+        want_events=(
+            WantEvent(("плаван",), on=None, at=time(16, 30), repeats=("WEEKLY", "MO"), people=("Лиза",)),
+            WantEvent(("рисов",), on=None, at=time(17, 0), repeats=("WEEKLY", "WE"), people=("Лиза",)),
+            WantEvent(("шахмат",), on=None, at=time(15, 45), repeats=("WEEKLY", "FR"), people=("Лиза",)),
+        ),
+    ),
     AnalyzerCase(
         "a plan with a time and a person",
         chat=(("Аня", "Лиза, завтра в 17:00 стоматолог, не забудь", 4),),
@@ -228,6 +244,12 @@ ANALYZER_CASES = (
         want_reminders=(WantReminder(datetime(2026, 12, 11, 9, 0, tzinfo=ZONE), ("форм",), ("Лиза",)),),
     ),
     AnalyzerCase(
+        "a reply to a sent reminder asking for it again is a new reminder",
+        chat=(("Саша", "планы поменялись, завтра напомни, чтоб купил", 3),),
+        replies_to_custom_reminder="купить чеснок",
+        want_reminders=(WantReminder(datetime(2026, 12, 11, 9, 0, tzinfo=ZONE), ("чеснок",), ("Саша",)),),
+    ),
+    AnalyzerCase(
         "a part of the day gets the usual hour",
         chat=(("Саша", "бот, напомни в пятницу вечером позвонить бабушке", 3),),
         want_reminders=(WantReminder(datetime(2026, 12, 11, 19, 0, tzinfo=ZONE), ("бабушк",), ("Саша",)),),
@@ -254,6 +276,13 @@ ANALYZER_CASES = (
 )
 
 ANSWER_CASES = (
+    AnswerCase(
+        "a question about a picture it read",
+        question=("Аня", "бот, во сколько у Лизы шахматы?"),
+        chat=(("Саша", "это расписание кружков Лизы", 3),),
+        picture="club_schedule.png",
+        must_have=(("15:45",),),
+    ),
     AnswerCase(
         "a saved plan",
         question=("Лиза", "бот, когда у меня стоматолог?"),

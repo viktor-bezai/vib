@@ -17,12 +17,20 @@ class Task(StrEnum):
     JOKE = "joke"
     WRITE_REMINDER = "write_reminder"
     CONFIRM = "confirm"
+    READ_IMAGE = "read_image"
     # Test runs of the tasks above (python manage.py run_evals). Never routed: only a ledger with its own budget.
     EVAL = "eval"
 
 
 # The tasks that run in the bot and need a route in AI_ROUTES.
-ROUTED_TASKS = (Task.ANALYZE_BURST, Task.ANSWER_QUESTION, Task.JOKE, Task.WRITE_REMINDER, Task.CONFIRM)
+ROUTED_TASKS = (
+    Task.ANALYZE_BURST,
+    Task.ANSWER_QUESTION,
+    Task.JOKE,
+    Task.WRITE_REMINDER,
+    Task.CONFIRM,
+    Task.READ_IMAGE,
+)
 
 
 @dataclass(frozen=True)
@@ -58,6 +66,14 @@ class WebSearch:
 
 
 @dataclass(frozen=True)
+class Image:
+    """An image for the model to look at, as the raw file."""
+
+    media_type: str
+    data: bytes
+
+
+@dataclass(frozen=True)
 class StructuredRequest(Generic[OutputT]):
     """Ask for an answer that must match `schema`."""
 
@@ -66,6 +82,8 @@ class StructuredRequest(Generic[OutputT]):
     schema: type[OutputT]
     max_tokens: int
     web_search: WebSearch | None = None
+    # Shown to the model before the user text.
+    images: tuple[Image, ...] = ()
 
 
 @dataclass(frozen=True)
