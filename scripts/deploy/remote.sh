@@ -25,7 +25,7 @@ main() {
     : "${DROPLET_HOST:?}" "${DROPLET_USER:?}" "${DROPLET_SSH_KEY:?}" "${DEPLOY_SHA:?}"
     # The secrets go only to the machine whose host key we already know. No trust on first use.
     if [[ -z ${DROPLET_SSH_KNOWN_HOSTS:-} ]]; then
-        printf '::error::DROPLET_SSH_KNOWN_HOSTS is not set, so the server cannot be verified. See server-configs/DEPLOY.md.\n'
+        printf '::error::DROPLET_SSH_KNOWN_HOSTS is not set, so the server cannot be verified. See docs/runbooks/deploy.md.\n'
         exit 1
     fi
     ssh_dir=$(mktemp -d)
@@ -36,7 +36,7 @@ main() {
     printf '%s\n' "$DROPLET_SSH_KNOWN_HOSTS" |
         awk -v alias="$HOST_KEY_ALIAS" 'NF >= 3 && $1 !~ /^[#@]/ { $1 = alias; print }' >"$ssh_dir/known_hosts"
     if [[ ! -s $ssh_dir/known_hosts ]]; then
-        printf '::error::DROPLET_SSH_KNOWN_HOSTS holds no host key lines. See server-configs/DEPLOY.md.\n'
+        printf '::error::DROPLET_SSH_KNOWN_HOSTS holds no host key lines. See docs/runbooks/deploy.md.\n'
         exit 1
     fi
 

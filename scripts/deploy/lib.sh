@@ -3,9 +3,9 @@
 #
 # A release is a commit on master. Its images are ghcr.io/viktor-bezai/vib-backend:<sha> and
 # vib-frontend:<sha>. A deploy pulls them, migrates in a one-off container, then replaces each
-# container in turn and waits for it to be healthy. See server-configs/DEPLOY.md.
+# container in turn and waits for it to be healthy. See docs/runbooks/deploy.md.
 #
-# The local rehearsal (server-configs/DEPLOY.md) sets VIB_REHEARSAL=true and VIB_PROJECT_DIR.
+# The local rehearsal (docs/runbooks/deploy.md) sets VIB_REHEARSAL=true and VIB_PROJECT_DIR.
 # It uses images built on the machine and leaves git, nginx and .env alone.
 
 VIB_REHEARSAL=${VIB_REHEARSAL:-false}
@@ -29,6 +29,8 @@ readonly LOCK_FILE="$STATE_DIR/lock"
 readonly HISTORY_FILE="$STATE_DIR/history"
 # The compose file each release ran with, so a rollback starts it exactly as it ran before.
 readonly COMPOSE_DIR="$STATE_DIR/compose"
+# What nginx serves at /static/ (server-configs/nginx/viktorbezai.com).
+readonly STATIC_DIR="$PROJECT_DIR/backend/staticfiles"
 # A full commit SHA. "legacy" is the last image Compose v1 built on the server, before GHCR.
 # shellcheck disable=SC2034 # used by rollback.sh
 readonly RELEASE_PATTERN='^([0-9a-f]{40}|legacy)$'
@@ -209,16 +211,40 @@ swap_service() {
     return 1
 }
 
-# A deploy's collectstatic overwrites the shared static folder, so a rollback puts the target's
-# files back first. The legacy image collects them itself on start.
-collect_static() {
-    local release=$1 log_file
+# Copies one path out of an image without starting it.
+copy_out_of_image() {
+    local image=$1 source=$2 target=$3 container status=0
+    container=$(docker create "$image") || return 1
+    docker cp --quiet "$container:$source" "$target" || status=1
+    docker rm "$container" >/dev/null || true
+    return "$status"
+}
+
+# Adds a release's Django static files to the folder nginx serves. Files are added, never deleted,
+# so a page still open on an older release keeps loading its own files. Releases from before the
+# images carried their static files mount the folder instead, so they collect into it. The legacy
+# image collects them itself on start.
+publish_static() {
+    local release=$1 incoming log_file
     [[ $release != "$LEGACY_RELEASE" ]] || return 0
-    log_file="$STATE_DIR/collectstatic-$release.log"
-    install -m 600 /dev/null "$log_file"
-    if ! compose_release "$release" run --rm --no-deps -T vib-backend python manage.py collectstatic --noinput >"$log_file" 2>&1; then
-        log "::warning::collectstatic for $release failed (log: $log_file). Static files may be from a newer release."
+    if grep -qF ':/app/staticfiles' "$(compose_file_of "$release")"; then
+        log_file="$STATE_DIR/collectstatic-$release.log"
+        install -m 600 /dev/null "$log_file"
+        compose_release "$release" run --rm --no-deps -T vib-backend python manage.py collectstatic --noinput >"$log_file" 2>&1 && return 0
+        log "::warning::collectstatic for $release failed (log: $log_file)."
+        return 1
     fi
+    incoming=$(mktemp -d "$STATE_DIR/static.XXXXXX")
+    if ! copy_out_of_image "$(image_ref vib-backend "$release")" /app/staticfiles "$incoming/static"; then
+        rm -rf "$incoming"
+        log "::warning::Could not copy the static files out of $release."
+        return 1
+    fi
+    mkdir -p "$STATIC_DIR"
+    # rsync writes each file under a temporary name and renames it, so nginx never serves half a file.
+    rsync -a --no-links "$incoming/static/" "$STATIC_DIR/"
+    rm -rf "$incoming"
+    log "Published the static files of $release."
 }
 
 # A killed deploy can leave its one-off migrate container behind.

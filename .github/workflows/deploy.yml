@@ -104,7 +104,7 @@ jobs:
           fi
           # Older commits have no deploy scripts or image-based compose file.
           if ! git cat-file -e "$sha:scripts/deploy/deploy.sh" 2>/dev/null; then
-            echo "::error::$sha is older than the GHCR deploy. Use scripts/deploy/rollback.sh on the server (server-configs/DEPLOY.md)."
+            echo "::error::$sha is older than the GHCR deploy. Use scripts/deploy/rollback.sh on the server (docs/runbooks/deploy.md)."
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -148,8 +148,10 @@ jobs:
         include:
           - service: vib-backend
             context: backend
+            dockerfile: backend/Dockerfile
           - service: vib-frontend
             context: frontend
+            dockerfile: frontend/Dockerfile.prod.simple
     steps:
       - name: Check out the release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -173,6 +175,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           push: true
           provenance: false
