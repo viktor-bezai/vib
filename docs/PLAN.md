@@ -219,6 +219,9 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($17 / $3 /
+      $4). Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+      if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)
 
