@@ -1,4 +1,4 @@
-from family_bot.actions.base import ActionContext, ActionRejected, Outcome, required_text
+from family_bot.actions.base import ActionContext, ActionRejected, Outcome, Reply, required_text
 from family_bot.domain.actions import Forget, ListRules, Remember
 from family_bot.domain.schedule import yearly_recurrence
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory
@@ -32,10 +32,10 @@ class RememberHandler:
         if kind != Memory.Kind.RULE:
             return Outcome(saved_message_id=action.message_id)
         if replaced is None:
-            reply = f"Запомнил правило: {text}"
+            facts = f"Запомнил правило: {text}"
         else:
-            reply = f"Заменил правило «{replaced.text}» на: {text}"
-        return Outcome(saved_message_id=action.message_id, reply=reply, reply_to=action.message_id)
+            facts = f"Заменил правило «{replaced.text}» на: {text}"
+        return Outcome(saved_message_id=action.message_id, reply=Reply(facts), reply_to=action.message_id)
 
     def _replaced(self, action: Remember, kind: Memory.Kind) -> Memory | None:
         if action.replaces_memory_id is None:
@@ -77,7 +77,7 @@ class ForgetHandler:
             raise ActionRejected(f"no memory {action.memory_id}")
         memory.delete()
         what = "правило" if memory.kind == Memory.Kind.RULE else "запись"
-        return Outcome(reply=f"Забыл {what}: {memory.text}", reply_to=action.message_id)
+        return Outcome(reply=Reply(f"Забыл {what}: {memory.text}"), reply_to=action.message_id)
 
 
 class ListRulesHandler:
@@ -91,9 +91,10 @@ class ListRulesHandler:
             return Outcome()
         rules = Memory.objects.filter(kind=Memory.Kind.RULE).select_related("said_by").order_by("created_at")
         if not rules:
-            return Outcome(reply="Правил пока нет.", reply_to=action.message_id)
+            return Outcome(reply=Reply("Правил пока нет."), reply_to=action.message_id)
         lines = [f"{number}. {rule.text}{_by(rule)}" for number, rule in enumerate(rules, start=1)]
-        return Outcome(reply="Правила:\n" + "\n".join(lines), reply_to=action.message_id)
+        reply = Reply("Правила:", exact="\n".join(lines))
+        return Outcome(reply=reply, reply_to=action.message_id)
 
 
 def _by(rule: Memory) -> str:

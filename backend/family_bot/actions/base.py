@@ -14,11 +14,21 @@ class ActionRejected(Exception):
 
 
 @dataclass(frozen=True)
+class Reply:
+    """What the family must be told after an action. The bot says `facts` in its own voice; `exact` (a list
+    that must stay word for word) goes out as written, under it. `facts` alone is the fallback when the AI cannot.
+    """
+
+    facts: str
+    exact: str = ""
+
+
+@dataclass(frozen=True)
 class Outcome:
     """What the family sees after an action: a ✍ on the message it came from, a reply, or both."""
 
     saved_message_id: int | None = None
-    reply: str | None = None
+    reply: Reply | None = None
     reply_to: int | None = None
 
 

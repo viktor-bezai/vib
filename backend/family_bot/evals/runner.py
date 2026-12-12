@@ -9,6 +9,7 @@ from decimal import Decimal
 from django.db import connection
 from django.db.models import Sum
 
+from family_bot.actions import Reply
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.jokes import JokePolicy
 from family_bot.evals.cases import (
@@ -17,6 +18,7 @@ from family_bot.evals.cases import (
     ZONE,
     AnalyzerCase,
     AnswerCase,
+    ConfirmationCase,
     JokeCase,
     Line,
     ReminderCase,
@@ -26,7 +28,7 @@ from family_bot.evals.cases import (
     WantMemory,
 )
 from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, Memory, Reminder
-from family_bot.services import Assistant, BurstAnalyzer, JokeTeller, ReminderSender
+from family_bot.services import Assistant, BurstAnalyzer, ConfirmationWriter, JokeTeller, ReminderSender
 
 CHAT = -100_000_000_001
 # Cases run only in a database with this name ending: they wipe the family tables (see run_evals).
@@ -62,7 +64,9 @@ class RecordingMessenger:
         pass
 
 
-def run_case(suite: str, case: AnalyzerCase | AnswerCase | JokeCase | ReminderCase, router: ModelRouter) -> CaseResult:
+def run_case(
+    suite: str, case: AnalyzerCase | AnswerCase | ConfirmationCase | JokeCase | ReminderCase, router: ModelRouter
+) -> CaseResult:
     _wipe()
     members = _family()
     _seed(case.seeds, members)
@@ -141,7 +145,8 @@ def _analyzer(
     lines = _chat(case.chat, members)
     if case.replies_to_reminder_of is not None:
         _reply_to_sent_reminder(Event.objects.get(title=case.replies_to_reminder_of), lines[-1])
-    BurstAnalyzer(router, messenger, CHAT, ZONE, clock=lambda: NOW).analyze_next_burst()
+    confirmations = ConfirmationWriter(router, CHAT, ZONE, clock=lambda: NOW)
+    BurstAnalyzer(router, messenger, CHAT, ZONE, confirmations, clock=lambda: NOW).analyze_next_burst()
     problems = []
     events = list(Event.objects.filter(status=Event.Status.ACTIVE).prefetch_related("people"))
     problems += _match("event", case.want_events, events, _event_fits, _event_text)
@@ -186,7 +191,7 @@ def _answers(
     question = _chat(((who, text, 0),), members, first_id=100)[0]
     # The same features as the running bot, so the answer knows what the bot can do.
     features = (
-        BurstAnalyzer(router, messenger, CHAT, ZONE),
+        BurstAnalyzer(router, messenger, CHAT, ZONE, ConfirmationWriter(router, CHAT, ZONE)),
         JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME),
         ReminderSender(router, messenger, CHAT, ZONE),
     )
@@ -229,11 +234,23 @@ def _reminders(
     return [f"none of {group}" for group in case.must_have if not _has(text, group)]
 
 
+def _confirmations(
+    case: ConfirmationCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
+) -> list[str]:
+    asked = _chat((case.asked + (0,),), members)[0]
+    text = ConfirmationWriter(router, CHAT, ZONE, clock=lambda: NOW).write(Reply(case.facts), asked)
+    messenger.sent.append(text)
+    problems = ["the plain facts went out: the voiced line failed or lost a time"] if text == case.facts else []
+    problems += [f"none of {group}" for group in case.must_have if not _has(text, group)]
+    return problems + (["tags someone"] if "@" in text else [])
+
+
 _RUNNERS: dict[str, Callable[..., list[str]]] = {
     "analyzer": _analyzer,
     "answers": _answers,
     "jokes": _jokes,
     "reminders": _reminders,
+    "confirmations": _confirmations,
 }
 
 

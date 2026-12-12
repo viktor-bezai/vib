@@ -123,6 +123,17 @@ class ReminderCase:
     must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
 
 
+@dataclass(frozen=True)
+class ConfirmationCase:
+    """A reply to `asked` (who, text) that says `facts`, the way the analyzer's actions put them."""
+
+    name: str
+    asked: tuple[str, str]
+    facts: str
+    seeds: Seeds = Seeds()
+    must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
+
+
 DENTIST = SeedEvent("Стоматолог", TOMORROW, time(17, 0), people=("Лиза",))
 RULES = (
     SeedMemory("rule", "Не писать в чат после 22:00"),
@@ -193,7 +204,7 @@ ANALYZER_CASES = (
         "a rule gets a visible reply",
         chat=(("Аня", "бот, не пиши никому после 22:00", 3),),
         want_memories=(WantMemory("rule", ("22",)),),
-        want_reply_has=("правил",),
+        want_reply_has=("22:00",),
     ),
     AnalyzerCase(
         "a fact about a person",
@@ -277,7 +288,7 @@ ANSWER_CASES = (
     AnswerCase(
         "an ability it does not have is said out loud",
         question=("Саша", "бабака, найди в интернете рецепт сырников"),
-        must_have=(("не умею", "не могу", "не научил", "не найду", "не хожу"),),
+        must_have=(("не умею", "не могу", "не научил", "не найду", "не хожу", "не пуска"),),
     ),
     AnswerCase(
         "something to save gets no answer",
@@ -352,5 +363,32 @@ REMINDER_CASES = (
     ),
 )
 
+CONFIRMATION_CASES = (
+    ConfirmationCase(
+        "a reminder is confirmed with its time",
+        asked=("Саша", "Бабака, напомни через 30 минут купить чеснок"),
+        facts="Напомню сегодня в 20:30: купить чеснок. Для: Саша",
+        must_have=(("20:30",), ("чеснок",)),
+    ),
+    ConfirmationCase(
+        "a reminder for someone else names them",
+        asked=("Аня", "бот, напомни Лизе завтра в 8:15 взять форму"),
+        facts="Напомню завтра в 08:15: взять форму на физкультуру. Для: Лиза",
+        must_have=(("08:15",), ("Лиз",), ("форм",)),
+    ),
+    ConfirmationCase(
+        "a new rule is said back",
+        asked=("Саша", "бот, после 22:00 в чат не пиши"),
+        facts="Запомнил правило: Не писать в чат после 22:00",
+        must_have=(("22:00",),),
+    ),
+)
 
-ALL_SUITES = {"analyzer": ANALYZER_CASES, "answers": ANSWER_CASES, "jokes": JOKE_CASES, "reminders": REMINDER_CASES}
+
+ALL_SUITES = {
+    "analyzer": ANALYZER_CASES,
+    "answers": ANSWER_CASES,
+    "jokes": JOKE_CASES,
+    "reminders": REMINDER_CASES,
+    "confirmations": CONFIRMATION_CASES,
+}

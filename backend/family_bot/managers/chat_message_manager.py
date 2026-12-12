@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import datetime
 
 from django.db import models
@@ -22,3 +23,8 @@ class ChatMessageManager(models.Manager):
         """When the chat last had a new message or an edit."""
         latest = Greatest("sent_at", Coalesce("edited_at", "sent_at"))
         return self.filter(chat_id=chat_id).aggregate(latest=Max(latest))["latest"]
+
+    def by_message_id(self, chat_id: int, message_ids: Iterable[int]) -> dict[int, models.Model]:
+        """The given messages of one chat with their authors, keyed by their Telegram id."""
+        found = self.filter(chat_id=chat_id, message_id__in=set(message_ids)).select_related("author")
+        return {message.message_id: message for message in found}
