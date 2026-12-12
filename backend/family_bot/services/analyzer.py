@@ -138,6 +138,7 @@ class BurstAnalyzer:
 
     def _say_no_budget(self, now: datetime) -> None:
         """Tells the family once a day. The bot's own messages are kept, so a restart does not say it again."""
+        # The text is the key: after a change of wording, the new text goes out once more, which is fine.
         said = ChatMessage.objects.filter(
             chat_id=self._chat_id, from_bot=True, text=NO_BUDGET_NOTICE, sent_at__gte=now - NOTICE_GAP
         )

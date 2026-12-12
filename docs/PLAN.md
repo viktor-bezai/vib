@@ -192,7 +192,8 @@ Telegram group --long polling--> vib-bot container (one process)
   handled like the budget stop below.
 - **Spend has a hard stop in our code too.** Every AI call writes an `AIUsage` row (task, model,
   tokens, cost). The router refuses a task's calls once its month passes the task's budget. When
-  plan saving stops, the bot says so in the group, at most once a day. The Console spend limit is the second fence, not the only one.
+  plan saving stops, the bot says so in the group, at most once a day. The Console spend limit is
+  the second fence, not the only one.
 - **Healthy or not, visible.** Each tick writes a heartbeat time; the container healthcheck fails if
   it is older than 2 minutes, so a frozen poller shows in `docker ps`.
 
