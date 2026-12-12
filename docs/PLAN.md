@@ -22,10 +22,10 @@ add new sections at the end.
 
 - **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
   (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230), jokes
-  (#231). In review: instant answers (the PR from `feat/family-bot-answers`). **Next build: the eval
-  set** for the analyzer's prompt (1.5).
-- The bot runs only on the server, and it is not deployed yet (1.5), so it is off for now. Local
-  tests use a dev bot in a private chat with Viktor (1.4).
+  (#231), instant answers (#232), the server service (#233). **Live in the family group since
+  2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. **Next build:
+  the eval set** with an Opus / Sonnet / Haiku comparison for the analyzer (1.5), then reminders.
+- The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
 
@@ -233,6 +233,27 @@ Telegram group --long polling--> vib-bot container (one process)
 - Image generation ("@bot draw a card for grandma"): a `generate_image` tool, an `ImageModel`
   adapter and a catalog entry (1.7). Pick the provider then, by price and privacy.
 - A stronger model for hard questions: a router rule, no service change (1.7).
+- **Photo and video memories** (Viktor's idea, 2026-12-12). The bot keeps the family's photos and
+  videos and brings them back as memories:
+  - "On this day": sometimes in the morning, "Год назад:" with the photo and a short line or a joke.
+  - On request: "@bot покажи фото с дня рождения Лизы" sends the matching photos.
+  - In the moment: a photo that fits the conversation, under the same limits as jokes.
+  - **Storage, step 1:** keep Telegram's `file_id` (the bot can send a file again by id, for free),
+    the date, the sender and a short AI description. Weak point: the ids stop working if the bot's
+    token is ever replaced. **Step 2, when it has proved itself:** our own copy in a private
+    DigitalOcean Spaces bucket ($5 a month for 250 GB), never public, opened only by short signed
+    links.
+  - **Descriptions:** written by the AI when a photo arrives, so it can be found later. Describing is
+    simple work, so Haiku (about 1/40 of Opus); for a video, only its preview frame.
+  - **Kept for good** (Viktor's decision): a photo is never deleted on a "удали" from the daughter;
+    that is a running family joke, and the bot answers it with a joke, the gentle kind. Viktor and
+    Marina can still delete a photo (in the admin, or by asking the bot).
+  - After reminders.
+- **Longer chat history** (discussed 2026-12-12). Raw messages stay 7 days: nothing the bot does
+  reads further back. First let the analyzer save more of what makes the family itself (running
+  jokes, habits, who likes what) as memories, so jokes can call back to old moments without the raw
+  chat. Keep messages longer (60-90 days) only together with a feature that needs them, such as
+  "@bot что Аня говорила про отпуск в октябре?" (a search, not a longer prompt), and tell the family.
 
 ### 1.7 Architecture (ports and adapters)
 
