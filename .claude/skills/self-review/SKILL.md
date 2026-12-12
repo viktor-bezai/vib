@@ -16,7 +16,7 @@ Each repo is a full-stack codebase: Django + DRF + PostgreSQL in `backend/` and 
 
 ## Step 0 - Read project conventions
 
-Before reviewing anything, read `CLAUDE.md` at the repo root and `PROJECT.md` in this skill's folder. Apply the project-specific conventions, architecture decisions, and coding standards defined there as additional review criteria throughout. Pay particular attention to PROJECT.md "Conventions to watch", and to these, which all three repos share:
+Before reviewing anything, read `CLAUDE.md` at the repo root and `PROJECT.md` in this skill's folder. If `PROJECT.md` is missing, say so at the top of the review: the repo's own rules were not applied. Apply the project-specific conventions, architecture decisions, and coding standards defined there as additional review criteria throughout. Pay particular attention to these, which all three repos share:
 
 - Package-based Django app structure (`models/`, `admin/`, `serializers/`, `views/` are directories, each class in its own file, exported via `__init__.py`).
 - DRF best practices: `serializer.is_valid(raise_exception=True)`, `request.query_params`, `select_related`/`prefetch_related`, serializers for both request and response payloads (drives drf-spectacular schemas).
@@ -149,7 +149,7 @@ Pick the smallest form that's still unambiguous. Don't pad a snippet into a Befo
 
 **Good example (one-liner, names the rule):**
 
-> Could we drop `email` from the public response? CLAUDE.md privacy rule - public surfaces never show it.
+> Could we drop `email` from the public response? PROJECT.md privacy rule - public surfaces never show it.
 
 **Severity labels (the bar is HIGH - pick exactly one):**
 
@@ -286,7 +286,7 @@ Hard cap: max 2 findings. If touched code is healthy, return: "No code-health is
 You are a **security and privacy focused code reviewer**.
 Apply the Quality Bar - flag REAL vulnerabilities and privacy violations, not theoretical defense-in-depth concerns. Name the existing guard/helper to use - don't lecture the author with a long attack scenario when the helper name already implies what it guards against.
 
-The privacy rule in CLAUDE.md and in PROJECT.md "Security and privacy" is always [Must Fix] when violated.
+The privacy rule in PROJECT.md "Security and privacy" is always [Must Fix] when violated.
 
 BACKEND - only flag when you can describe a concrete exploit path:
 - SQL/command/template injection with attacker-controlled input reaching the sink (`raw()`, `.extra()`, `subprocess`, format-string SQL).
