@@ -9,9 +9,7 @@ from family_bot.ai.factory import build_eval_router
 from family_bot.ai.ports import BudgetExceeded
 from family_bot.config import BotConfig
 from family_bot.evals.cases import ALL_SUITES
-from family_bot.evals.runner import CaseResult, run_case
-
-_EVAL_DB_SUFFIX = "_evals"
+from family_bot.evals.runner import EVAL_DB_SUFFIX, CaseResult, run_case
 
 
 class Command(BaseCommand):
@@ -52,10 +50,9 @@ class Command(BaseCommand):
         # Its own database, kept between runs: each case wipes the family tables, and the month's eval spend
         # must survive for the budget. The dev and prod data are never touched.
         settings_dict = connection.settings_dict
-        settings_dict.setdefault("TEST", {})["NAME"] = settings_dict["NAME"] + _EVAL_DB_SUFFIX
+        settings_dict.setdefault("TEST", {})["NAME"] = settings_dict["NAME"] + EVAL_DB_SUFFIX
+        # keepdb still runs migrate, so a new migration reaches the eval database on the next run.
         connection.creation.create_test_db(verbosity=0, autoclobber=True, serialize=False, keepdb=True)
-        if not connection.settings_dict["NAME"].endswith(_EVAL_DB_SUFFIX):
-            raise CommandError("Not on the eval database; refusing to wipe anything.")
 
     def _show(self, result: CaseResult) -> None:
         mark = self.style.SUCCESS("PASS") if result.passed else self.style.ERROR("FAIL")

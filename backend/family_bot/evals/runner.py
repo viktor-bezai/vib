@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
+from django.db import connection
 from django.db.models import Sum
 
 from family_bot.ai.router import ModelRouter
@@ -26,6 +27,8 @@ from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, M
 from family_bot.services import Assistant, BurstAnalyzer, JokeTeller
 
 CHAT = -100_000_000_001
+# Cases run only in a database with this name ending: they wipe the family tables (see run_evals).
+EVAL_DB_SUFFIX = "_evals"
 # Any joke is allowed by the limits, so the case tests only the model's judgment.
 _ANY_TIME = JokePolicy(max_per_day=100, min_gap_hours=0, min_messages=1, min_authors=1)
 
@@ -72,8 +75,16 @@ def run_case(suite: str, case: AnalyzerCase | AnswerCase | JokeCase, router: Mod
 # --- Setup -----------------------------------------------------------------------------------
 
 
+class NotTheEvalDatabase(RuntimeError):
+    """Raised instead of wiping a database that is not the eval one."""
+
+
 def _wipe() -> None:
-    # The eval database holds nothing else (see run_evals), and AI usage stays for the eval budget.
+    # The guard sits here, next to the deletes, so no caller can wipe the dev or prod data by mistake.
+    name = connection.settings_dict["NAME"]
+    if not name.endswith(EVAL_DB_SUFFIX):
+        raise NotTheEvalDatabase(f"refusing to wipe {name!r}: cases run only in a *{EVAL_DB_SUFFIX} database")
+    # AI usage stays, for the eval budget.
     for model in (Reminder, Event, Memory, Joke, ChatMessage, FamilyMember):
         model.objects.all().delete()
 

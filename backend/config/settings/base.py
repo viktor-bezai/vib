@@ -165,11 +165,11 @@ AI_ROUTES = {
     # Humor is where a stronger model pays off, and joke calls are rare (FAMILY_BOT_JOKES).
     "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
 }
-# How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
 # What `python manage.py run_evals` may spend in a month. Billed as its own task, so tests never use the bot's budgets.
 FAMILY_BOT_EVAL_BUDGET_USD = "5"
 # Words that address the bot like a tag ("бот, что у нас завтра?"). Single words; case and ё do not matter.
 FAMILY_BOT_CALL_NAMES = ["бот", "бабака"]
+# How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
 FAMILY_BOT_JOKES = {"max_per_day": 3, "min_gap_hours": 2, "min_messages": 3, "min_authors": 2}
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
