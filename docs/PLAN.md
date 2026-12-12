@@ -60,6 +60,7 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
 - **Budget:** the bot's own stop is `AI_MONTHLY_BUDGET_USD = 3`; the Console workspace limit is $5.
 - **Family:** Viktor, Marina and Polina. Their Telegram usernames and names go into the admin
   (`FamilyMember`), never into git: this repo is public.
+- **Everyone can teach the bot rules** in the chat: add, change, remove, list (see 1.4).
 - **People choose their own names.** "Зови меня Поля" changes what the bot calls Polina. Only the
   person can change their own name; others can add nicknames the bot understands.
 - **The bot keeps a long-term memory in our Postgres** (see "Memory" in 1.4): facts, dates, rules
@@ -80,7 +81,7 @@ Telegram group --long polling--> vib-bot container (one process)
                                    |- reminder tick (every 30 s): sends due reminders
                                    '- daily jobs: morning digest, 7-day cleanup of raw messages
                                          |
-                                   VIB Postgres: FamilyMember, ChatMessage, Memory, Reminder, AIUsage
+                                   VIB Postgres: FamilyMember, ChatMessage, Memory, Event, Reminder, AIUsage
 ```
 
 - **Bursts, not single messages.** Family chat comes in bursts ("rehearsal tomorrow" / "what time?"
@@ -126,6 +127,15 @@ Telegram group --long polling--> vib-bot container (one process)
 
   Each row has an optional person it is about, the message it came from (`SET_NULL` after 7 days),
   and who said it. "@bot забудь ..." removes it; the admin shows and edits everything.
+- **Everyone in the family can teach the bot.** Anyone can add a rule ("@bot правило: не напоминай
+  в выходные до 10:00", "@bot запомни: Поле напоминай за день"), change one, or remove one
+  ("@bot забудь правило про выходные"). "@bot какие правила?" lists them all with who added each.
+  - A rule is a `Memory` of kind `rule`: `said_by` is who taught it, `about` is the person it is
+    for (empty means the whole family).
+  - Rules change how the bot behaves, so unlike facts they get a short visible reply
+    ("Запомнил правило: ...") and not only the ✍️ reaction. Everyone sees what was taught.
+  - A new rule that contradicts an old one replaces it, and the reply says which one it replaced.
+    The bot does not keep two rules that disagree.
 - **Rules shape wording and timing, never permissions.** Rules go into the prompt as data. They can
   move a reminder or change its tone; they cannot unlock an action the action list does not allow,
   lift the budget, or reach outside the family chat.
@@ -158,13 +168,14 @@ Telegram group --long polling--> vib-bot container (one process)
       group with only Viktor and that bot. Its token and the test group id go in `.env`. Telegram
       lets one process read a bot's updates, so local runs must never use the prod token.
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
-- [ ] **Build:** the `family_bot` app with its five models (`Memory` with its kinds), their admin
-      screens, and the typed bot config.
+- [ ] **Build:** the `family_bot` app with its six models (`Memory` with its kinds, `Event` apart
+      from `Reminder`), their admin screens, and the typed bot config.
 - [ ] **Build:** the AI layer (1.7): ports, the Anthropic adapter, the catalog, the router with the
       budget check and `AIUsage`. Then the `Messenger` port and its Telegram adapter.
 - [ ] **Build:** the collector (messages and edits), the allowlist and the 7-day cleanup.
 - [ ] **Build:** the analyzer (bursts from the database, structured output, action commands incl.
-      set name, remember and forget, the ✍️ reaction), and the eval set to tune its prompt.
+      set name, remember and forget, teach / replace / list rules, the ✍️ reaction), and the eval
+      set to tune its prompt.
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
 - [ ] **Build:** answers to mentions ("@bot when is...?") from memories and reminders.
 - [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,
@@ -206,7 +217,7 @@ Layout in `backend/`:
 
 ```
 family_bot/
-├── models/          family_member, chat_message, memory, reminder, ai_usage
+├── models/          family_member, chat_message, memory, event, reminder, ai_usage
 ├── admin/           one file per model
 ├── domain/          no Django, no I/O
 │   ├── actions.py        Pydantic schemas of what the AI may ask for
@@ -215,7 +226,7 @@ family_bot/
 ├── ai/
 │   ├── ports.py          TextModel and ImageModel Protocols, Task enum, AIResult
 │   ├── providers/
-│   │   └── anthropic.py  AnthropicTextModel (adapter; the only file that imports `anthropic`)
+│   │   └── anthropic_text_model.py  the adapter; the only file that imports `anthropic`
 │   ├── catalog.py        ModelSpec: id, provider, capabilities, prices; read from settings
 │   ├── router.py         ModelRouter: Task -> model from the catalog, budget check, usage record
 │   └── prompts/          one versioned prompt per task, as text files

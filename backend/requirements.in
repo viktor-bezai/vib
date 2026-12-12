@@ -13,3 +13,7 @@ gunicorn>=26.2.0
 # Django extensions
 django-cors-headers>=4.9.0
 drf-spectacular>=0.28.0
+
+# Family bot
+anthropic>=2.20.0,<3.0
+pydantic>=2.14.4,<3.0
