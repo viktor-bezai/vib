@@ -1,20 +1,27 @@
-import { dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { FlatCompat } from '@eslint/eslintrc';
+import { createRequire } from 'node:module';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import { defineConfig, globalIgnores } from 'eslint/config';
+import nextVitals from 'eslint-config-next/core-web-vitals';
+import nextTs from 'eslint-config-next/typescript';
 
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
+// eslint-plugin-react's 'detect' crashes on ESLint 10 (vercel/next.js#89764), so read the version
+// ourselves. Drop this once eslint-config-next supports ESLint 10.
+const { version: reactVersion } = createRequire(import.meta.url)('react/package.json');
 
-const eslintConfig = [
-  // `eslint .` lints the whole folder, so skip build output and generated files.
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  // On top of eslint-config-next's own ignores (.next, out, build, next-env.d.ts).
+  globalIgnores(['public/**']),
   {
-    ignores: ['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'public/**'],
+    settings: { react: { version: reactVersion } },
+    rules: {
+      // New in ESLint 10's recommended set. We do not extend that set, so they are named here.
+      'no-unassigned-vars': 'error',
+      'no-useless-assignment': 'error',
+      'preserve-caught-error': 'error',
+    },
   },
-  ...compat.extends('next/core-web-vitals', 'next/typescript'),
-];
+]);
 
 export default eslintConfig;

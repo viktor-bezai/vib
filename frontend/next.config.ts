@@ -4,11 +4,6 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // A self-contained server for the prod image (Dockerfile.prod.simple). Dev is unaffected.
   output: 'standalone',
-  eslint: {
-    // Warning: This allows production builds to successfully complete even if
-    // your project has ESLint errors.
-    ignoreDuringBuilds: true,
-  },
   typescript: {
     // Warning: Dangerously allow production builds to successfully complete even if
     // your project has type errors.
@@ -32,17 +27,6 @@ const nextConfig: NextConfig = {
         destination: `${finalUrl}/api/:path*`,
       },
     ];
-  },
-  // Enable webpack polling for Docker on Windows
-  webpack: (config, { dev, isServer }) => {
-    if (dev && !isServer) {
-      config.watchOptions = {
-        poll: 1000, // Check for changes every second
-        aggregateTimeout: 300, // Delay rebuild after changes
-        ignored: /node_modules/,
-      };
-    }
-    return config;
   },
 };
 
