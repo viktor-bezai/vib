@@ -32,8 +32,11 @@ def render(snapshot: BurstSnapshot) -> str:
 
 
 def _reply_line(message_id: int, reminder: Reminder) -> str:
-    if reminder.kind == Reminder.Kind.CUSTOM:
-        about = f"a reminder someone asked for, already sent ({reminder.text})"
-    else:
-        about = f"the plan event id {reminder.event.pk} ({reminder.event.title})"
+    match reminder.kind:
+        case Reminder.Kind.EVENT_SOON:
+            about = f"the plan event id {reminder.event.pk} ({reminder.event.title})"
+        case Reminder.Kind.CUSTOM:
+            about = f"a reminder someone asked for, already sent ({reminder.text})"
+        case Reminder.Kind.DIGEST:
+            about = "the morning digest"
     return f"- message {message_id} replies to your reminder about {about}"

@@ -147,6 +147,22 @@ class BurstAnalyzerTests(TestCase):
         )
         self.assertFalse(Reminder.objects.filter(status=Reminder.Status.PENDING).exists())
 
+    def test_a_reply_to_the_morning_digest_is_read_like_any_message(self) -> None:
+        Reminder.objects.create(
+            kind=Reminder.Kind.DIGEST,
+            chat_id=CHAT,
+            due_at=NOW - timedelta(hours=12),
+            status=Reminder.Status.SENT,
+            sent_message_id=60,
+        )
+        message = self._message(6, "спасибо", reply_to=60)
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertIn("message 6 replies to your reminder about the morning digest", self.model.requests[0].user)
+        message.refresh_from_db()
+        self.assertIsNotNone(message.analyzed_at)
+
     def test_an_action_on_an_unknown_event_is_skipped_and_the_rest_still_apply(self) -> None:
         message = self._message(3, "размер обуви у Саши 37, и отмени ту встречу")
         self._answer(
