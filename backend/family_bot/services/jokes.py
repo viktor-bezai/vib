@@ -7,7 +7,7 @@ from django.db import DatabaseError
 from django.utils import timezone
 
 from family_bot.ai.ports import AIError, StructuredRequest, Task
-from family_bot.ai.prompts import load_prompt
+from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.jokes import JokeAnswer, JokePolicy
 from family_bot.messaging.ports import DeliveryFailed, Messenger
@@ -67,7 +67,7 @@ class JokeTeller:
             return None
 
         request = StructuredRequest(
-            system=load_prompt(_PROMPT),
+            system=with_voice(_PROMPT),
             user=self._render(burst, week_of_jokes, now),
             schema=JokeAnswer,
             max_tokens=_MAX_TOKENS,

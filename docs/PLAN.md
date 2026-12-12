@@ -77,12 +77,15 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
 - **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
   Never passwords or hints to them.
 - **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
-- **Budget, per task** (Viktor, 2026-12-12): the analyzer $15, answers $3, jokes $4, reminder
-  wording $2 a month (`AI_ROUTES[...].budget_usd`), so no other task can stop plan saving. Together
-  $24, under the Console workspace limit of $25, so our own stop comes first. The $2 for reminders
-  came from the analyzer, which spends under $2 on Haiku. Viktor checks real spend in a week or two.
-- **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: casual, slang, jabs,
-  not afraid that someone gets a bit offended. Only these lines hold: no jokes about real pain
+- **Budget, per task** (Viktor, 2026-12-12): the analyzer $14, answers $3, jokes $4, reminder
+  wording $2, confirmations $1 a month (`AI_ROUTES[...].budget_usd`), so no other task can stop plan
+  saving. Together $24, under the Console workspace limit of $25, so our own stop comes first. The
+  reminder and confirmation money came from the analyzer, which spends under $2 on Haiku. Viktor
+  checks real spend in a week or two.
+- **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: dry and sarcastic by
+  default in everything it writes (answers, reminders, confirmations, jokes), not afraid that someone
+  gets a bit offended. One voice for all of them, `ai/prompts/voice_v1.md`; the family's rules and
+  preferences in memory can change it. The facts (times, names) stay exact around the sarcasm. Only these lines hold: no jokes about real pain
   (illness, a death, real fears, real money trouble), none when someone is truly upset, and the
   daughter is teased like a cool older friend, never made small. Besides answers, it sometimes jokes
   on its own, as a reply, when the conversation hands it the moment; code allows at most 3 a day,
@@ -131,7 +134,9 @@ Telegram group --long polling--> vib-bot container (one process)
 - **Save only clear plans.** "Maybe we go to the lake sometime" is skipped. A wrong reminder
   annoys more than a missed one; a mention ("@bot remind us...") is the sure way.
 - **Visible, not chatty.** When the bot saves something it puts a ✍️ reaction on the message, no
-  extra text. Replying to a reminder ("не нужно", "за 10 минут") changes that plan's reminders.
+  extra text. A reminder someone asked for and a rule also get one line that says what was saved
+  (Viktor, 2026-12-12), so a misread time is seen at once. Opus writes the line in the bot's voice
+  from facts the code gives it; when the AI fails or its line drops a time, the plain facts go out. Replying to a reminder ("не нужно", "за 10 минут") changes that plan's reminders.
   No cancelling by reaction (Viktor, 2026-12-12): nobody can remove the bot's ✍ (in Telegram each
   person's reactions are their own), and a reply already does the job.
 - **Edits count, deletes do not.** An edited message is analyzed again ("6" -> "7" updates the
@@ -257,8 +262,8 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($15 / $3 /
-      $4 / $2), and the price of web search, before the brief's budget is set. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($14 / $3 /
+      $4 / $2 / $1), and the price of web search, before the brief's budget is set. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)

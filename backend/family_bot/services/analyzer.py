@@ -16,6 +16,7 @@ from family_bot.domain.burst import CONTEXT_MESSAGES, MAX_BURST_MESSAGES, is_qui
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, Reminder
 from family_bot.services.burst_prompt import BurstSnapshot, render
+from family_bot.services.confirmations import ConfirmationWriter
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
 
@@ -47,6 +48,7 @@ class BurstAnalyzer:
         messenger: Messenger,
         family_chat_id: int,
         zone: ZoneInfo,
+        confirmations: ConfirmationWriter,
         memory_context: MemoryContext | None = None,
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
@@ -54,6 +56,7 @@ class BurstAnalyzer:
         self._messenger = messenger
         self._chat_id = family_chat_id
         self._zone = zone
+        self._confirmations = confirmations
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
 
@@ -178,9 +181,13 @@ class BurstAnalyzer:
         saved = dict.fromkeys(o.saved_message_id for o in outcomes if o.saved_message_id is not None)
         for message_id in saved:
             self._deliver(self._messenger.react, self._chat_id, message_id, SAVED_REACTION)
+        answered = ChatMessage.objects.by_message_id(
+            self._chat_id, [o.reply_to for o in outcomes if o.reply and o.reply_to]
+        )
         for outcome in outcomes:
             if outcome.reply:
-                self._deliver(self._messenger.send, self._chat_id, outcome.reply, outcome.reply_to)
+                text = self._confirmations.write(outcome.reply, answered.get(outcome.reply_to))
+                self._deliver(self._messenger.send, self._chat_id, text, outcome.reply_to)
 
     def _deliver(self, send: Callable[..., object], *args: object) -> None:
         try:

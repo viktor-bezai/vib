@@ -7,7 +7,7 @@ from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task
-from family_bot.ai.prompts import load_prompt
+from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
 from family_bot.messaging.ports import DeliveryFailed, Messenger
@@ -70,7 +70,7 @@ class Assistant:
         """
         now = self._clock()
         request = StructuredRequest(
-            system=load_prompt(_PROMPT),
+            system=with_voice(_PROMPT),
             user=self._render(message, replying_to, now),
             schema=AnswerReply,
             max_tokens=_MAX_TOKENS,

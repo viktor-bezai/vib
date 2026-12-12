@@ -8,7 +8,7 @@ from family_bot.ai.ports import BudgetExceeded, ProviderUnavailable, Task, Token
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
 from family_bot.models import ChatMessage, Event, FamilyMember
-from family_bot.services import Assistant, BurstAnalyzer
+from family_bot.services import Assistant, BurstAnalyzer, ConfirmationWriter
 from family_bot.services.assistant import FAILED_REPLY, NO_BUDGET_REPLY
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
@@ -47,7 +47,7 @@ class AssistantTests(TestCase):
 
     def test_the_answer_knows_what_the_wired_features_can_do_and_never_promises_reminders(self) -> None:
         router = ModelRouter({Task.ANSWER_QUESTION: self.model}, {Task.ANSWER_QUESTION: Decimal("2")}, lambda: NOW)
-        analyzer = BurstAnalyzer(router, self.messenger, CHAT, TORONTO)
+        analyzer = BurstAnalyzer(router, self.messenger, CHAT, TORONTO, ConfirmationWriter(router, CHAT, TORONTO))
         assistant = Assistant(router, self.messenger, CHAT, TORONTO, features=(analyzer,), clock=lambda: NOW)
 
         assistant.answer(self.question)
