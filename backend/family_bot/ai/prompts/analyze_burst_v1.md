@@ -27,6 +27,10 @@ message that says the plan.
   00:00 of the day when there is no time). Follow the family's rules and preferences ("Марине
   напоминай накануне вечером", "за 30 минут, а не за час") and anything said about this plan
   ("напомни за день"). With nothing said, use [60] for a plan with a time and [] without.
+  A reply to one of your reminders (listed under "Replies to your reminders") changes that plan's
+  reminders: "не нужно" or "не напоминай" means `remind_before` [], "напоминай за 10 минут" means
+  [10]. Send the whole event with its `event_id`, as for any change. A reply to a reminder someone
+  asked for that was already sent needs nothing.
 - **cancel_event**: an event in the list is off ("the rehearsal is cancelled").
 - **create_reminder**: only when someone asks you to remind them at a set time ("напомни в 15:00
   позвонить бабушке"). `text` says what to remind of, in Russian; `people` are who it is for (the

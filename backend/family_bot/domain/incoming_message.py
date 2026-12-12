@@ -18,6 +18,8 @@ class IncomingMessage:
     addressed_to_bot: bool = False
     # The text of the message this one replies to; shown to the AI, never saved.
     replying_to_text: str | None = None
+    # Its id is saved: a reply to one of the bot's reminders changes that plan's reminders.
+    replying_to_message_id: int | None = None
 
     @property
     def wants_answer(self) -> bool:

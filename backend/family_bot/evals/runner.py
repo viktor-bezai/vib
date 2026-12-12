@@ -138,7 +138,9 @@ def _chat(lines: tuple[Line, ...], members: dict[str, FamilyMember], first_id: i
 def _analyzer(
     case: AnalyzerCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
 ) -> list[str]:
-    _chat(case.chat, members)
+    lines = _chat(case.chat, members)
+    if case.replies_to_reminder_of is not None:
+        _reply_to_sent_reminder(Event.objects.get(title=case.replies_to_reminder_of), lines[-1])
     BurstAnalyzer(router, messenger, CHAT, ZONE, clock=lambda: NOW).analyze_next_burst()
     problems = []
     events = list(Event.objects.filter(status=Event.Status.ACTIVE).prefetch_related("people"))
@@ -160,6 +162,20 @@ def _analyzer(
         if not any(word.casefold() in text.casefold() for text in messenger.sent):
             problems.append(f"no reply with '{word}'")
     return problems
+
+
+def _reply_to_sent_reminder(event: Event, reply: ChatMessage) -> None:
+    sent_id = 900
+    Reminder.objects.create(
+        kind=Reminder.Kind.EVENT_SOON,
+        chat_id=CHAT,
+        event=event,
+        due_at=reply.sent_at - timedelta(minutes=1),
+        status=Reminder.Status.SENT,
+        sent_message_id=sent_id,
+    )
+    ChatMessage.objects.record_bot_message(CHAT, sent_id, f"⏰ {event.title}", reply.sent_at - timedelta(minutes=1))
+    ChatMessage.objects.filter(pk=reply.pk).update(reply_to_message_id=sent_id)
 
 
 def _answers(
@@ -254,6 +270,8 @@ def _event_fits(want: WantEvent, got: Event) -> bool:
     if not all(part in got.recurrence for part in want.repeats) or (not want.repeats and got.recurrence):
         return False
     if not set(want.remind_includes) <= set(got.remind_before):
+        return False
+    if want.remind_exact is not None and tuple(got.remind_before) != want.remind_exact:
         return False
     return want.people is None or _names(got) == set(want.people)
 

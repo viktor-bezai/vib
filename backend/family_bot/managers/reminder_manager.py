@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -37,6 +38,10 @@ class ReminderManager(models.Manager):
         return self.filter(
             chat_id=chat_id, kind=self.model.Kind.CUSTOM, status=self.model.Status.PENDING
         ).prefetch_related("people")
+
+    def sent_as(self, chat_id: int, message_ids: Iterable[int]) -> models.QuerySet:
+        """The reminders the bot sent as these messages, to tie a reply to its plan."""
+        return self.filter(chat_id=chat_id, sent_message_id__in=list(message_ids)).select_related("event")
 
     def due(self, chat_id: int, now: datetime) -> models.QuerySet:
         return self.filter(chat_id=chat_id, status=self.model.Status.PENDING, due_at__lte=now)

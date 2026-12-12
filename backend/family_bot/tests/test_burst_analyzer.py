@@ -32,9 +32,17 @@ class BurstAnalyzerTests(TestCase):
         )
         return BurstAnalyzer(router, self.messenger, CHAT, TORONTO, clock=lambda: self.now)
 
-    def _message(self, message_id: int, text: str, age: timedelta = timedelta(minutes=3)) -> ChatMessage:
+    def _message(
+        self, message_id: int, text: str, age: timedelta = timedelta(minutes=3), reply_to: int | None = None
+    ) -> ChatMessage:
         return ChatMessage.objects.create(
-            chat_id=CHAT, message_id=message_id, author=self.kid, author_telegram_id=42, text=text, sent_at=NOW - age
+            chat_id=CHAT,
+            message_id=message_id,
+            author=self.kid,
+            author_telegram_id=42,
+            text=text,
+            sent_at=NOW - age,
+            reply_to_message_id=reply_to,
         )
 
     def _answer(self, *actions) -> None:
@@ -103,6 +111,57 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(event.starts_at, time(18, 0))
         pending = Reminder.objects.get(status=Reminder.Status.PENDING)
         self.assertEqual(pending.due_at, datetime(2026, 12, 11, 17, 0, tzinfo=TORONTO))
+
+    def test_no_thanks_to_a_reminder_stops_the_plans_other_reminders(self) -> None:
+        event = Event.objects.create(
+            chat_id=CHAT, title="Репетиция", starts_on=TOMORROW, starts_at=time(17, 0), remind_before=[1440, 60]
+        )
+        Reminder.objects.create(
+            kind=Reminder.Kind.EVENT_SOON,
+            chat_id=CHAT,
+            event=event,
+            due_at=NOW - timedelta(hours=3),
+            status=Reminder.Status.SENT,
+            sent_message_id=50,
+        )
+        Reminder.objects.book_for_event(event, NOW, TORONTO)
+        self._message(5, "не нужно", reply_to=50)
+        self._answer(
+            SaveEvent(
+                type="save_event",
+                message_id=5,
+                event_id=event.pk,
+                title="Репетиция",
+                day=TOMORROW,
+                at=time(17, 0),
+                repeat=None,
+                people=[self.kid.pk],
+                remind_before=[],
+            )
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertIn(
+            f"message 5 replies to your reminder about the plan event id {event.pk}", self.model.requests[0].user
+        )
+        self.assertFalse(Reminder.objects.filter(status=Reminder.Status.PENDING).exists())
+
+    def test_a_reply_to_the_morning_digest_is_read_like_any_message(self) -> None:
+        Reminder.objects.create(
+            kind=Reminder.Kind.DIGEST,
+            chat_id=CHAT,
+            due_at=NOW - timedelta(hours=12),
+            status=Reminder.Status.SENT,
+            sent_message_id=60,
+        )
+        message = self._message(6, "спасибо", reply_to=60)
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertIn("message 6 replies to your reminder about the morning digest", self.model.requests[0].user)
+        message.refresh_from_db()
+        self.assertIsNotNone(message.analyzed_at)
 
     def test_an_action_on_an_unknown_event_is_skipped_and_the_rest_still_apply(self) -> None:
         message = self._message(3, "размер обуви у Саши 37, и отмени ту встречу")
