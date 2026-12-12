@@ -243,6 +243,11 @@ Telegram group --long polling--> vib-bot container (one process)
       reads it as text. A file over 3.75 MB is kept unread and the bot says it could not read it.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
       2026-12-12); it is now a new reminder, and a day with no time is 9:00.
+- [x] **Fix:** three school "spirit days" from a picture were lost (prod, 2026-12-12): the family asked
+      for a reminder on the morning of each day, which a plan with no time could not hold, so the
+      check threw the events away without a word. A plan with no time may now be reminded of on its
+      own day (a negative `remind_before`, minutes after 00:00, up to 23:59), and any action the
+      checks refuse is said in the chat in plain words ("Не получилось записать: ...").
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When

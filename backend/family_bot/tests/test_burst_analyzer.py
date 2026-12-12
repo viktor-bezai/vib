@@ -101,6 +101,29 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(reminder.due_at, datetime(2026, 12, 11, 16, 0, tzinfo=TORONTO))
         self.assertEqual(self.messenger.reactions, [(CHAT, 1, "✍")])
 
+    def test_a_plan_with_no_time_can_be_reminded_of_on_its_own_morning(self) -> None:
+        self._message(1, "в пятницу день пижам, напомни утром накануне и в тот день")
+        self._answer(
+            SaveEvent(
+                type="save_event",
+                message_id=1,
+                event_id=None,
+                title="День пижам",
+                day=date(2026, 12, 12),
+                at=None,
+                repeat=None,
+                people=[self.kid.pk],
+                remind_before=[960, -480],
+            )
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        dues = list(Reminder.objects.order_by("due_at").values_list("due_at", flat=True))
+        self.assertEqual(
+            dues, [datetime(2026, 12, 11, 8, 0, tzinfo=TORONTO), datetime(2026, 12, 12, 8, 0, tzinfo=TORONTO)]
+        )
+
     def test_a_moved_event_is_updated_not_made_twice(self) -> None:
         event = Event.objects.create(
             chat_id=CHAT, title="Репетиция", starts_on=TOMORROW, starts_at=time(17, 0), remind_before=[60]
@@ -211,6 +234,10 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(Memory.objects.get().about, self.kid)
         message.refresh_from_db()
         self.assertIsNotNone(message.analyzed_at)
+        # What was not done is said, so a plan is never lost without a word.
+        self.assertIn(
+            (CHAT, "Не получилось записать: отмена плана. Скажи ещё раз, чуть по-другому.", 3), self.messenger.sent
+        )
 
     def test_a_new_rule_replaces_the_one_it_contradicts_and_says_so(self) -> None:
         old = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай в 8:00")

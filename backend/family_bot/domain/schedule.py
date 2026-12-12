@@ -10,6 +10,9 @@ from dateutil.rrule import rrulestr
 # Guardrails on what the AI may book for one event; the family chooses the times inside them.
 MAX_EVENT_REMINDERS = 3
 MAX_REMIND_BEFORE = timedelta(days=7)
+# A plan with no time starts at 00:00, so a reminder on its own day ("утром в день события") is a negative
+# offset: that many minutes after 00:00, up to the end of the day.
+MAX_SAME_DAY_AFTER = timedelta(hours=23, minutes=59)
 # Enough starts to find the next due time of any offset up to MAX_REMIND_BEFORE, even for a daily plan.
 _STARTS_TO_SCAN = 16
 
