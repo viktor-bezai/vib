@@ -6,6 +6,7 @@ from django.utils import timezone
 from telegram import Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
+from family_bot import heartbeat
 from family_bot.ai.factory import build_router
 from family_bot.config import BotConfig
 from family_bot.messaging.telegram.messenger import TelegramMessenger
@@ -20,6 +21,7 @@ ALLOWED_UPDATES = [Update.MESSAGE, Update.EDITED_MESSAGE]
 CLEANUP_TIME = time(3, 0)
 # The analyzer waits for 2 quiet minutes anyway, so checking every 30 s adds little delay.
 ANALYZE_EVERY = timedelta(seconds=30)
+HEARTBEAT_EVERY = timedelta(seconds=30)
 
 
 class FamilyBot:
@@ -60,6 +62,8 @@ class FamilyBot:
                 await call_sync(jokes.consider, burst)
 
         application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, name="analyzer")
+        # Its own job, so a slow AI call in the analyzer does not look like a frozen bot.
+        application.job_queue.run_repeating(self._beat, interval=HEARTBEAT_EVERY, first=0, name="heartbeat")
         application.job_queue.run_daily(
             self._cleanup, time=CLEANUP_TIME.replace(tzinfo=self._config.timezone), name="cleanup"
         )
@@ -76,6 +80,9 @@ class FamilyBot:
         logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
         if incoming.wants_answer:
             await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
+
+    async def _beat(self, context: ContextTypes.DEFAULT_TYPE) -> None:
+        heartbeat.beat()
 
     async def _cleanup(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         deleted = await call_sync(delete_expired_messages, timezone.now())

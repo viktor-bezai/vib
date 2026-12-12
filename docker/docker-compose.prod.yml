@@ -38,6 +38,33 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # The family Telegram bot: the backend image, another command. Only one copy may poll its token, so it
+  # has one fixed container that the deploy replaces (stop, then start), never two side by side.
+  vib-bot:
+    image: ghcr.io/viktor-bezai/vib-backend:${VIB_RELEASE:?VIB_RELEASE is not set. Deploy with scripts/deploy.}
+    pull_policy: never
+    container_name: vib-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=config.settings.production
+    command: ["python", "manage.py", "run_family_bot"]
+    mem_limit: 192m
+    # The bot touches a file every 30 s; a stale file means a frozen bot (family_bot/heartbeat.py).
+    healthcheck:
+      test: ["CMD", "python", "-m", "family_bot.heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 3s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   vib-frontend:
     image: ghcr.io/viktor-bezai/vib-frontend:${VIB_RELEASE:?VIB_RELEASE is not set. Deploy with scripts/deploy.}
     pull_policy: never
