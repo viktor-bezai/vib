@@ -66,8 +66,6 @@ services:
       - PORT=3000
       # Server-side rewrites reach the backend by its service name, inside Docker.
       - NEXT_PUBLIC_API_BASE_URL=http://vib-backend:8000
-      - WATCHPACK_POLLING=true
-      - CHOKIDAR_USEPOLLING=true
     volumes:
       - ../frontend:/app
       - /app/node_modules
