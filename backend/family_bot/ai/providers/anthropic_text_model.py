@@ -62,7 +62,8 @@ class AnthropicTextModel:
                 if turn == 0:
                     raise
                 # The turns before this one were billed; the error carries them to the budget.
-                raise type(error)(str(error), usage=usage, model_id=self._model_id) from error
+                error.usage, error.model_id = usage, self._model_id
+                raise
             usage += _usage(response)
             if response.container is not None:
                 container = response.container.id
