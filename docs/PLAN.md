@@ -232,7 +232,12 @@ Telegram group --long polling--> vib-bot container (one process)
       go out as plain text. Check first with a real call: search results carry citations, and the
       docs say citations cannot be combined with structured output. If so, search in one step and
       shape the answer in a second.
-- [ ] **Build:** web search in answers too ("бот, какая завтра погода?"), with the same cap.
+- [x] **Build:** web search in answers ("бот, какая завтра погода?"): `web_search_20260318`, at most 3
+      searches, checked with a real call to work together with structured output in one request. A
+      place with none named means the family's home from memory; with none there, the bot asks.
+      About $0.08 an answer that searches (search results are many input tokens), $0.01 a search.
+- [ ] **Build:** the bot reads images (a school schedule, a receipt): it keeps the Telegram file id
+      and what it read, never the image file (Viktor, 2026-12-12). Its own PR, after web search.
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When

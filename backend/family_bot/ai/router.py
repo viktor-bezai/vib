@@ -62,14 +62,16 @@ class ModelRouter:
             output_tokens=usage.output_tokens,
             cache_read_tokens=usage.cache_read_tokens,
             cache_write_tokens=usage.cache_write_tokens,
+            web_searches=usage.web_searches,
             cost_usd=cost,
         )
         logger.info(
-            "AI call task=%s model=%s in=%d out=%d cost=%s",
+            "AI call task=%s model=%s in=%d out=%d searches=%d cost=%s",
             task.value,
             model_id,
             usage.input_tokens,
             usage.output_tokens,
+            usage.web_searches,
             cost,
         )
 
