@@ -52,6 +52,10 @@ class JokeTeller:
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
 
+    @property
+    def capabilities(self) -> tuple[str, ...]:
+        return ("joke in the chat now and then, when the moment is right",)
+
     def consider(self, burst: Sequence[ChatMessage]) -> Joke | None:
         """Sends a joke about this burst if the limits allow one and the model finds the moment. Returns it."""
         if not burst:

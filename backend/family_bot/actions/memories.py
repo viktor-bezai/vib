@@ -10,6 +10,8 @@ _EVENT_TITLE_MAX = Event._meta.get_field("title").max_length
 class RememberHandler:
     """Saves a fact, date, rule or preference. Rules change how the bot behaves, so they get a visible reply."""
 
+    capability = "remember facts, birthdays, rules for yourself and what people like"
+
     def apply(self, action: Remember, context: ActionContext) -> Outcome:
         source = context.source(action.message_id)
         text = required_text(action.text, "text", _TEXT_MAX)
@@ -66,6 +68,8 @@ class RememberHandler:
 class ForgetHandler:
     """Removes a memory. Removing is easy to miss, so it always gets a reply saying what was forgotten."""
 
+    capability = "forget something when asked"
+
     def apply(self, action: Forget, context: ActionContext) -> Outcome:
         context.source(action.message_id)
         memory = Memory.objects.filter(pk=action.memory_id).first()
@@ -78,6 +82,8 @@ class ForgetHandler:
 
 class ListRulesHandler:
     """Lists the rules from the database, so the list is exact and costs no AI tokens to write."""
+
+    capability = "list your rules"
 
     def apply(self, action: ListRules, context: ActionContext) -> Outcome:
         if context.source(action.message_id).answered_at:

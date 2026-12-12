@@ -212,6 +212,11 @@ ANSWER_CASES = (
         question=("Саша", "бот, я буду тебя иногда называть Бабака"),
     ),
     AnswerCase(
+        "a reminder it cannot send yet is said out loud",
+        question=("Саша", "бабака, напомни через 20 минут всем, что пора ехать за продуктами"),
+        must_have=(("не умею", "не могу", "не научил"),),
+    ),
+    AnswerCase(
         "something to save gets no answer",
         question=("Аня", "бот, запомни: у Лизы размер обуви 36"),
         silent=True,

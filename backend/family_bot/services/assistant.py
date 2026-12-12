@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -12,6 +12,7 @@ from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage
+from family_bot.services.capabilities import Feature
 from family_bot.services.chat_lines import message_line, section
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
@@ -43,17 +44,24 @@ class Assistant:
         messenger: Messenger,
         family_chat_id: int,
         zone: ZoneInfo,
+        features: Sequence[Feature] = (),
         memory_context: MemoryContext | None = None,
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
+        """`features` are the other parts wired into the bot: what they can do is all the answer may promise."""
         self._router = router
         self._messenger = messenger
         self._chat_id = family_chat_id
         self._zone = zone
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
+        self._capabilities = tuple(dict.fromkeys([*self.capabilities, *(c for f in features for c in f.capabilities)]))
         # In memory on purpose: after a restart one more notice is fine.
         self._last_notice: dict[str, datetime] = {}
+
+    @property
+    def capabilities(self) -> tuple[str, ...]:
+        return ("answer questions from what you remember and the recent chat", "tag family members in your answer")
 
     def answer(self, message: ChatMessage, replying_to: str | None = None) -> None:
         """Replies to the message in the chat when it is a question.
@@ -120,6 +128,7 @@ class Assistant:
             asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")
         return "\n\n".join(
             [
+                section("What you can do", list(self._capabilities)),
                 *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
                 section("Recent chat", [message_line(m, zone) for m in reversed(earlier)]),
                 section("The message to answer", asked),

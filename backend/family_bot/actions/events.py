@@ -46,6 +46,8 @@ def _save(event: Event, action: SaveEvent, context: ActionContext) -> Outcome:
 class SaveEventHandler:
     """Creates a plan, or changes the same event ("moved to 6"), so the family never gets two reminders."""
 
+    capability = "remember plans from the chat (day, time, who goes, repeats) and update them when they move"
+
     def apply(self, action: SaveEvent, context: ActionContext) -> Outcome:
         source = context.source(action.message_id)
         if action.event_id is None:
@@ -56,6 +58,8 @@ class SaveEventHandler:
 
 
 class CancelEventHandler:
+    capability = "mark a plan cancelled"
+
     def apply(self, action: CancelEvent, context: ActionContext) -> Outcome:
         context.source(action.message_id)
         event = _active_event(action.event_id, context)
