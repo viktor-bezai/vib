@@ -197,7 +197,8 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
       needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
-- [x] **Build:** instant answers. A tag, a reply to the bot or a private chat skips the 2-minute wait:
+- [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
+      `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
       it knows nothing, it says so lightly and offers a guess only with a basis. Something to save
       gets no answer there; the burst saves it with a ✍.
