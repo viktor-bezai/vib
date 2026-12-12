@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "accounts",
+    "family_bot",
 ]
 
 MIDDLEWARE = [
@@ -147,6 +148,25 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
+# Family bot. family_bot.config.BotConfig reads and checks these; code reads that, not settings.
+# Secrets come from the environment, so the site runs without them and only the bot refuses to start.
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
+FAMILY_TIMEZONE = "America/Toronto"
+# Local settings turn this on: there the bot may talk only in a private chat, never in a group.
+FAMILY_BOT_PRIVATE_CHAT_ONLY = False
+# Which model runs each task, and its own monthly budget in USD, so one task can never use up another's.
+# Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
+AI_ROUTES = {
+    "analyze_burst": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "17"},
+    "answer_question": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
+    # Humor is where a stronger model pays off, and joke calls are rare (FAMILY_BOT_JOKES).
+    "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
+}
+# How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
+FAMILY_BOT_JOKES = {"max_per_day": 3, "min_gap_hours": 2, "min_messages": 3, "min_authors": 2}
+
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
 # (no ADMINS here), so a 500 would leave no trace. Send warnings and errors to stdout for docker logs.
 LOGGING = {
@@ -156,5 +176,8 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {
         "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "family_bot": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        # httpx logs each request URL at INFO, and Telegram's URLs carry the bot token.
+        "httpx": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }

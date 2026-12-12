@@ -1,5 +1,6 @@
 """Local development and CI."""
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -22,3 +23,9 @@ CORS_ALLOWED_ORIGINS = [
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 
 CSRF_COOKIE_SECURE = False
+
+# The family bot runs on the server only. A local run uses a separate dev bot in a private chat with one person,
+# so it never competes with the server's poller (Telegram allows one per token) or writes to the family group.
+TELEGRAM_BOT_TOKEN = os.getenv("DEV_TELEGRAM_BOT_TOKEN", "")
+FAMILY_CHAT_ID = os.getenv("DEV_FAMILY_CHAT_ID", "")
+FAMILY_BOT_PRIVATE_CHAT_ONLY = True

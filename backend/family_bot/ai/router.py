@@ -1,0 +1,80 @@
+import logging
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+from django.utils import timezone
+
+from family_bot.ai.catalog import CATALOG
+from family_bot.ai.ports import (
+    BudgetExceeded,
+    InvalidOutput,
+    OutputT,
+    StructuredRequest,
+    StructuredResult,
+    Task,
+    TextModel,
+    TokenUsage,
+)
+from family_bot.models import AIUsage
+
+logger = logging.getLogger(__name__)
+
+
+class ModelRouter:
+    """Strategy: picks the model for each task, keeps each task under its own monthly budget, records every call.
+
+    Services call the router with a Task and never name a model, so a model change is a settings change.
+    """
+
+    def __init__(
+        self,
+        models: Mapping[Task, TextModel],
+        budgets: Mapping[Task, Decimal],
+        clock: Callable[[], datetime] = timezone.now,
+    ) -> None:
+        self._models = models
+        self._budgets = budgets
+        self._clock = clock
+
+    def generate_structured(self, task: Task, request: StructuredRequest[OutputT]) -> StructuredResult[OutputT]:
+        model = self._models[task]
+        self._check_budget(task)
+        try:
+            result = model.generate_structured(request)
+        except InvalidOutput as error:
+            # A refused or broken answer is billed too, so it counts toward the budget.
+            self._record(task, error.model_id, error.usage)
+            raise
+        self._record(task, result.model_id, result.usage)
+        return result
+
+    def _record(self, task: Task, model_id: str, usage: TokenUsage) -> None:
+        cost = CATALOG[model_id].cost(usage)
+        AIUsage.objects.create(
+            task=task.value,
+            model_id=model_id,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_write_tokens=usage.cache_write_tokens,
+            cost_usd=cost,
+        )
+        logger.info(
+            "AI call task=%s model=%s in=%d out=%d cost=%s",
+            task.value,
+            model_id,
+            usage.input_tokens,
+            usage.output_tokens,
+            cost,
+        )
+
+    def _check_budget(self, task: Task) -> None:
+        # Calendar month in UTC, the same month the Console's spend limit uses.
+        now = self._clock().astimezone(UTC)
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        next_month = (month_start + timedelta(days=32)).replace(day=1)
+        spent = AIUsage.objects.spent_between(month_start, next_month, task=task.value)
+        budget = self._budgets[task]
+        if spent >= budget:
+            raise BudgetExceeded(f"{task.value} spent ${spent} of ${budget} this month")

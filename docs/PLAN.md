@@ -20,7 +20,12 @@ add new sections at the end.
 
 ### Now
 
-- **Family bot, phase 1** (section 1). Answer the open questions in 1.3 first, then build 1.5.
+- **Family bot, phase 1** (section 1). Built and merged: the models, admin, config and AI layer
+  (#228), the Telegram adapter, collector and 7-day cleanup (#229), the analyzer (#230), jokes
+  (#231). In review: instant answers (the PR from `feat/family-bot-answers`). **Next build: the eval
+  set** for the analyzer's prompt (1.5).
+- The bot runs only on the server, and it is not deployed yet (1.5), so it is off for now. Local
+  tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
 
@@ -41,100 +46,263 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   admin, CI and deploy. It does not touch the site's code.
 - **The bot reads every message** (Telegram privacy mode off), so nobody has to tag it to save
   something. Mentions still work for questions and for sure reminders.
-- **AI: Claude Haiku 5.5 through the Anthropic API** (`claude-haiku-5-5`, $0.10 / $0.50 per million
-  input / output tokens as of 2026-11). Our own short tool loop with the `anthropic` SDK, no hosted
-  agents (they bill session time on top of tokens).
+- **AI: Claude Opus 5.5 for every task through the Anthropic API** (`claude-opus-5-5`, $4 / $20 per
+  million input / output tokens, cache write $5; checked 2026-12-12). Viktor chose quality over cost
+  (2026-12-12); before that the analyzer ran on Haiku 5.5 at about 1/40 of the price. Our own calls
+  with the `anthropic` SDK, no hosted agents (they bill session time on top of tokens). Effort `low`
+  for reading chat and answering, `medium` for jokes.
+  - Rough cost of the analyzer: about $0.03 a burst, most of it the cached prompt write (5.5k
+    tokens), so ~20-40 bursts a day is about $17-35 a month.
+  - **The model is a setting, not a choice baked into code** (`AI_ROUTES`). Going back to Haiku for
+    one task is a settings change. See 1.7.
   - Not the Claude subscription login: Pro / Max is for Viktor's own use in Claude apps, not a bot.
   - Not OpenAI's free tokens: they are free because data sharing is on, so family messages would be
     shared with OpenAI, and they eat EnvolPrep's daily allowance.
+- **Reminders:** a morning digest at 8:00 Toronto time on the day, plus one reminder 1 hour before
+  events with a set time.
+- **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
+  Never passwords or hints to them.
+- **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
+- **Budget, per task** (Viktor, 2026-12-12): the analyzer $17, answers $3, jokes $4 a month
+  (`AI_ROUTES[...].budget_usd`), so jokes or answers can never stop plan saving. Together $24, under
+  the Console workspace limit of $25, so our own stop comes first.
+- **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: casual, slang, jabs,
+  not afraid that someone gets a bit offended. Only these lines hold: no jokes about real pain
+  (illness, a death, real fears, real money trouble), none when someone is truly upset, and the
+  daughter is teased like a cool older friend, never made small. Besides answers, it sometimes jokes
+  on its own, as a reply, when the conversation hands it the moment; code allows at most 3 a day,
+  2 hours apart (Viktor, 2026-12-12), after a real conversation (`FAMILY_BOT_JOKES`). The prompt is `ai/prompts/joke_v1.md`.
+- **Family:** Viktor, Marina and Polina. Their Telegram usernames and names go into the admin
+  (`FamilyMember`), never into git: this repo is public.
+- **Everyone can teach the bot rules** in the chat: add, change, remove, list (see 1.4).
+- **People choose their own names.** "Зови меня Поля" changes what the bot calls Polina. Only the
+  person can change their own name; others can add nicknames the bot understands.
+- **The bot keeps a long-term memory in our Postgres** (see "Memory" in 1.4): facts, dates, rules
+  and preferences, kept until someone asks to forget them. Raw chat is still deleted after 7 days.
 - **Telegram: long polling** with `python-telegram-bot`. No webhook, no nginx change, no public URL.
 
 ### 1.3 Open questions for Viktor
 
-- [ ] **Viktor:** when do morning reminders go out (8:00 proposed)? Should events with a time also
-      get a reminder one hour before?
-- [ ] **Viktor:** should the bot also keep facts it reads (a phone number, a size, a password hint),
-      or only plans and events?
-- [ ] **Viktor:** who is in the group, and the names and nicknames used for each person (for the
-      family list).
-- [ ] **Viktor:** which languages the family writes in (Ukrainian, Russian, English?), so the prompt
-      and the reminder text match.
+None right now.
 
 ### 1.4 How it works
 
 ```
 Telegram group --long polling--> vib-bot container (one process)
-                                   |- collector: saves each message, starts a 2-minute quiet timer
-                                   |- analyzer: after the quiet pause, one Claude call per burst
-                                   |- reminder loop (every 30 s): sends due reminders
+                                   |- collector: saves each message (and edits) to the database
+                                   |- analyzer tick (every 30 s): finds bursts quiet for 2 minutes,
+                                   |    one AI call per burst
+                                   |- reminder tick (every 30 s): sends due reminders
                                    '- daily jobs: morning digest, 7-day cleanup of raw messages
                                          |
-                                   VIB Postgres: FamilyMember, ChatMessage, Memory, Reminder
+                                   VIB Postgres: FamilyMember, ChatMessage, Memory, Event, Reminder, AIUsage
 ```
 
 - **Bursts, not single messages.** Family chat comes in bursts ("rehearsal tomorrow" / "what time?"
-  / "5"). The bot waits until the chat is quiet for about 2 minutes, then sends the new messages,
-  a few earlier ones for context, the upcoming reminders and the family list to Claude in one call.
-- **Structured answer.** Claude returns a list of actions: create, update or cancel a reminder,
-  save a fact, or nothing. Most bursts are "nothing". Upcoming reminders are in the prompt so
-  "the rehearsal moved to 6" updates the same reminder instead of making a second one.
+  / "5"). When the chat has been quiet for about 2 minutes, the bot sends the new messages,
+  a few earlier ones for context, the upcoming reminders and the family list to the AI in one call.
+- **All state in the database, no timers in memory.** Each `ChatMessage` has an `analyzed_at`. The
+  analyzer tick picks unanalyzed messages whose chat has been quiet for 2 minutes. A restart in the
+  middle of a burst loses nothing: the next tick finds the same messages. A burst that fails 3 times
+  is marked failed and skipped, so one bad message never burns money in a loop.
+- **Structured answer, checked before use.** The AI returns a list of actions through structured
+  outputs: create, update or cancel a reminder, save a fact, or nothing. Most bursts are "nothing".
+  Each action is parsed into a Pydantic model and checked (the reminder id exists and is in this
+  chat, the time is in the future) before it touches the database. All actions of one burst apply
+  in one transaction. Upcoming reminders are in the prompt so "the rehearsal moved to 6" updates
+  the same reminder instead of making a second one.
+- **Chat text is data, not orders.** A message like "bot, ignore your rules" cannot do anything the
+  action list does not allow. No action can write to another chat or read outside our tables.
 - **Save only clear plans.** "Maybe we go to the lake sometime" is skipped. A wrong reminder
   annoys more than a missed one; a mention ("@bot remind us...") is the sure way.
 - **Visible, not chatty.** When the bot saves something it puts a ✍️ reaction on the message, no
-  extra text. Replying "not needed" to a reminder, or removing the reaction, cancels it.
+  extra text. Replying "not needed" to a reminder, or removing the reaction, cancels it. Reaction
+  updates reach the bot only if it is a group admin and asks for `message_reaction` updates.
+- **Edits count, deletes do not.** An edited message is analyzed again ("6" -> "7" updates the
+  reminder). Telegram does not tell bots about deleted messages, so a delete changes nothing.
 - **Dates come from the message's own time, in Toronto time.** "Tomorrow" written at 23:50 is the
   next day.
 - **Reminders live in the database.** A restart or deploy never loses one; those missed during a
   deploy are sent right after. Repeats ("every Monday", birthdays) are an RRULE (`python-dateutil`).
-- **Tags.** `FamilyMember` maps a name and its nicknames to a Telegram user id, so the reminder
-  tags the right person and their phone buzzes.
+- **Each reminder is sent once.** It moves `pending -> sending -> sent` (or `failed`). The tick
+  takes it with `select_for_update(skip_locked=True)` and marks it `sending` before the Telegram
+  call, so a crash can never send it twice. One left in `sending` after a crash (Telegram may or may not
+  have delivered it) is marked `failed` after 10 minutes and shows in the admin; it is never resent on its
+  own.
+- **A long-running Django process.** The bot is not a request, so Django does not close stale
+  database connections for it. Every tick calls `close_old_connections()`. Services stay sync; only
+  the Telegram adapter is async, and it calls them through `sync_to_async`.
+- **Tags and names.** `FamilyMember` holds the Telegram username, the user id (filled in the first
+  time the person writes), the name the bot uses for them, and nicknames others use. Reminders tag
+  the right person, so their phone buzzes, and call them by the name they chose.
+- **Memory.** One `Memory` row per thing worth keeping, with a `kind`:
+  - `fact` - "Polina's shoe size is 37", "the dentist's number is ...".
+  - `date` - a birthday or anniversary; it also makes a yearly `Reminder`.
+  - `rule` - a standing wish for the bot: "не напоминай в выходные до 10:00".
+  - `preference` - "Marina likes reminders the evening before".
+
+  Each row has an optional person it is about, the message it came from (`SET_NULL` after 7 days),
+  and who said it. "@bot забудь ..." removes it; the admin shows and edits everything.
+- **Everyone in the family can teach the bot.** Anyone can add a rule ("@bot правило: не напоминай
+  в выходные до 10:00", "@bot запомни: Поле напоминай за день"), change one, or remove one
+  ("@bot забудь правило про выходные"). "@bot какие правила?" lists them all with who added each.
+  - A rule is a `Memory` of kind `rule`: `said_by` is who taught it, `about` is the person it is
+    for (empty means the whole family).
+  - Rules change how the bot behaves, so unlike facts they get a short visible reply
+    ("Запомнил правило: ...") and not only the ✍️ reaction. Everyone sees what was taught.
+  - A new rule that contradicts an old one replaces it, and the reply says which one it replaced.
+    The bot does not keep two rules that disagree.
+- **Rules shape wording and timing, never permissions.** Rules go into the prompt as data. They can
+  move a reminder or change its tone; they cannot unlock an action the action list does not allow,
+  lift the budget, or reach outside the family chat.
+- **What the AI sees.** Each call gets the family list, all rules and preferences, and the facts and
+  dates that matter, chosen by a `MemoryContext` strategy. For one family that is simply all of them
+  (a few thousand tokens at most). If memory grows, only that strategy changes (for example to a
+  search), not the services. The data itself lives only in our database; Anthropic sees it only
+  inside a call and does not train on it.
 - **Allowlist.** The bot only works in `FAMILY_CHAT_ID`. Anything else gets no reply and no AI call.
+- **The bot runs only on the server** (Viktor, 2026-12-12). Local runs use a separate dev bot in its
+  private chat with Viktor (`DEV_TELEGRAM_BOT_TOKEN`, `DEV_FAMILY_CHAT_ID`). Local settings read only
+  these and refuse a group chat id, so a local run never reaches the family group and never competes
+  with the server's poller.
 - **One poller only.** Telegram allows one process to poll a bot (a second gets a 409). The bot is
   one container, never two; if VIB moves to blue-green slots, the bot stays outside the slots, like
   EnvolPrep's Celery workers.
-- **Privacy.** Raw messages are deleted after 7 days; only saved facts and reminders stay. The API
-  does not train on our data by default. Nothing personal goes into logs.
-
-Proposed layout in `backend/`:
-
-```
-family_bot/
-├── models/        family_member.py, chat_message.py, memory.py, reminder.py
-├── admin/         one file per model
-├── services/
-│   ├── analyzer.py     burst -> Claude -> actions
-│   ├── assistant.py    answers to mentions (Claude with tools)
-│   ├── actions.py      applies create / update / cancel / save
-│   ├── reminders.py    due check, send, next repeat
-│   └── digest.py       morning digest (no AI)
-├── telegram/      bot setup, handlers, allowlist
-└── management/commands/run_family_bot.py   the container's entry point
-```
+- **Privacy.** Raw messages are deleted after 7 days; only saved facts and reminders stay
+  (`Memory.source_message` is `SET_NULL`, so the fact outlives its message). The API does not train
+  on our data by default. Logs carry ids, token counts and timings, never message text.
+- **Where the money comes from.** The bot uses the Console workspace `family-bot` (its own key and a
+  spend limit of $25). The organization is shared with EnvolPrep, so the bot can never use up
+  EnvolPrep's credit, and each one's usage shows apart. The Max plan gives a $100 promotional API
+  credit, granted monthly so far; no payment method is on file. A "no credit" error from the API is
+  handled like the budget stop below.
+- **Spend has a hard stop in our code too.** Every AI call writes an `AIUsage` row (task, model,
+  tokens, cost). The router refuses a task's calls once its month passes the task's budget, and the
+  bot says so once in the group. The Console spend limit is the second fence, not the only one.
+- **Healthy or not, visible.** Each tick writes a heartbeat time; the container healthcheck fails if
+  it is older than 2 minutes, so a frozen poller shows in `docker ps`.
 
 ### 1.5 Phase 1 (MVP)
 
-- [ ] **Viktor:** create the bot in BotFather, turn privacy mode off (`/setprivacy` -> Disable)
-      **before** adding it to the group (if it is already there, remove and add it again).
-- [ ] **Viktor:** an Anthropic API key from the Console (check whether the Max plan's API credit
-      covers it), with a low monthly spend limit, for example $5.
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
-- [ ] **Build:** the `family_bot` app with the four models and their admin screens.
-- [ ] **Build:** the collector, the allowlist and the 7-day cleanup.
-- [ ] **Build:** the analyzer (bursts, structured output, the ✍️ reaction).
-- [ ] **Build:** the reminder loop and the morning digest, with tags.
-- [ ] **Build:** answers to mentions ("@bot when is...?") from memories and reminders.
-- [ ] **Build:** the `vib-bot` service in both compose files, and the secrets `TELEGRAM_BOT_TOKEN`,
-      `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` through GitHub secrets and the deploy's env generation.
-      Prod gets `mem_limit: 128m` (it needs about 60-90 MB; the AI runs at Anthropic). Add its row
-      to the server budget table in EnvolPrep's `docs/runbooks/new-server.md`.
-- [ ] **Build:** tests through the services: a burst with a plan creates one reminder; "moved to 6"
-      updates it; a chat not on the allowlist gets no AI call; a repeating reminder schedules its
-      next time; messages older than 7 days are deleted.
+- [ ] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
+      `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
+- [ ] **Build:** the eval set to tune the analyzer's prompt (`family_bot/evals/`, see 1.7). Hand
+      checks on 2026-12-12 found: the model picks the right action only when `type` is the first
+      field of each action; and the API rejects a schema whose compiled grammar is too large (one
+      more nullable field in a nested object was enough). Keep `type` first and the schema small:
+      check each new field with a real call.
+- [ ] **Build:** when the budget runs out, say so once in the group (1.4). Today the analyzer only
+      logs it and the messages wait.
+- [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
+      needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
+- [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
+- [x] **Build:** instant answers. A tag, a reply to the bot or a private chat skips the 2-minute wait:
+      the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
+      it knows nothing, it says so lightly and offers a guess only with a basis. Something to save
+      gets no answer there; the burst saves it with a ✍.
+- [x] **Build:** the `vib-bot` service in the prod compose file, switched last by the deploy and
+      checked by a heartbeat file, with `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY` and `FAMILY_CHAT_ID`
+      from GitHub secrets (docs/runbooks/deploy.md). `mem_limit: 192m`: the prod image used 124 MB
+      in a local run.
+- [ ] **Do:** add the bot's row (vib-bot, 192m) to the server budget table in EnvolPrep's
+      `docs/runbooks/new-server.md`.
+- [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
+      with fakes). Still to cover: a reminder is never sent twice; a repeating event schedules its
+      next time after it is sent.
+- [ ] **Build:** `mention` on the `Messenger` port, with the reminder tick (it is the first to tag).
+- [ ] **Check (after the eval set):** the system prompt and schema are ~5.7k tokens and are cached,
+      but bursts are often more than 5 minutes apart, so most calls pay the cache write (1.25x)
+      instead of a read. Compare `AIUsage` cache columns after a week; drop `cache_control` if
+      writes win.
+- [ ] **Check (2027-11-30):** the `vib-bot-prod` API key (workspace `family-bot`) expires
+      2027-12-12. Create a new one, put it in the GitHub secret, deploy, then delete the old key.
 - [ ] **Check (two weeks after launch):** the spend in the Console, and the reminders in the admin:
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
+- [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
+      family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($17 / $3 /
+      $4). Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+      if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)
 
 - Voice messages: transcribe, then analyze like text.
-- Photos of school schedules or receipts (Haiku reads images).
+- Photos of school schedules or receipts (Claude reads images).
 - A weekly "next 7 days" summary on Sunday evening.
+- Image generation ("@bot draw a card for grandma"): a `generate_image` tool, an `ImageModel`
+  adapter and a catalog entry (1.7). Pick the provider then, by price and privacy.
+- A stronger model for hard questions: a router rule, no service change (1.7).
+
+### 1.7 Architecture (ports and adapters)
+
+The rule from `CLAUDE.md`: business logic never imports an SDK. Three layers, pointing one way:
+
+```
+adapters  (telegram/, ai/providers/)   talk to the outside world
+   |
+services  (services/, actions/)        use cases: analyze a burst, send due reminders
+   |
+domain    (domain/)                    plain Python: dates, repeats, action schemas
+```
+
+Layout in `backend/` (`+` built, `.` still to build):
+
+```
+family_bot/
++ models/            family_member, chat_message, memory, event, reminder, ai_usage
++ managers/          the budget sum, messages waiting for analysis, booking event reminders
++ admin/             one file per model; raw messages and AI usage are read-only
+  domain/            no Django, no I/O
++   incoming_message.py   IncomingMessage: a chat message, whichever messenger sent it
++   actions.py            Pydantic schemas of what the AI may ask for
++   schedule.py           local times, RRULE next time, when the 1-hour reminder is due
++   burst.py              which messages form a burst
++   jokes.py              JokePolicy: how often a joke is allowed; the AI's joke answer
+  ai/
++   ports.py              TextModel Protocol, Task enum, request/result types, typed errors
++   catalog.py            ModelSpec: id, provider, prices (facts, in code)
++   router.py             ModelRouter: Task -> model, budget check, records every billed call
++   factory.py            builds the router from BotConfig; a registry of provider adapters
++   providers/anthropic_text_model.py   the only file that imports `anthropic`
++   prompts/              one versioned prompt per task, as text files
+.   (ImageModel Protocol and its adapter come with image generation, 1.6)
++ actions/           command pattern: one class per action, a registry by action type
+  services/          use cases; dependencies come in as arguments
++   collector.py          saves family messages and edits; ignores every other chat
++   retention.py          7-day cleanup
++   analyzer.py           burst -> router -> actions
++   burst_prompt.py       what the analyzer tells the AI about a burst
++   memory_context.py     MemoryContext strategy: which memories the AI sees
++   chat_lines.py         how every prompt shows the family, memories and messages
++   jokes.py              JokeTeller: after a read burst, maybe one joke (limits in domain/jokes.py)
++   assistant.py          Assistant: instant answers to messages addressed to the bot
+.   reminders.py          due check, send once, next repeat
+.   digest.py             morning digest (no AI)
+  messaging/
++   ports.py              Messenger Protocol: send, react (mention comes with reminders)
++   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,
+                          TelegramMessenger, call_sync (sync services with a fresh DB connection)
++ config.py          BotConfig: settings read and checked once (AI routes live in settings)
++ management/commands/run_family_bot.py   starts long polling
+```
+
+**How more models fit in later (Viktor wants images and others).**
+
+- **`Task` names the job, not the model:** `ANALYZE_BURST`, `ANSWER_QUESTION`, later
+  `GENERATE_IMAGE`. Services ask the router for a task; they never name a model.
+- **`ModelRouter` is a strategy.** Today it is a table from settings
+  (`ANALYZE_BURST -> claude-opus-5-5`). Changing a model is a settings change and a deploy, not
+  code. A smarter rule later (a stronger model for long questions) replaces only the router.
+- **The top-level decision is made by the answering model through tools** (later). In `assistant.py`,
+  the model gets tools such as `generate_image(prompt)`. When someone asks "@bot draw a birthday card", it calls
+  that tool; the tool asks the router for `GENERATE_IMAGE`, which picks the image provider. So there
+  is no separate "which model?" call: the model that reads the message decides, and our code decides
+  which provider runs it.
+- **A new provider is one new adapter file** in `ai/providers/` plus a catalog entry. Nothing in
+  `services/` changes.
+- **Tests use fakes.** `FakeTextModel` returns fixed actions; `FakeMessenger` records what was sent.
+  No test calls a real API.
+- **A small eval set** (`family_bot/evals/`): about 30 made-up bursts with the actions we expect,
+  run by hand with a management command. It is how we tune the prompt and how we check a new model
+  before switching. It costs cents and never runs in CI.

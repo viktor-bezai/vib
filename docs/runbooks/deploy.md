@@ -24,11 +24,15 @@ A push to `master` (a merged `preview` -> `master` PR) runs **Actions -> Deploy 
      goes to `.deploy/migrate-<sha>.log` on the server, not the public log.
    - copies the Django static files out of the new image into `backend/staticfiles`, the folder
      nginx serves. Files are only added, so pages still open on the old release keep working.
-   - replaces `vib-backend`, waits until it is healthy, then does the same for `vib-frontend`.
+   - replaces `vib-backend`, waits until it is healthy, then does the same for `vib-frontend`,
+     then for `vib-bot` (the family bot: the backend image running `run_family_bot`).
      "Healthy" means the container runs the new image, its own healthcheck passes, and its host
-     port (8002 or 3002) answers 200.
-   - if either fails, puts **both** back on the previous release (static files included), then
-     fails the job. A failed `rebuild` of the live release goes back to the images it replaced.
+     port (8002 or 3002) answers 200. The bot has no port: its healthcheck reads a heartbeat file
+     the bot touches every 30 s. It is one fixed container, stopped before the new one starts,
+     because only one copy may poll its Telegram token.
+   - if any fails, puts **all** back on the previous release (static files included), then
+     fails the job. A release from before the bot has no `vib-bot`, so going back to it removes
+     the bot container. A failed `rebuild` of the live release goes back to the images it replaced.
    - removes old vib images, keeping the last 3 releases on disk.
 4. **Prune the registry.** GHCR keeps the 10 newest versions of each image.
 
@@ -82,6 +86,7 @@ Repository secrets used by the workflow:
 | `DROPLET_SSH_KNOWN_HOSTS` | **New.** The server's public host keys (not secret, but stored as one) |
 | `SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Written into `.env` |
 | `NEXT_PUBLIC_API_BASE_URL` | Baked into the frontend image at build time, and written into `.env` |
+| `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` | The family bot's token (the prod bot, never the dev one), the `vib-bot-prod` key of the Console workspace `family-bot`, and the family group's id (negative). Written into `.env` |
 
 No secret may hold a single quote or a line break: `.env` stores each value in single quotes,
 so Compose reads it literally (a `$` stays a `$`).
@@ -117,6 +122,7 @@ Useful commands:
 ```bash
 docker logs vib-backend --tail 100
 docker logs vib-frontend --tail 100
+docker logs vib-bot --tail 100
 docker compose --project-directory . -f docker/docker-compose.prod.yml ps
 cat .deploy/history
 ```

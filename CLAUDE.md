@@ -9,6 +9,10 @@ work in all of Viktor's projects.
 ## General Principles
 
 - **Clean over simple.** Choose the cleanest solution, not the quickest or the shortest. Clear names, small focused units, one home for each rule. Skip an abstraction only when it has a single user and no real second case.
+- **Never the quick fix.** No shortcut, hack or "for now" code. If the clean way takes longer, take it, or ask first.
+- **Design for the change we know is coming.** Hide each outside service (an AI provider, Telegram, email) behind a small interface (a `Protocol`) that our code owns, with one adapter per service. Business logic never imports an SDK. Use a known pattern when it fits a real need (strategy, command, registry, adapter), and name it in the class docstring.
+- **Layers point one way:** adapters (Telegram, SDKs, HTTP) -> services (use cases) -> domain (plain Python, no Django, no I/O). Services take their dependencies as arguments, so tests pass fakes, not mocks of SDKs.
+- **Validate at the edges.** Data from users, Telegram or an AI model is parsed into a typed object (Pydantic or a serializer) before any code acts on it.
 - **Useful tests, not more tests.** Each test guards a real failure that a user or a later change could cause. Test behaviour through the public surface (API, page), not private details. No tests of the framework, of constants or of plain wiring.
 - Do not change fields, default values, or make edits beyond what was explicitly requested. Ask first.
 - Comments explain *why*, not *what*. Docstrings for classes and public functions. Keep inline comments to one line.
@@ -21,6 +25,7 @@ work in all of Viktor's projects.
 
 - Absolute imports only (`accounts.models...` in Python, `@/...` in TypeScript). All imports at the top.
 - Package-based Django apps: `models/`, `admin/`, `serializers/`, `views/`, `managers/`, each with an `__init__.py` that exports its classes.
+- Type hints on every function. Settings that code reads come through one typed config object, not `os.environ` calls spread around.
 - DRF: `serializer.is_valid(raise_exception=True)`, `query_params` over `request.GET`, `select_related` / `prefetch_related` against N+1 queries. Every endpoint is described for drf-spectacular (CI validates the schema with `--fail-on-warn`).
 - **One home for site facts.** The domain, name and role live in `frontend/src/constants/site.ts`; the projects in `projects.ts`; career, skills, education and languages in `profile.ts`. Pages, the sitemap and the JSON-LD (`utils/structuredData.ts`) read from there. Never repeat a fact in a page.
 - Styles are CSS modules in `frontend/src/styles/`.
@@ -44,6 +49,7 @@ cd docker && docker compose exec vib-backend python manage.py makemigrations
 cd docker && docker compose exec vib-backend python manage.py migrate
 ./scripts/check-local.sh [--build]          # Every CI check, before a PR into preview
 ./scripts/dev/doctor.sh                     # Is the local stack ready? Says how to fix what is not
+cd docker && docker compose --profile bot up -d vib-bot   # Dev family bot, private chat only (see below)
 ./scripts/format-all.sh                     # Prettier + Ruff (Ruff from .venv, see below)
 ./scripts/format-all.sh --check             # What CI runs
 cd frontend && npm run lint                 # ESLint, zero warnings
@@ -53,6 +59,12 @@ cd frontend && npm run typecheck            # next typegen + tsc
 `check-local.sh` and `format-all.sh` use `.venv`, with the packages `backend/requirements-dev.txt` locks.
 Create it, and sync it after a pull that changes the lockfile:
 `uv venv .venv --python 3.13 && uv pip sync backend/requirements-dev.txt --python .venv/bin/python`.
+
+Family bot: the real bot runs only on the server. Locally, `vib-bot` runs a separate dev bot
+(`DEV_TELEGRAM_BOT_TOKEN`) in its private chat with Viktor (`DEV_FAMILY_CHAT_ID`, his user id). Local
+settings read only these and refuse a group chat id, so a local run can never reach the family group
+or compete with the server's poller.
+Design, decisions and next steps: `docs/PLAN.md` section 1.
 
 Dev ports (each project has its own block, so all run at once; BucketList's are never touched):
 frontend http://localhost:3200, backend http://localhost:8200, Postgres 5434 (`vib-db`).
@@ -65,7 +77,7 @@ frontend http://localhost:3200, backend http://localhost:8200, Postgres 5434 (`v
 
 ## Project structure
 
-- **Backend** (`backend/`): Django 5.2 LTS, DRF, drf-spectacular, PostgreSQL. One app, `accounts`: the custom `VIBUser` (email login) and `ResumeDownloadView` (`/api/v1/accounts/resume/<email>/download/`). Health check at `/api/health/`, schema at `/api/schema/`, Swagger at `/api/swagger-ui/`.
+- **Backend** (`backend/`): Django 5.2 LTS, DRF, drf-spectacular, PostgreSQL. Apps: `accounts`: the custom `VIBUser` (email login) and `ResumeDownloadView` (`/api/v1/accounts/resume/<email>/download/`). `family_bot`: the family Telegram bot (design in `docs/PLAN.md` 1.7; the AI SDK is imported only in `family_bot/ai/providers/`). Health check at `/api/health/`, schema at `/api/schema/`, Swagger at `/api/swagger-ui/`.
 - **Frontend** (`frontend/`): Next.js 16 (pages router), React 19, TypeScript, CSS modules. Pages: `/`, `/about`, `/projects`, `/projects/[slug]`, `/sitemap.xml`.
 - **Docker** (`docker/`): `docker-compose.yml` (dev), `docker-compose.prod.yml` (prod).
 - **Shared scripts**: The shared scripts, `.github/actions/`, `pyproject.toml` and the Prettier files are the same file in EnvolPrep, VIB and Egypt (the list is in EnvolPrep's `scripts/sync-shared.sh`). Change them in EnvolPrep first, then copy them here with that script. VIB's own part of them is `scripts/project.sh`.
