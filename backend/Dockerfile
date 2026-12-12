@@ -67,7 +67,7 @@ RUN chmod +x /app/entrypoint.sh
 
 # The app runs as an unprivileged user with a fixed uid, so files it writes to a mount have a known
 # owner. The code stays root-owned and read-only to it; only media is its own.
-# Dev runs as root instead: see docker/docker-compose.yml.
+# Dev runs as root instead: see docker/docker-compose.yml. frontend/Dockerfile.prod.simple uses the same uid.
 ARG APP_UID=10001
 RUN groupadd --system --gid ${APP_UID} app \
  && useradd --system --uid ${APP_UID} --gid app --home-dir /home/app --create-home --shell /usr/sbin/nologin app \

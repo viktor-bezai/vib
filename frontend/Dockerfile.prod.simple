@@ -1,53 +1,46 @@
-# Use official Node.js image
-FROM node:24-alpine AS base
-
-# Install dependencies only when needed
-FROM base AS deps
-WORKDIR /app
-
-# Copy package files
-COPY package*.json ./
-RUN npm ci --only=production
-
-# Rebuild the source code only when needed
-FROM base AS builder
+# --- Stage 1: install all deps (incl. dev) for the build ---
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
-COPY . .
 
+# --- Stage 2: build the Next.js standalone bundle ---
+FROM node:24-alpine AS builder
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
 # Next.js inlines it into the bundle and the /api rewrite at build time. CI passes it; a local
 # build without it uses next.config.ts's http://localhost:8200 (.dockerignore keeps .env* out).
 ARG NEXT_PUBLIC_API_BASE_URL
-
-# Next.js collects completely anonymous telemetry data about general usage.
-# Learn more here: https://nextjs.org/telemetry
-# Uncomment the following line in case you want to disable telemetry during the build.
-# ENV NEXT_TELEMETRY_DISABLED 1
-
+ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# `next build` emits .next/standalone (server + minimal node_modules) and .next/static.
 RUN npm run build
 
-# Production image, copy all the files and run next
-FROM base AS runner
+# --- Stage 3: minimal runtime image ---
+FROM node:24-alpine AS runner
 WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
 
-ENV NODE_ENV production
-# Uncomment the following line in case you want to disable telemetry during runtime.
-# ENV NEXT_TELEMETRY_DISABLED 1
+# wget is for the compose healthcheck. The app user has the same fixed uid as the backend image's;
+# not the image's `node` user, since uid 1000 is often a real host user.
+# Keep in sync with APP_UID in backend/Dockerfile.
+ARG APP_UID=10001
+RUN apk add --no-cache wget \
+ && addgroup -S -g ${APP_UID} app \
+ && adduser -S -D -H -u ${APP_UID} -G app -h /nonexistent -s /sbin/nologin app
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
-
-# Copy built application
+# Standalone output already includes the trimmed node_modules and a server.js entry.
+# The code stays root-owned and read-only to the app user. Only .next/cache is written at runtime,
+# by the image optimizer.
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
+RUN install -d -o app -g app /app/.next/cache
 
-USER nextjs
-
+USER ${APP_UID}:${APP_UID}
 EXPOSE 3000
-
-ENV PORT 3000
-
-CMD ["npm", "start"]
+CMD ["node", "server.js"]
