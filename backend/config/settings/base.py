@@ -165,6 +165,8 @@ AI_ROUTES = {
     "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
 }
 # How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
+# Words that address the bot like a tag ("бот, что у нас завтра?"). Single words; case and ё do not matter.
+FAMILY_BOT_CALL_NAMES = ["бот"]
 FAMILY_BOT_JOKES = {"max_per_day": 3, "min_gap_hours": 2, "min_messages": 3, "min_authors": 2}
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins

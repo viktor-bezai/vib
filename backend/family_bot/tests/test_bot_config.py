@@ -15,6 +15,7 @@ class BotConfigTests(SimpleTestCase):
             "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "NaN"},
         },
         FAMILY_BOT_JOKES={"max_per_day": 1},
+        FAMILY_BOT_CALL_NAMES=["эй бот"],
     )
     def test_a_bad_deploy_names_every_problem(self) -> None:
         with self.assertRaises(ImproperlyConfigured) as context:
@@ -27,6 +28,7 @@ class BotConfigTests(SimpleTestCase):
             "AI_ROUTES[analyze_burst] needs a model, an effort and a budget_usd",
             "FAMILY_BOT_JOKES needs exactly",
             "no route for answer_question",
+            "FAMILY_BOT_CALL_NAMES must be a list of single words",
         ):
             self.assertIn(problem, str(context.exception))
 

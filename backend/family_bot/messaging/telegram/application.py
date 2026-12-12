@@ -71,7 +71,7 @@ class FamilyBot:
 
     async def _on_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         # context.bot.bot is the bot's own user (id and username), known once the application has started.
-        incoming = to_incoming(update.effective_message, context.bot.bot)
+        incoming = to_incoming(update.effective_message, context.bot.bot, self._config.call_names)
         if incoming is None:
             return
         saved = await call_sync(self._collector.record, incoming)
