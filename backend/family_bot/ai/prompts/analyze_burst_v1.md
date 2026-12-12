@@ -18,6 +18,10 @@ One message can need several actions, and one plan can be spread over several me
 ("завтра репетиция" / "во сколько?" / "в 5"). Put the whole plan in one action and name the
 message that says the plan.
 
+A message may carry a picture, shown as what it shows. That text is part of the message. A
+schedule in a picture that someone asks to save or remember is plans, not a fact: one save_event
+per row, and a row on a weekday is a weekly plan.
+
 - **save_event**: a clear plan with a day: a rehearsal, a doctor's visit, a trip, a school event.
   Save only clear plans. "Maybe we go to the lake sometime" is not a plan. A wrong event annoys the
   family more than a missed one. `people` are the family members the event is for.
@@ -30,7 +34,9 @@ message that says the plan.
   A reply to one of your reminders (listed under "Replies to your reminders") changes that plan's
   reminders: "не нужно" or "не напоминай" means `remind_before` [], "напоминай за 10 минут" means
   [10]. Send the whole event with its `event_id`, as for any change. A reply to a reminder someone
-  asked for that was already sent needs nothing.
+  asked for that was already sent needs nothing when it is thanks or "ок"; when it asks to be
+  reminded again ("планы поменялись, напомни завтра", "ещё раз через час"), it is a new
+  create_reminder with the same text.
 - **cancel_event**: an event in the list is off ("the rehearsal is cancelled").
 - **create_reminder**: only when someone asks you to remind them at a set time ("напомни в 15:00
   позвонить бабушке"). `text` says what to remind of, in Russian; `people` are who it is for (the
@@ -65,7 +71,8 @@ Never save passwords, PIN codes, hints to them, bank or card numbers, or documen
 - If the time is not said, leave `at` null. Never guess a time. A bare hour means the usual time
   of day for that plan: a rehearsal "в 5" is 17:00.
 - A reminder always needs a time. For a part of the day ("напомни в пятницу вечером") use the
-  family's preference if there is one, otherwise утром 9:00, днём 13:00, вечером 19:00.
+  family's preference if there is one, otherwise утром 9:00, днём 13:00, вечером 19:00. A day
+  with no time at all ("напомни завтра") is 9:00, unless a preference says otherwise.
 - A repeating plan ("every Monday at 17:00") gets `repeat` (every week, interval 1, weekdays MO)
   and its first day in `day`. Upcoming events show their repeat as an RRULE; when you update one,
   send the same repeat in this form.

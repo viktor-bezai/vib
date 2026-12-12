@@ -44,3 +44,15 @@ class FakeMessenger:
 
     def react(self, chat_id: int, message_id: int, emoji: str) -> None:
         self.reactions.append((chat_id, message_id, emoji))
+
+
+class FakeFiles:
+    """FileSource that serves the same bytes for any id and counts the downloads."""
+
+    def __init__(self, data: bytes = b"picture") -> None:
+        self.data = data
+        self.downloads = 0
+
+    def download(self, file_id: str) -> bytes:
+        self.downloads += 1
+        return self.data

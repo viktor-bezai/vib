@@ -37,7 +37,15 @@ def message_line(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) ->
         author = message.author.display_name if message.author else "someone outside the family list"
     edited = ", edited" if message.edited_at else ""
     message_id = f"message {message.message_id}, " if with_id else ""
-    return f"[{message_id}{local_time(message.sent_at, zone)}, {author}{edited}] {message.text}"
+    return f"[{message_id}{local_time(message.sent_at, zone)}, {author}{edited}] {message.text}{_picture(message)}"
+
+
+def _picture(message: ChatMessage) -> str:
+    if not message.image_file_id:
+        return ""
+    if not message.image_text:
+        return "\n(a picture you could not read)"
+    return f"\n(a picture; what it shows:\n{message.image_text}\n)"
 
 
 def _ids(members: Iterable[FamilyMember]) -> str:

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from django.test import SimpleTestCase
 
-from telegram import Chat, Message, MessageEntity, User
+from telegram import Chat, Document, Message, MessageEntity, PhotoSize, User
 
 from family_bot.messaging.telegram.updates import to_incoming
 
@@ -57,3 +57,22 @@ class AddressedToBotTests(SimpleTestCase):
 
         self.assertFalse(to_incoming(_message("завтра репетиция"), BOT).addressed_to_bot)
         self.assertFalse(to_incoming(other_tag, BOT).addressed_to_bot)
+
+
+class PictureTests(SimpleTestCase):
+    def test_a_picture_without_a_caption_is_kept_at_its_largest_size(self) -> None:
+        sizes = (
+            PhotoSize("small", "s", width=90, height=60, file_size=2_000),
+            PhotoSize("large", "l", width=1280, height=850, file_size=200_000),
+        )
+        message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, photo=sizes)
+
+        incoming = to_incoming(message, BOT)
+
+        self.assertEqual((incoming.text, incoming.image.file_id), ("", "large"))
+
+    def test_a_file_that_is_not_an_image_is_not_a_picture(self) -> None:
+        pdf = Document("doc", "d", mime_type="application/pdf")
+        message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, document=pdf, caption="счёт")
+
+        self.assertIsNone(to_incoming(message, BOT).image)

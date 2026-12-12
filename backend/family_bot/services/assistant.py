@@ -123,6 +123,15 @@ class Assistant:
         self._last_notice[text] = now
         return text
 
+    def _saved_reply_target(self, message: ChatMessage) -> ChatMessage | None:
+        if message.reply_to_message_id is None:
+            return None
+        return (
+            ChatMessage.objects.filter(chat_id=self._chat_id, message_id=message.reply_to_message_id)
+            .select_related("author")
+            .first()
+        )
+
     def _render(self, message: ChatMessage, replying_to: str | None, now: datetime) -> str:
         zone = self._zone
         earlier = (
@@ -132,7 +141,11 @@ class Assistant:
             .order_by("-sent_at", "-message_id")[:RECENT_MESSAGES]
         )
         asked = [message_line(message, zone, with_id=True)]
-        if replying_to:
+        replied = self._saved_reply_target(message)
+        if replied is not None:
+            # The saved row has what was read in a picture; Telegram gives only the caption.
+            asked.append(f"It replies to this message: {message_line(replied, zone)}")
+        elif replying_to:
             asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")
         return "\n\n".join(
             [
