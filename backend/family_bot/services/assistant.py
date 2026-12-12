@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from django.db import DatabaseError, transaction
 from django.utils import timezone
 
-from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task
+from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task, WebSearch
 from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
@@ -24,6 +24,8 @@ RECENT_MESSAGES = 20
 _MAX_ANSWER_LENGTH = 1500
 _MAX_REPLIED_LENGTH = 1000
 _MAX_TOKENS = 4000
+# One question rarely needs more; each search costs $0.01 plus the tokens of its results.
+_MAX_SEARCHES = 3
 # Fixed texts: these situations need no AI, and the AI may be what is missing.
 NO_BUDGET_REPLY = "Не могу ответить: лимит на ответы в этом месяце закончился."
 FAILED_REPLY = "Сейчас не получилось ответить. Попробуй ещё раз чуть позже."
@@ -32,7 +34,8 @@ NOTICE_GAP = timedelta(hours=6)
 
 
 class Assistant:
-    """Use case: answers a message addressed to the bot right away, from memories, plans and recent chat.
+    """Use case: answers a message addressed to the bot right away, from memories, plans and recent chat,
+    and from a web search when the question needs fresh facts from outside (weather, news, opening hours).
 
     Messages that are not questions (a plan, a fact, a rule) get no answer here: the analyzer saves them with
     the burst and shows a ✍. A sent answer marks the question answered and is kept in the chat history.
@@ -61,7 +64,11 @@ class Assistant:
 
     @property
     def capabilities(self) -> tuple[str, ...]:
-        return ("answer questions from what you remember and the recent chat", "tag family members in your answer")
+        return (
+            "answer questions from what you remember and the recent chat",
+            "search the internet for fresh facts: weather, news, opening hours, prices, recipes",
+            "tag family members in your answer",
+        )
 
     def answer(self, message: ChatMessage, replying_to: str | None = None) -> None:
         """Replies to the message in the chat when it is a question.
@@ -74,6 +81,7 @@ class Assistant:
             user=self._render(message, replying_to, now),
             schema=AnswerReply,
             max_tokens=_MAX_TOKENS,
+            web_search=WebSearch(max_searches=_MAX_SEARCHES, timezone=self._zone.key),
         )
         try:
             reply = self._router.generate_structured(Task.ANSWER_QUESTION, request).value.reply
@@ -115,6 +123,15 @@ class Assistant:
         self._last_notice[text] = now
         return text
 
+    def _saved_reply_target(self, message: ChatMessage) -> ChatMessage | None:
+        if message.reply_to_message_id is None:
+            return None
+        return (
+            ChatMessage.objects.filter(chat_id=self._chat_id, message_id=message.reply_to_message_id)
+            .select_related("author")
+            .first()
+        )
+
     def _render(self, message: ChatMessage, replying_to: str | None, now: datetime) -> str:
         zone = self._zone
         earlier = (
@@ -124,7 +141,11 @@ class Assistant:
             .order_by("-sent_at", "-message_id")[:RECENT_MESSAGES]
         )
         asked = [message_line(message, zone, with_id=True)]
-        if replying_to:
+        replied = self._saved_reply_target(message)
+        if replied is not None:
+            # The saved row has what was read in a picture; Telegram gives only the caption.
+            asked.append(f"It replies to this message: {message_line(replied, zone)}")
+        elif replying_to:
             asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")
         return "\n\n".join(
             [

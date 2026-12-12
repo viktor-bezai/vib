@@ -7,7 +7,7 @@ from family_bot.models import AIUsage
 class AIUsageAdmin(admin.ModelAdmin):
     """Read-only: the budget is summed from these rows, so nobody edits them."""
 
-    list_display = ("created_at", "task", "model_id", "input_tokens", "output_tokens", "cost_usd")
+    list_display = ("created_at", "task", "model_id", "input_tokens", "output_tokens", "web_searches", "cost_usd")
     list_filter = ("task", "model_id")
     date_hierarchy = "created_at"
 

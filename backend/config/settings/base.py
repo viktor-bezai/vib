@@ -168,6 +168,8 @@ AI_ROUTES = {
     "write_reminder": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "2"},
     # One line after a saved reminder or rule, in the bot's voice; a few a day.
     "confirm": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "1"},
+    # A picture is read once, on arrival, into text every other task uses; a few a week.
+    "read_image": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "1"},
 }
 # What `python manage.py run_evals` may spend in a month. Billed as its own task, so tests never use the bot's budgets.
 FAMILY_BOT_EVAL_BUDGET_USD = "5"

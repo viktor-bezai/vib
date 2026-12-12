@@ -7,8 +7,8 @@ from django.utils import timezone
 
 from family_bot.ai.catalog import CATALOG
 from family_bot.ai.ports import (
+    AIError,
     BudgetExceeded,
-    InvalidOutput,
     OutputT,
     StructuredRequest,
     StructuredResult,
@@ -46,9 +46,10 @@ class ModelRouter:
         self._check_budget(ledger)
         try:
             result = model.generate_structured(request)
-        except InvalidOutput as error:
-            # A refused or broken answer is billed too, so it counts toward the budget.
-            self._record(ledger, error.model_id, error.usage)
+        except AIError as error:
+            # A refused or broken answer, or search turns before a failure, are billed too.
+            if error.usage is not None:
+                self._record(ledger, error.model_id, error.usage)
             raise
         self._record(ledger, result.model_id, result.usage)
         return result
@@ -62,14 +63,16 @@ class ModelRouter:
             output_tokens=usage.output_tokens,
             cache_read_tokens=usage.cache_read_tokens,
             cache_write_tokens=usage.cache_write_tokens,
+            web_searches=usage.web_searches,
             cost_usd=cost,
         )
         logger.info(
-            "AI call task=%s model=%s in=%d out=%d cost=%s",
+            "AI call task=%s model=%s in=%d out=%d searches=%d cost=%s",
             task.value,
             model_id,
             usage.input_tokens,
             usage.output_tokens,
+            usage.web_searches,
             cost,
         )
 

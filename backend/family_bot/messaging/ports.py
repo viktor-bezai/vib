@@ -15,3 +15,13 @@ class Messenger(Protocol):
         ...
 
     def react(self, chat_id: int, message_id: int, emoji: str) -> None: ...
+
+
+class DownloadFailed(Exception):
+    """The messenger did not give the file."""
+
+
+class FileSource(Protocol):
+    """Gets a file someone sent to the chat, by the messenger's own id for it."""
+
+    def download(self, file_id: str) -> bytes: ...
