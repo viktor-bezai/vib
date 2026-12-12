@@ -1,0 +1,60 @@
+from django.db import models
+
+from family_bot.models.event import Event
+
+
+class Reminder(models.Model):
+    """One message the bot must send at due_at, exactly once."""
+
+    class Kind(models.TextChoices):
+        DIGEST = "digest", "Morning digest"  # 8:00, lists the day's events.
+        EVENT_SOON = "event_soon", "Event soon"  # 1 hour before an event with a time.
+        CUSTOM = "custom", "Custom"  # "@bot remind us at 15:00 to ..."
+
+    class Status(models.TextChoices):
+        # PENDING -> SENDING is saved before the Telegram call, so a crash can never send twice.
+        PENDING = "pending", "Pending"
+        SENDING = "sending", "Sending"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    chat_id = models.BigIntegerField()
+    event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")
+    text = models.TextField(blank=True, help_text="Only for custom reminders.")
+    due_at = models.DateTimeField()
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    # The bot's own message, so a reply "не нужно" to it can find this reminder.
+    sent_message_id = models.BigIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "family_bot_reminders"
+        ordering = ("due_at",)
+        indexes = [models.Index(fields=("status", "due_at"), name="reminder_due_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(kind="event_soon") | models.Q(event__isnull=False),
+                name="reminder_event_soon_has_event",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(kind="custom") | ~models.Q(text=""),
+                name="reminder_custom_has_text",
+            ),
+            models.UniqueConstraint(
+                fields=("chat_id", "due_at"),
+                condition=models.Q(kind="digest"),
+                name="reminder_one_digest_per_morning",
+            ),
+            models.UniqueConstraint(
+                fields=("event", "due_at"),
+                condition=models.Q(kind="event_soon"),
+                name="reminder_one_event_soon_per_time",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} at {self.due_at:%Y-%m-%d %H:%M}"

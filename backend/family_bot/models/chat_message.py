@@ -1,0 +1,35 @@
+from django.db import models
+
+from family_bot.models.family_member import FamilyMember
+
+
+class ChatMessage(models.Model):
+    """A raw message from the family chat. Kept 7 days, then deleted (docs/PLAN.md 1.4)."""
+
+    MAX_ANALYSIS_ATTEMPTS = 3
+
+    chat_id = models.BigIntegerField()
+    message_id = models.BigIntegerField()
+    author = models.ForeignKey(FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="messages")
+    author_telegram_id = models.BigIntegerField()
+    text = models.TextField()
+    sent_at = models.DateTimeField(help_text="The message's own time: 'tomorrow' is read from it.")
+    edited_at = models.DateTimeField(null=True, blank=True)
+    # A message waits for analysis until analyzed_at is set or it fails MAX_ANALYSIS_ATTEMPTS times.
+    analyzed_at = models.DateTimeField(null=True, blank=True)
+    analysis_attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "family_bot_chat_messages"
+        ordering = ("sent_at",)
+        constraints = [
+            models.UniqueConstraint(fields=("chat_id", "message_id"), name="chat_message_unique_in_chat"),
+        ]
+        indexes = [
+            models.Index(fields=("chat_id", "analyzed_at"), name="chat_message_analysis_idx"),
+            models.Index(fields=("sent_at",), name="chat_message_sent_at_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.chat_id}/{self.message_id}"

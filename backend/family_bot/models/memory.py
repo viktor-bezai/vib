@@ -1,0 +1,45 @@
+from django.db import models
+
+from family_bot.models.chat_message import ChatMessage
+from family_bot.models.family_member import FamilyMember
+
+
+class Memory(models.Model):
+    """Something worth keeping after the raw chat is gone, until someone asks to forget it."""
+
+    class Kind(models.TextChoices):
+        FACT = "fact", "Fact"
+        DATE = "date", "Date"  # A birthday or anniversary; it also gets a yearly event.
+        RULE = "rule", "Rule"  # A standing wish for the bot. Shapes wording and timing, never permissions.
+        PREFERENCE = "preference", "Preference"
+
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    text = models.TextField()
+    date = models.DateField(null=True, blank=True, help_text="Only for the date kind.")
+    about = models.ForeignKey(
+        FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="memories_about"
+    )
+    said_by = models.ForeignKey(
+        FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="memories_said"
+    )
+    # SET_NULL: the memory outlives its message, which is deleted after 7 days.
+    source_message = models.ForeignKey(
+        ChatMessage, null=True, blank=True, on_delete=models.SET_NULL, related_name="memories"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "family_bot_memories"
+        ordering = ("kind", "created_at")
+        verbose_name_plural = "memories"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind="date", date__isnull=False)
+                | (~models.Q(kind="date") & models.Q(date__isnull=True)),
+                name="memory_date_only_for_date_kind",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()}: {self.text[:60]}"

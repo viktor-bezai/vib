@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "accounts",
+    "family_bot",
 ]
 
 MIDDLEWARE = [
@@ -145,6 +146,19 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_SETTINGS": {
         "persistAuthorization": True,
     },
+}
+
+# Family bot. family_bot.config.BotConfig reads and checks these; code reads that, not settings.
+# Secrets come from the environment, so the site runs without them and only the bot refuses to start.
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
+FAMILY_TIMEZONE = "America/Toronto"
+AI_MONTHLY_BUDGET_USD = "3"
+# Which model runs each task. Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
+AI_ROUTES = {
+    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "low"},
+    "answer_question": {"model": "claude-haiku-5-5", "effort": "low"},
 }
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
