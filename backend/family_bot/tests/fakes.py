@@ -1,6 +1,7 @@
 """Test doubles for the bot's ports. No test calls a real API."""
 
 from family_bot.ai.ports import OutputT, StructuredRequest, StructuredResult, TokenUsage
+from family_bot.messaging.ports import DeliveryFailed
 
 
 class FakeTextModel:
@@ -32,8 +33,12 @@ class FakeMessenger:
     def __init__(self) -> None:
         self.sent: list[tuple[int, str, int | None]] = []
         self.reactions: list[tuple[int, int, str]] = []
+        self.refuse_sends = 0  # How many sends to refuse first, as Telegram does when it is down.
 
     def send(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
+        if self.refuse_sends:
+            self.refuse_sends -= 1
+            raise DeliveryFailed("refused")
         self.sent.append((chat_id, text, reply_to))
         return len(self.sent)
 

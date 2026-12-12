@@ -53,6 +53,9 @@ class ReminderSender:
         self._zone = zone
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
+        # Words already written for a reminder Telegram refused, so a retry does not pay for them again.
+        # In memory on purpose: after a restart one more AI call is fine.
+        self._written: dict[int, str] = {}
 
     @property
     def capabilities(self) -> tuple[str, ...]:
@@ -73,7 +76,7 @@ class ReminderSender:
         for reminder in Reminder.objects.stuck_sending(self._chat_id, now - LATE_LIMIT - STUCK_AFTER):
             # Telegram may or may not have shown it; failed is the honest state, and it is never resent.
             logger.error("Reminder %s was left sending by a crash; marked failed", reminder.pk)
-            self._close(reminder, Reminder.Status.FAILED, now)
+            self._finish(reminder, Reminder.Status.FAILED, now)
 
     def _claim(self, reminder_id: int, now: datetime) -> Reminder | None:
         """Moves one due reminder to `sending`, or skips it when it is too late. None when there is nothing to send."""
@@ -87,7 +90,7 @@ class ReminderSender:
                 return None
             if now - reminder.due_at > LATE_LIMIT:
                 logger.warning("Reminder %s skipped: due %s, too late to send", reminder.pk, reminder.due_at)
-                self._close(reminder, Reminder.Status.SKIPPED, now)
+                self._finish(reminder, Reminder.Status.SKIPPED, now)
                 return None
             reminder.status = Reminder.Status.SENDING
             reminder.attempts += 1
@@ -95,13 +98,17 @@ class ReminderSender:
             return reminder
 
     def _send(self, reminder: Reminder, now: datetime) -> None:
-        text = self._words(reminder, now)
+        text = self._written.pop(reminder.pk, None) or self._words(reminder, now)
         try:
             sent_id = self._messenger.send(self._chat_id, text)
         except DeliveryFailed as error:
-            gave_up = reminder.attempts >= MAX_ATTEMPTS
             logger.warning("Reminder %s not delivered (try %d): %s", reminder.pk, reminder.attempts, error)
-            self._close(reminder, Reminder.Status.FAILED if gave_up else Reminder.Status.PENDING, now)
+            if reminder.attempts >= MAX_ATTEMPTS:
+                self._finish(reminder, Reminder.Status.FAILED, now)
+            else:
+                self._written[reminder.pk] = text
+                reminder.status = Reminder.Status.PENDING
+                reminder.save(update_fields=("status",))
             return
         try:
             with transaction.atomic():
@@ -109,19 +116,23 @@ class ReminderSender:
                 reminder.sent_message_id = sent_id
                 reminder.save(update_fields=("sent_at", "sent_message_id"))
                 ChatMessage.objects.record_bot_message(self._chat_id, sent_id, text, now)
-                self._close(reminder, Reminder.Status.SENT, now)
+                self._finish(reminder, Reminder.Status.SENT, now)
         except DatabaseError:
             # It stays `sending`, so it is failed later and never sent again.
             logger.exception("Reminder %s sent but not saved", reminder.pk)
         else:
             logger.info("Reminder %s sent", reminder.pk)
 
-    def _close(self, reminder: Reminder, status: Reminder.Status, now: datetime) -> None:
-        """Sets the final (or retry) state; a done event reminder books the next one, so repeats keep coming."""
+    def _finish(self, reminder: Reminder, status: Reminder.Status, now: datetime) -> None:
+        """Sets a final state (sent, skipped or failed) and books the event's next reminder."""
         reminder.status = status
         reminder.save(update_fields=("status",))
+        self._book_next(reminder, now)
+
+    def _book_next(self, reminder: Reminder, now: datetime) -> None:
+        """A repeating plan keeps its reminders coming; a one-time plan simply books nothing more."""
         event = reminder.event
-        if status != Reminder.Status.PENDING and event is not None and event.status == event.Status.ACTIVE:
+        if event is not None and event.status == event.Status.ACTIVE:
             Reminder.objects.book_for_event(event, now, self._zone)
 
     def _words(self, reminder: Reminder, now: datetime) -> str:

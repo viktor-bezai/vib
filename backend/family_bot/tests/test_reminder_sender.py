@@ -89,3 +89,14 @@ class ReminderSenderTests(TestCase):
         self.sender.send_due()
 
         self.assertEqual(self.messenger.sent, [(CHAT, "⏰ Забрать посылку @kid", None)])
+
+    def test_a_retry_after_telegram_refused_reuses_the_words_without_a_second_ai_call(self) -> None:
+        self._weekly_rehearsal()
+        self.messenger.refuse_sends = 1
+
+        self.sender.send_due()
+        self.now += timedelta(seconds=30)
+        self.sender.send_due()
+
+        self.assertEqual(self.model.calls, 1)
+        self.assertEqual(self.messenger.sent, [(CHAT, "⏰ Саша, через час репетиция! @kid", None)])
