@@ -76,6 +76,8 @@ pydantic==2.14.4
     #   anthropic
 pydantic-core==2.50.5
     # via pydantic
+python-dateutil==4.0.0
+    # via -r requirements.in
 python-dotenv==1.2.4
     # via -r requirements.in
 python-telegram-bot==22.8
@@ -108,6 +110,8 @@ typing-extensions==4.16.0
     #   typing-inspection
 typing-inspection==0.4.5
     # via pydantic
+tzdata==2026.6
+    # via python-dateutil
 tzlocal==5.4.5
     # via apscheduler
 uritemplate==4.1.1

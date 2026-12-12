@@ -1,25 +1,29 @@
 import logging
-from datetime import time
+from datetime import time, timedelta
 
 from django.utils import timezone
 
 from telegram import Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
+from family_bot.ai.factory import build_router
 from family_bot.config import BotConfig
+from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.messaging.telegram.sync_bridge import call_sync
 from family_bot.messaging.telegram.updates import to_incoming
-from family_bot.services import MessageCollector, delete_expired_messages
+from family_bot.services import BurstAnalyzer, MessageCollector, delete_expired_messages
 
 logger = logging.getLogger(__name__)
 
 # Only what the bot handles; Telegram then does not send the rest at all.
 ALLOWED_UPDATES = [Update.MESSAGE, Update.EDITED_MESSAGE]
 CLEANUP_TIME = time(3, 0)
+# The analyzer waits for 2 quiet minutes anyway, so checking every 30 s adds little delay.
+ANALYZE_EVERY = timedelta(seconds=30)
 
 
 class FamilyBot:
-    """Wires Telegram to the services: incoming messages to the collector, scheduled jobs to their services."""
+    """Wires Telegram to the services: incoming messages to the collector, timed jobs to the analyzer and cleanup."""
 
     def __init__(self, config: BotConfig) -> None:
         self._config = config
@@ -31,6 +35,17 @@ class FamilyBot:
             # Which update types arrive is set once, in ALLOWED_UPDATES.
             MessageHandler(filters.TEXT | filters.CAPTION, self._on_message)
         )
+        analyzer = BurstAnalyzer(
+            router=build_router(self._config),
+            messenger=TelegramMessenger(application.bot),
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+        )
+
+        async def analyze(context: ContextTypes.DEFAULT_TYPE) -> None:
+            await call_sync(analyzer.analyze_next_burst)
+
+        application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, name="analyzer")
         application.job_queue.run_daily(
             self._cleanup, time=CLEANUP_TIME.replace(tzinfo=self._config.timezone), name="cleanup"
         )

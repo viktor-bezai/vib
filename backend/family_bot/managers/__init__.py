@@ -1,3 +1,5 @@
 from family_bot.managers.ai_usage_manager import AIUsageManager
+from family_bot.managers.chat_message_manager import ChatMessageManager
+from family_bot.managers.reminder_manager import ReminderManager
 
-__all__ = ["AIUsageManager"]
+__all__ = ["AIUsageManager", "ChatMessageManager", "ReminderManager"]

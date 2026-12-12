@@ -121,6 +121,10 @@ pydantic-core==2.50.5
     # via
     #   -c requirements.txt
     #   pydantic
+python-dateutil==4.0.0
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
 python-dotenv==1.2.4
     # via
     #   -c requirements.txt
@@ -171,6 +175,10 @@ typing-inspection==0.4.5
     # via
     #   -c requirements.txt
     #   pydantic
+tzdata==2026.6
+    # via
+    #   -c requirements.txt
+    #   python-dateutil
 tzlocal==5.4.5
     # via
     #   -c requirements.txt
