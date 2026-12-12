@@ -2,9 +2,10 @@ from telegram import Message, MessageEntity, User
 from telegram.constants import ChatType
 
 from family_bot.domain import IncomingMessage
+from family_bot.domain.call_names import calls_by_name
 
 
-def to_incoming(message: Message, bot: User) -> IncomingMessage | None:
+def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozenset()) -> IncomingMessage | None:
     """Our view of a Telegram message, or None when there is no text to read (a sticker, a bare photo)."""
     text = message.text or message.caption
     if not text or message.from_user is None:
@@ -17,7 +18,7 @@ def to_incoming(message: Message, bot: User) -> IncomingMessage | None:
         text=text,
         sent_at=message.date,
         edited_at=message.edit_date,
-        addressed_to_bot=_addressed_to(message, bot),
+        addressed_to_bot=_addressed_to(message, bot) or calls_by_name(text, call_names),
         replying_to_text=_replied_text(message),
     )
 

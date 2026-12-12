@@ -10,6 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from family_bot.ai.catalog import CATALOG
 from family_bot.ai.ports import Task
+from family_bot.domain.call_names import normalize_name
 from family_bot.domain.jokes import JokePolicy
 
 _REQUIRED_SECRETS = ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY", "FAMILY_CHAT_ID")
@@ -32,6 +33,7 @@ class BotConfig:
     timezone: ZoneInfo
     routes: Mapping[Task, Route]
     jokes: JokePolicy
+    call_names: frozenset[str]
 
     @classmethod
     def from_settings(cls) -> "BotConfig":
@@ -44,6 +46,7 @@ class BotConfig:
         zone = _timezone(settings.FAMILY_TIMEZONE, problems)
         routes = _routes(settings.AI_ROUTES, problems)
         jokes = _jokes(settings.FAMILY_BOT_JOKES, problems)
+        call_names = _call_names(settings.FAMILY_BOT_CALL_NAMES, problems)
         if problems:
             local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN and DEV_FAMILY_CHAT_ID)"
             hint = local if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY else ""
@@ -55,6 +58,7 @@ class BotConfig:
             timezone=zone,
             routes=routes,
             jokes=jokes,
+            call_names=call_names,
         )
 
 
@@ -103,6 +107,17 @@ def _routes(raw: Mapping[str, Mapping[str, str]], problems: list[str]) -> dict[T
             budget = _budget(route["budget_usd"], f"AI_ROUTES[{task.value}].budget_usd", problems)
             routes[task] = Route(model_id=route["model"], effort=route["effort"], monthly_budget_usd=budget)
     return routes
+
+
+def _call_names(raw: object, problems: list[str]) -> frozenset[str]:
+    if not isinstance(raw, list | tuple) or not raw or not all(isinstance(name, str) for name in raw):
+        problems.append("FAMILY_BOT_CALL_NAMES must be a list of single words")
+        return frozenset()
+    names = frozenset(normalize_name(name) for name in raw)
+    if not all(name.isalnum() for name in names):
+        problems.append("FAMILY_BOT_CALL_NAMES must be a list of single words")
+        return frozenset()
+    return names
 
 
 def _jokes(raw: Mapping[str, int], problems: list[str]) -> JokePolicy:

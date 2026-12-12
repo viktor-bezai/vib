@@ -44,6 +44,14 @@ class AddressedToBotTests(SimpleTestCase):
         self.assertTrue(incoming.addressed_to_bot)
         self.assertFalse(incoming.wants_answer)
 
+    def test_calling_the_bot_by_name_works_like_a_tag(self) -> None:
+        names = frozenset({"бот"})
+
+        self.assertTrue(to_incoming(_message("Бот, кто я и где я?"), BOT, names).addressed_to_bot)
+        self.assertTrue(to_incoming(_message("а что скажет БОТ?"), BOT, names).addressed_to_bot)
+        # Inside another word it is not the bot's name.
+        self.assertFalse(to_incoming(_message("опять работа до ночи"), BOT, names).addressed_to_bot)
+
     def test_family_chat_and_other_tags_are_not(self) -> None:
         other_tag = _message("@dad купи хлеб", entities=[MessageEntity(MessageEntity.MENTION, offset=0, length=4)])
 
