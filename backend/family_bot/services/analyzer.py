@@ -98,8 +98,13 @@ class BurstAnalyzer:
             .select_related("author")
             .order_by("-sent_at", "-message_id")[:CONTEXT_MESSAGES]
         )
-        replies = {m.reply_to_message_id: m.message_id for m in burst if m.reply_to_message_id}
-        replied = {replies[r.sent_message_id]: r for r in Reminder.objects.sent_as(self._chat_id, replies)}
+        reminders = Reminder.objects.sent_as(
+            self._chat_id, {m.reply_to_message_id for m in burst if m.reply_to_message_id}
+        )
+        by_sent_id = {reminder.sent_message_id: reminder for reminder in reminders}
+        replied = {
+            m.message_id: by_sent_id[m.reply_to_message_id] for m in burst if m.reply_to_message_id in by_sent_id
+        }
         return BurstSnapshot(
             state=FamilyState.load(self._chat_id, now, self._zone, self._memory_context),
             context=list(reversed(earlier)),

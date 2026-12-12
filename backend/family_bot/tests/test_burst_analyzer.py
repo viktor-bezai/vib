@@ -32,9 +32,17 @@ class BurstAnalyzerTests(TestCase):
         )
         return BurstAnalyzer(router, self.messenger, CHAT, TORONTO, clock=lambda: self.now)
 
-    def _message(self, message_id: int, text: str, age: timedelta = timedelta(minutes=3)) -> ChatMessage:
+    def _message(
+        self, message_id: int, text: str, age: timedelta = timedelta(minutes=3), reply_to: int | None = None
+    ) -> ChatMessage:
         return ChatMessage.objects.create(
-            chat_id=CHAT, message_id=message_id, author=self.kid, author_telegram_id=42, text=text, sent_at=NOW - age
+            chat_id=CHAT,
+            message_id=message_id,
+            author=self.kid,
+            author_telegram_id=42,
+            text=text,
+            sent_at=NOW - age,
+            reply_to_message_id=reply_to,
         )
 
     def _answer(self, *actions) -> None:
@@ -117,8 +125,7 @@ class BurstAnalyzerTests(TestCase):
             sent_message_id=50,
         )
         Reminder.objects.book_for_event(event, NOW, TORONTO)
-        reply = self._message(5, "не нужно")
-        ChatMessage.objects.filter(pk=reply.pk).update(reply_to_message_id=50)
+        self._message(5, "не нужно", reply_to=50)
         self._answer(
             SaveEvent(
                 type="save_event",
