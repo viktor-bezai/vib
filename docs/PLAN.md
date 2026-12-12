@@ -248,6 +248,10 @@ Telegram group --long polling--> vib-bot container (one process)
       check threw the events away without a word. A plan with no time may now be reminded of on its
       own day (a negative `remind_before`, minutes after 00:00, up to 23:59), and any action the
       checks refuse is said in the chat in plain words ("Не получилось записать: ...").
+- [x] **Fix:** answers promised reminders that were never saved (prod, 2026-12-12): "чеснок висит на
+      завтра" and "первое напоминание придёт утром 15-го", read from the chat while the plans had been
+      refused. Plans and reminders in an answer now come only from the saved lists; a request seen
+      only in the chat is said to be missing.
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
