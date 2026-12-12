@@ -8,6 +8,8 @@ _NAME_MAX = FamilyMember._meta.get_field("display_name").max_length
 class SetNameHandler:
     """Renames the author only. The action names no other person, so nobody can rename someone else."""
 
+    capability = "call people by the name they ask for"
+
     def apply(self, action: SetName, context: ActionContext) -> Outcome:
         author = context.source(action.message_id).author
         if author is None:
@@ -18,6 +20,8 @@ class SetNameHandler:
 
 
 class AddNicknameHandler:
+    capability = "learn the nicknames the family uses"
+
     def apply(self, action: AddNickname, context: ActionContext) -> Outcome:
         context.source(action.message_id)
         member = context.member(action.member_id)

@@ -39,11 +39,6 @@ class FamilyBot:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
-        self._assistant = Assistant(
-            router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
-        )
-        # Which update types arrive is set once, in ALLOWED_UPDATES.
-        application.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, self._on_message))
         analyzer = BurstAnalyzer(
             router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -54,6 +49,16 @@ class FamilyBot:
             zone=self._config.timezone,
             policy=self._config.jokes,
         )
+        # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
+        self._assistant = Assistant(
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+            features=(analyzer, jokes),
+        )
+        # Which update types arrive is set once, in ALLOWED_UPDATES.
+        application.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, self._on_message))
 
         async def analyze(context: ContextTypes.DEFAULT_TYPE) -> None:
             # A joke comes only after its burst is read, so plans are saved first and never wait on humor.

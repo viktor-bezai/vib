@@ -201,6 +201,9 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
       needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
 - [ ] **Build:** the reminder tick (send-once states) and the morning digest, with tags.
+      The sender declares its own `capabilities` and is passed to the Assistant in `FamilyBot.build`,
+      so answers start offering reminders with no prompt edit. Decide what to do with
+      custom reminders saved before the tick existed and already overdue (skip, do not fire late).
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When

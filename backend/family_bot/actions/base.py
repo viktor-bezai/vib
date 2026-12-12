@@ -55,6 +55,9 @@ class ActionContext:
 class ActionHandler(Protocol[ActionT]):
     """Command: checks one kind of action and applies it. Raises ActionRejected when a check fails."""
 
+    # What it lets the bot do for the family, told to the model that answers. None: nothing on its own.
+    capability: str | None
+
     def apply(self, action: ActionT, context: ActionContext) -> Outcome: ...
 
 

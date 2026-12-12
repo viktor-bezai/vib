@@ -8,7 +8,7 @@ from family_bot.ai.ports import BudgetExceeded, ProviderUnavailable, Task, Token
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
 from family_bot.models import ChatMessage, Event, FamilyMember
-from family_bot.services import Assistant
+from family_bot.services import Assistant, BurstAnalyzer
 from family_bot.services.assistant import FAILED_REPLY, NO_BUDGET_REPLY
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
@@ -44,6 +44,19 @@ class AssistantTests(TestCase):
         prompt = self.model.requests[0].user
         self.assertIn("Бассейн", prompt)
         self.assertNotIn("Ярмарка", prompt)
+
+    def test_the_answer_knows_what_the_wired_features_can_do_and_never_promises_reminders(self) -> None:
+        router = ModelRouter({Task.ANSWER_QUESTION: self.model}, {Task.ANSWER_QUESTION: Decimal("2")}, lambda: NOW)
+        analyzer = BurstAnalyzer(router, self.messenger, CHAT, TORONTO)
+        assistant = Assistant(router, self.messenger, CHAT, TORONTO, features=(analyzer,), clock=lambda: NOW)
+
+        assistant.answer(self.question)
+
+        can_do = self.model.requests[0].user.split("\n\n")[0]
+        self.assertIn("What you can do", can_do)
+        self.assertIn("remember plans from the chat", can_do)
+        # Reminders are saved, but until something sends them the bot must not offer them.
+        self.assertNotIn("remind", can_do.lower())
 
     def test_something_to_save_gets_no_answer_here(self) -> None:
         self.model.answer = AnswerReply(reply=None)

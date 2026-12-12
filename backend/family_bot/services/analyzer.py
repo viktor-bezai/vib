@@ -7,7 +7,7 @@ from django.db import DatabaseError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
-from family_bot.actions import ActionContext, ActionRejected, Outcome, apply_action
+from family_bot.actions import ActionContext, ActionRejected, Outcome, apply_action, capabilities
 from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, ProviderUnavailable, StructuredRequest, Task
 from family_bot.ai.prompts import load_prompt
 from family_bot.ai.router import ModelRouter
@@ -49,6 +49,10 @@ class BurstAnalyzer:
         self._zone = zone
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
+
+    @property
+    def capabilities(self) -> tuple[str, ...]:
+        return capabilities()
 
     def analyze_next_burst(self) -> list[ChatMessage]:
         """Analyzes the waiting burst if the chat is quiet. Returns the messages read, or [] when none were."""
