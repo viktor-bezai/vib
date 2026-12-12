@@ -165,7 +165,7 @@ AI_ROUTES = {
     "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
 }
 # How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
-FAMILY_BOT_JOKES = {"max_per_day": 1, "min_gap_hours": 6, "min_messages": 3, "min_authors": 2}
+FAMILY_BOT_JOKES = {"max_per_day": 3, "min_gap_hours": 2, "min_messages": 3, "min_authors": 2}
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
 # (no ADMINS here), so a 500 would leave no trace. Send warnings and errors to stdout for docker logs.

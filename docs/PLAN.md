@@ -70,8 +70,8 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   not afraid that someone gets a bit offended. Only these lines hold: no jokes about real pain
   (illness, a death, real fears, real money trouble), none when someone is truly upset, and the
   daughter is teased like a cool older friend, never made small. Besides answers, it sometimes jokes
-  on its own, as a reply, when the conversation hands it the moment; code allows at most one a day,
-  6 hours apart, after a real conversation (`FAMILY_BOT_JOKES`). The prompt is `ai/prompts/joke_v1.md`.
+  on its own, as a reply, when the conversation hands it the moment; code allows at most 3 a day,
+  2 hours apart (Viktor, 2026-12-12), after a real conversation (`FAMILY_BOT_JOKES`). The prompt is `ai/prompts/joke_v1.md`.
 - **Family:** Viktor, Marina and Polina. Their Telegram usernames and names go into the admin
   (`FamilyMember`), never into git: this repo is public.
 - **Everyone can teach the bot rules** in the chat: add, change, remove, list (see 1.4).
