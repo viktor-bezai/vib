@@ -2,9 +2,9 @@
 # Deploys one release: a commit on master whose images are in GHCR.
 #
 # Order: pull both images (a failure here leaves the site untouched), nginx config, .env, then
-# migrate and collectstatic in a one-off container while the old release still serves. Then the
+# migrate in a one-off container and publish the static files while the old release still serves. Then the
 # backend and the frontend are replaced in turn, each gated on its health. If either fails,
-# both go back to the previous release. See server-configs/DEPLOY.md.
+# both go back to the previous release. See docs/runbooks/deploy.md.
 #
 # Usage: deploy.sh <release sha> [<commit checked out before this deploy>]
 # bootstrap.sh starts it on the server, with GHCR_USER, GHCR_TOKEN (the job's own short-lived
@@ -84,15 +84,18 @@ main() {
 
     phase "Migrate"
     # Before the swap, so the new code never runs on an old schema. The old release keeps serving
-    # meanwhile, so every migration must work with its code too (expand/contract, DEPLOY.md).
+    # meanwhile, so every migration must work with its code too (expand/contract, docs/runbooks/deploy.md).
     # Output goes to a root-only file: a database error names the host, and the deploy log is public.
     local migrate_log="$STATE_DIR/migrate-$release.log"
     install -m 600 /dev/null "$migrate_log"
     if ! compose_release "$release" run --rm --no-deps -T vib-backend \
-        sh -c 'python manage.py migrate --noinput && python manage.py collectstatic --noinput' >"$migrate_log" 2>&1; then
-        die "Migrate or collectstatic failed (log: $migrate_log on the server). ${previous:-Nothing} still runs, untouched."
+        python manage.py migrate --noinput >"$migrate_log" 2>&1; then
+        die "Migrate failed (log: $migrate_log on the server). ${previous:-Nothing} still runs, untouched."
     fi
     grep -E '^  (Apply|No migrations)' "$migrate_log" || true
+
+    phase "Static files"
+    publish_static "$release" || die "Could not publish the static files. ${previous:-Nothing} still runs, untouched."
 
     phase "Switch to $release"
     stage=switch
@@ -215,14 +218,14 @@ roll_back() {
             fi
         done
     else
-        collect_static "$previous"
+        publish_static "$previous" || true
     fi
     if switch_to "$previous"; then
         set_live_release "$previous"
         record_history "$previous" rolled-back
         log "$previous is live again."
     else
-        log "::error::$previous did not come back either. Check the server by hand (server-configs/DEPLOY.md)."
+        log "::error::$previous did not come back either. Check the server by hand (docs/runbooks/deploy.md)."
     fi
 }
 
@@ -231,7 +234,7 @@ on_exit() {
     set +e
     trap - EXIT INT TERM
     forget_registry_login
-    remove_one_off_containers
+    remove_leftovers
     if ((status != 0)); then
         case $stage in
             prepare)

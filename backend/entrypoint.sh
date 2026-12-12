@@ -1,6 +1,4 @@
 #!/bin/sh
-# Waits for the database, then runs the command. Dependencies are baked into the image, and
-# migrations run once per deploy in their own container (scripts/deploy), not on every start.
 set -e
 
 echo "Waiting for PostgreSQL..."
@@ -20,4 +18,16 @@ done
 
 echo "PostgreSQL is ready."
 
+# Dev only: the source is mounted, so deps, migrations and static files are refreshed on start.
+# Production images get static files at build time, and the deploy runs migrations once.
+# Unset means local, as in manage.py.
+if [ "${DJANGO_SETTINGS_MODULE:-config.settings.local}" = "config.settings.local" ]; then
+    pip install -r requirements-dev.txt
+    if [ "$SERVICE_TYPE" = "backend" ]; then
+        python manage.py migrate --noinput
+        python manage.py collectstatic --noinput
+    fi
+fi
+
+# exec, so the app replaces this shell and receives Docker's stop signal itself.
 exec "$@"

@@ -62,7 +62,7 @@ jobs:
           # Dockerfile, packages and Next.js config.
           images=()
           if [[ $(has '^backend/(Dockerfile|\.dockerignore|requirements\.txt|entrypoint\.sh)$') == true ]]; then images+=(backend); fi
-          if [[ $(has '^frontend/(Dockerfile|\.dockerignore|package(-lock)?\.json|next\.config\.ts)$') == true ]]; then images+=(frontend); fi
+          if [[ $(has '^frontend/(Dockerfile\.prod\.simple|\.dockerignore|package(-lock)?\.json|next\.config\.ts)$') == true ]]; then images+=(frontend); fi
           echo "images=$(jq -cn '$ARGS.positional' --args "${images[@]}")" >> "$GITHUB_OUTPUT"
 
   lint:
@@ -260,15 +260,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The same context and Dockerfile as the build job in deploy.yml.
+      - name: Pick the Dockerfile
+        id: target
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          case $SERVICE in
+            backend) echo "file=backend/Dockerfile" >> "$GITHUB_OUTPUT" ;;
+            frontend) echo "file=frontend/Dockerfile.prod.simple" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::No Dockerfile known for $SERVICE."; exit 1 ;;
+          esac
+
       - name: Set up Buildx
         uses: ./.github/actions/setup-buildx
 
-      # The same context as the build job in deploy.yml. No push and no layer cache, so the
-      # deploy's cache on master stays its own.
+      # No push and no layer cache, so the deploy's cache on master stays its own.
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.service }}
+          file: ${{ steps.target.outputs.file }}
           push: false
           provenance: false
           sbom: false

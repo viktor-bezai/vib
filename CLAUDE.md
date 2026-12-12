@@ -72,7 +72,7 @@ frontend http://localhost:3200, backend http://localhost:8200, Postgres 5434 (`v
 
 ## Deploy and production
 
-- A merge into `master` deploys: GitHub Actions builds `ghcr.io/viktor-bezai/vib-{backend,frontend}:<sha>`, the server only pulls. How it works and how to roll back: `server-configs/DEPLOY.md`.
+- A merge into `master` deploys: GitHub Actions builds `ghcr.io/viktor-bezai/vib-{backend,frontend}:<sha>`, the server only pulls. How it works and how to roll back: `docs/runbooks/deploy.md`.
 - One DigitalOcean droplet, shared with EnvolPrep and Egypt. Host nginx (not in Docker) proxies to `vib-backend` (8002) and `vib-frontend` (3002).
 - Claude may SSH to the server and run read-only commands (logs, `docker ps`) without asking. Anything that writes to prod (restarts, file edits, data) needs Viktor's approval first.
 

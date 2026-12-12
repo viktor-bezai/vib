@@ -25,7 +25,12 @@ services:
   vib-backend:
     build:
       context: ../backend
+      args:
+        INSTALL_DEV_DEPS: "true"
     container_name: vib-backend
+    # The image runs as the unprivileged app user, but dev installs packages on start (entrypoint.sh)
+    # and writes static files and media into the mounted source, so it stays root. Only on a laptop.
+    user: root
     restart: always
     ports:
       - "8200:8000"
@@ -33,6 +38,7 @@ services:
       - ../.env
     # The dev database above, whatever .env says (it may point at production).
     environment:
+      - SERVICE_TYPE=backend
       - POSTGRES_DB=vib
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
@@ -43,13 +49,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # The image entrypoint only waits for the database, so local dev installs and migrates here.
-    command: ["sh", "-c", "pip install --no-cache-dir -r requirements.txt && python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
+    # entrypoint.sh installs the dev packages and migrates first.
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
   vib-frontend:
     build:
       context: ../frontend
-      dockerfile: Dockerfile.dev
     container_name: vib-frontend
     restart: always
     ports:

@@ -1,6 +1,6 @@
 # Production stack. GitHub Actions builds the images and pushes them to GHCR; the server only pulls.
 # scripts/deploy runs this file with VIB_RELEASE set to a commit SHA. Manual commands read
-# VIB_RELEASE (the live release) from .env. See server-configs/DEPLOY.md.
+# VIB_RELEASE (the live release) from .env. See docs/runbooks/deploy.md.
 
 # Pinned, so Compose labels and the network stay "vib" whatever the folder is called.
 name: vib
@@ -18,10 +18,10 @@ services:
       - .env
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings.production
+    # Static files ship inside the image; the deploy copies them out for nginx (scripts/deploy).
     volumes:
-      - ./backend/staticfiles:/app/staticfiles
       - ./backend/media:/app/media
-    # Migrations and collectstatic run once per deploy, in a one-off container before the swap.
+    # Migrations run once per deploy, in a one-off container before the swap.
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "2", "--timeout", "120"]
     mem_limit: 256m
     healthcheck:
