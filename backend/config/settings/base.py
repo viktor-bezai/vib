@@ -154,6 +154,8 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
 FAMILY_TIMEZONE = "America/Toronto"
+# Local settings turn this on: there the bot may talk only in a private chat, never in a group.
+FAMILY_BOT_PRIVATE_CHAT_ONLY = False
 AI_MONTHLY_BUDGET_USD = "3"
 # Which model runs each task. Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
 AI_ROUTES = {
