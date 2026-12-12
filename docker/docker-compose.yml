@@ -52,6 +52,36 @@ services:
     # entrypoint.sh installs the dev packages and migrates first.
     command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
+  # The family bot. Not started by `docker compose up`: only one copy may poll a bot token, so it runs
+  # here only while the prod bot is stopped. Start: docker compose --profile bot up -d vib-bot
+  vib-bot:
+    build:
+      context: ../backend
+      args:
+        INSTALL_DEV_DEPS: "true"
+    container_name: vib-bot
+    profiles: ["bot"]
+    user: root
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    # The dev database, whatever .env says (it may point at production).
+    environment:
+      - SERVICE_TYPE=bot
+      - POSTGRES_DB=vib
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+    volumes:
+      - ../backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      vib-backend:
+        condition: service_started
+    command: ["python", "manage.py", "run_family_bot"]
+
   vib-frontend:
     build:
       context: ../frontend

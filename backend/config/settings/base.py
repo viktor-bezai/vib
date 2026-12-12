@@ -170,5 +170,8 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {
         "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "family_bot": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        # httpx logs each request URL at INFO, and Telegram's URLs carry the bot token.
+        "httpx": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }
