@@ -9,6 +9,10 @@ work in all of Viktor's projects.
 ## General Principles
 
 - **Clean over simple.** Choose the cleanest solution, not the quickest or the shortest. Clear names, small focused units, one home for each rule. Skip an abstraction only when it has a single user and no real second case.
+- **Never the quick fix.** No shortcut, hack or "for now" code. If the clean way takes longer, take it, or ask first.
+- **Design for the change we know is coming.** Hide each outside service (an AI provider, Telegram, email) behind a small interface (a `Protocol`) that our code owns, with one adapter per service. Business logic never imports an SDK. Use a known pattern when it fits a real need (strategy, command, registry, adapter), and name it in the class docstring.
+- **Layers point one way:** adapters (Telegram, SDKs, HTTP) -> services (use cases) -> domain (plain Python, no Django, no I/O). Services take their dependencies as arguments, so tests pass fakes, not mocks of SDKs.
+- **Validate at the edges.** Data from users, Telegram or an AI model is parsed into a typed object (Pydantic or a serializer) before any code acts on it.
 - **Useful tests, not more tests.** Each test guards a real failure that a user or a later change could cause. Test behaviour through the public surface (API, page), not private details. No tests of the framework, of constants or of plain wiring.
 - Do not change fields, default values, or make edits beyond what was explicitly requested. Ask first.
 - Comments explain *why*, not *what*. Docstrings for classes and public functions. Keep inline comments to one line.
@@ -21,6 +25,7 @@ work in all of Viktor's projects.
 
 - Absolute imports only (`accounts.models...` in Python, `@/...` in TypeScript). All imports at the top.
 - Package-based Django apps: `models/`, `admin/`, `serializers/`, `views/`, `managers/`, each with an `__init__.py` that exports its classes.
+- Type hints on every function. Settings that code reads come through one typed config object, not `os.environ` calls spread around.
 - DRF: `serializer.is_valid(raise_exception=True)`, `query_params` over `request.GET`, `select_related` / `prefetch_related` against N+1 queries. Every endpoint is described for drf-spectacular (CI validates the schema with `--fail-on-warn`).
 - **One home for site facts.** The domain, name and role live in `frontend/src/constants/site.ts`; the projects in `projects.ts`; career, skills, education and languages in `profile.ts`. Pages, the sitemap and the JSON-LD (`utils/structuredData.ts`) read from there. Never repeat a fact in a page.
 - Styles are CSS modules in `frontend/src/styles/`.
