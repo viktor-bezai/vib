@@ -1,9 +1,9 @@
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, required_text
 from family_bot.domain.actions import Forget, ListRules, Remember
+from family_bot.domain.schedule import yearly_recurrence
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory
 
 _TEXT_MAX = 500
-_YEARLY = "FREQ=YEARLY"
 _EVENT_TITLE_MAX = Event._meta.get_field("title").max_length
 
 
@@ -51,13 +51,16 @@ class RememberHandler:
             chat_id=context.chat_id,
             title=memory.text[:_EVENT_TITLE_MAX],
             starts_on=memory.date,
-            recurrence=_YEARLY,
+            recurrence=yearly_recurrence(memory.date),
             memory=memory,
             created_by=source.author,
             source_message=source,
         )
         if about is not None:
             event.people.add(about)
+
+
+# Memories have no chat_id on purpose: the bot serves one family. Events and reminders keep one because they are sent.
 
 
 class ForgetHandler:

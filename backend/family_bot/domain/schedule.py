@@ -38,10 +38,17 @@ def build_recurrence(every: str, interval: int, weekdays: Sequence[str], until: 
     return ";".join(parts)
 
 
+def yearly_recurrence(day: date) -> str:
+    """Every year on this date. A Feb 29 birthday falls on Feb 28 in other years instead of every 4 years."""
+    if (day.month, day.day) == (2, 29):
+        return "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1"
+    return "FREQ=YEARLY"
+
+
 def occurrences(first_day: date, recurrence: str, start: date) -> Iterator[date]:
     """The days an event happens, from `start` on. An empty recurrence means it happens once.
 
-    Only rules from build_recurrence (or FREQ=YEARLY) come here: dateutil scans to year 9999 for a rule that never
+    Only rules from build_recurrence or yearly_recurrence come here: dateutil scans to year 9999 for a rule that never
     matches, and those parts cannot make one.
     """
     if not recurrence:
