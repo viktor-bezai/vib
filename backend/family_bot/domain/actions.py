@@ -40,6 +40,10 @@ class SaveEvent(_Action):
     at: LocalTime | None = Field(description="Start time, or null when only the day is known.")
     repeat: Repeat | None = Field(description="How it repeats, or null for a one-time event.")
     people: list[int] = Field(description="Ids of the family members it is for.")
+    remind_before: list[int] = Field(
+        description="When to remind, in minutes before the start (before 00:00 of the day when there is no time). "
+        "Follow the family's rules and preferences; with none, [60] for a plan with a time and [] without."
+    )
 
 
 class CancelEvent(_Action):
@@ -54,6 +58,7 @@ class CreateReminder(_Action):
 
     type: Literal["create_reminder"]
     text: str = Field(description="What to say, in Russian.")
+    people: list[int] = Field(description="Ids of the family members it is for; the author for 'напомни мне'.")
     day: date
     at: LocalTime
 

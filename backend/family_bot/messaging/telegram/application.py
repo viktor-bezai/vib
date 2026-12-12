@@ -12,7 +12,14 @@ from family_bot.config import BotConfig
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.messaging.telegram.sync_bridge import call_sync
 from family_bot.messaging.telegram.updates import to_incoming
-from family_bot.services import Assistant, BurstAnalyzer, JokeTeller, MessageCollector, delete_expired_messages
+from family_bot.services import (
+    Assistant,
+    BurstAnalyzer,
+    JokeTeller,
+    MessageCollector,
+    ReminderSender,
+    delete_expired_messages,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -22,11 +29,12 @@ CLEANUP_TIME = time(3, 0)
 # The analyzer waits for 2 quiet minutes anyway, so checking every 30 s adds little delay.
 ANALYZE_EVERY = timedelta(seconds=30)
 HEARTBEAT_EVERY = timedelta(seconds=30)
+REMIND_EVERY = timedelta(seconds=30)
 
 
 class FamilyBot:
     """Wires Telegram to the services: messages to the collector (and the assistant when addressed to the bot),
-    timed jobs to the analyzer, jokes and cleanup.
+    timed jobs to the analyzer, jokes, reminders and cleanup.
     """
 
     def __init__(self, config: BotConfig) -> None:
@@ -49,13 +57,16 @@ class FamilyBot:
             zone=self._config.timezone,
             policy=self._config.jokes,
         )
+        reminders = ReminderSender(
+            router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
+        )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
         self._assistant = Assistant(
             router=router,
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
-            features=(analyzer, jokes),
+            features=(analyzer, jokes, reminders),
         )
         # Which update types arrive is set once, in ALLOWED_UPDATES.
         application.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, self._on_message))
@@ -67,6 +78,12 @@ class FamilyBot:
                 await call_sync(jokes.consider, burst)
 
         application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, name="analyzer")
+
+        async def remind(context: ContextTypes.DEFAULT_TYPE) -> None:
+            await call_sync(reminders.send_due)
+
+        # first=0: reminders missed during a deploy go out right after the start.
+        application.job_queue.run_repeating(remind, interval=REMIND_EVERY, first=0, name="reminders")
         # Its own job, so a slow AI call in the analyzer does not look like a frozen bot.
         application.job_queue.run_repeating(self._beat, interval=HEARTBEAT_EVERY, first=0, name="heartbeat")
         application.job_queue.run_daily(

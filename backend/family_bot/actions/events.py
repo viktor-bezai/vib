@@ -1,6 +1,14 @@
+from datetime import timedelta
+
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, required_text
 from family_bot.domain.actions import CancelEvent, Repeat, SaveEvent
-from family_bot.domain.schedule import build_recurrence, event_soon_due, local_moment, occurrences
+from family_bot.domain.schedule import (
+    MAX_EVENT_REMINDERS,
+    MAX_REMIND_BEFORE,
+    build_recurrence,
+    local_moment,
+    occurrences,
+)
 from family_bot.models import Event, Reminder
 
 _TITLE_MAX = Event._meta.get_field("title").max_length
@@ -22,8 +30,17 @@ def _recurrence(repeat: Repeat | None) -> str:
         raise ActionRejected(str(error)) from error
 
 
+def _remind_before(minutes: list[int]) -> list[int]:
+    offsets = sorted(set(minutes))
+    if len(offsets) > MAX_EVENT_REMINDERS:
+        raise ActionRejected(f"at most {MAX_EVENT_REMINDERS} reminders for one event")
+    if any(not 0 <= offset <= MAX_REMIND_BEFORE / timedelta(minutes=1) for offset in offsets):
+        raise ActionRejected(f"a reminder must be 0 minutes to {MAX_REMIND_BEFORE.days} days before")
+    return offsets
+
+
 def _save(event: Event, action: SaveEvent, context: ActionContext) -> Outcome:
-    """Checks the details, saves them and books the 1-hour reminder."""
+    """Checks the details, saves them and books the event's reminders."""
     title = required_text(action.title, "title", _TITLE_MAX)
     recurrence = _recurrence(action.repeat)
     if next(occurrences(action.day, recurrence, context.today), None) is None:
@@ -31,15 +48,16 @@ def _save(event: Event, action: SaveEvent, context: ActionContext) -> Outcome:
     if action.at and not recurrence and local_moment(action.day, action.at, context.zone) <= context.now:
         raise ActionRejected("the event has already started")
     people = context.members(action.people)
+    remind_before = _remind_before(action.remind_before)
 
     event.title = title
     event.starts_on = action.day
     event.starts_at = action.at
     event.recurrence = recurrence
+    event.remind_before = remind_before
     event.save()
     event.people.set(people)
-    due = event_soon_due(action.day, action.at, recurrence, context.now, context.zone) if action.at else None
-    Reminder.objects.book_event_soon(event, due)
+    Reminder.objects.book_for_event(event, context.now, context.zone)
     return Outcome(saved_message_id=action.message_id)
 
 

@@ -15,12 +15,13 @@ class Task(StrEnum):
     ANALYZE_BURST = "analyze_burst"
     ANSWER_QUESTION = "answer_question"
     JOKE = "joke"
+    WRITE_REMINDER = "write_reminder"
     # Test runs of the tasks above (python manage.py run_evals). Never routed: only a ledger with its own budget.
     EVAL = "eval"
 
 
 # The tasks that run in the bot and need a route in AI_ROUTES.
-ROUTED_TASKS = (Task.ANALYZE_BURST, Task.ANSWER_QUESTION, Task.JOKE)
+ROUTED_TASKS = (Task.ANALYZE_BURST, Task.ANSWER_QUESTION, Task.JOKE, Task.WRITE_REMINDER)
 
 
 @dataclass(frozen=True)
