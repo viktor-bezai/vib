@@ -30,30 +30,18 @@ class FamilyBot:
     def __init__(self, config: BotConfig) -> None:
         self._config = config
         self._collector = MessageCollector(family_chat_id=config.family_chat_id)
+        # Set in build(): it sends through the application's bot.
+        self._assistant: Assistant
 
     def build(self) -> Application:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
-        assistant = Assistant(
+        self._assistant = Assistant(
             router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
-
-        async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-            # context.bot.bot is the bot's own user (id and username), known once the application has started.
-            incoming = to_incoming(update.effective_message, context.bot.bot)
-            if incoming is None:
-                return
-            saved = await call_sync(self._collector.record, incoming)
-            if saved is None:
-                return
-            logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
-            # An edit does not ask again; the question was answered when it was first sent.
-            if incoming.addressed_to_bot and incoming.edited_at is None:
-                await call_sync(assistant.answer, saved)
-
         # Which update types arrive is set once, in ALLOWED_UPDATES.
-        application.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, on_message))
+        application.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, self._on_message))
         analyzer = BurstAnalyzer(
             router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -76,6 +64,18 @@ class FamilyBot:
             self._cleanup, time=CLEANUP_TIME.replace(tzinfo=self._config.timezone), name="cleanup"
         )
         return application
+
+    async def _on_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        # context.bot.bot is the bot's own user (id and username), known once the application has started.
+        incoming = to_incoming(update.effective_message, context.bot.bot)
+        if incoming is None:
+            return
+        saved = await call_sync(self._collector.record, incoming)
+        if saved is None:
+            return
+        logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
+        if incoming.wants_answer:
+            await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
 
     async def _cleanup(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         deleted = await call_sync(delete_expired_messages, timezone.now())

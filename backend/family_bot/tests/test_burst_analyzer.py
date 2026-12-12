@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from family_bot.ai.ports import InvalidOutput, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, Remember, SaveEvent
+from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, ListRules, Remember, SaveEvent
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
 from family_bot.services import BurstAnalyzer
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
@@ -144,6 +144,17 @@ class BurstAnalyzerTests(TestCase):
             self.messenger.sent,
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
         )
+
+    def test_a_question_the_assistant_already_answered_gets_no_second_reply(self) -> None:
+        Memory.objects.create(kind=Memory.Kind.RULE, text="Не писать после 22:00")
+        asked = self._message(5, "@bot какие у нас правила?")
+        asked.addressed_to_bot = True
+        asked.save(update_fields=("addressed_to_bot",))
+        self._answer(ListRules(type="list_rules", message_id=5))
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [])
 
     def test_forgetting_a_birthday_also_removes_its_yearly_event(self) -> None:
         self._message(6, "у Саши день рождения 3 марта")

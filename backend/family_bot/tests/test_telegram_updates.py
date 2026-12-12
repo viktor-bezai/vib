@@ -26,8 +26,23 @@ class AddressedToBotTests(SimpleTestCase):
         bots_message = Message(message_id=4, date=SENT, chat=GROUP, from_user=BOT, text="Запомнил правило")
         reply = _message("а почему?", reply_to_message=bots_message)
 
+        # A text mention: a tag by name, for a bot without a username in the text.
+        named = _message("Helper, когда?", entities=[MessageEntity(MessageEntity.TEXT_MENTION, 0, 6, user=BOT)])
+
         self.assertTrue(to_incoming(tagged, BOT).addressed_to_bot)
         self.assertTrue(to_incoming(reply, BOT).addressed_to_bot)
+        self.assertTrue(to_incoming(named, BOT).addressed_to_bot)
+        self.assertEqual(to_incoming(reply, BOT).replying_to_text, "Запомнил правило")
+
+    def test_an_edited_question_is_not_answered_again(self) -> None:
+        edited = _message(
+            "@family_helper_bot когда?", entities=[MessageEntity(MessageEntity.MENTION, 0, 18)], edit_date=SENT
+        )
+
+        incoming = to_incoming(edited, BOT)
+
+        self.assertTrue(incoming.addressed_to_bot)
+        self.assertFalse(incoming.wants_answer)
 
     def test_family_chat_and_other_tags_are_not(self) -> None:
         other_tag = _message("@dad купи хлеб", entities=[MessageEntity(MessageEntity.MENTION, offset=0, length=4)])

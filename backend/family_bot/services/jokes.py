@@ -11,8 +11,9 @@ from family_bot.ai.prompts import load_prompt
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.jokes import JokeAnswer, JokePolicy
 from family_bot.messaging.ports import DeliveryFailed, Messenger
-from family_bot.models import ChatMessage, FamilyMember, Joke
-from family_bot.services.chat_lines import local_time, member_line, memory_line, message_line, section
+from family_bot.models import ChatMessage, Joke
+from family_bot.services.chat_lines import local_time, message_line, section
+from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
 from family_bot.services.retention import RAW_MESSAGE_RETENTION
 
@@ -112,9 +113,7 @@ class JokeTeller:
         zone = self._zone
         return "\n\n".join(
             [
-                f"Now: {local_time(now, zone)} ({zone.key})",
-                section("Family", [member_line(member) for member in FamilyMember.objects.filter(is_active=True)]),
-                section("Memories", [memory_line(memory) for memory in self._memory_context.memories()]),
+                *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
                 section("Your jokes this week", [f"- {local_time(j.sent_at, zone)}: {j.text}" for j in jokes]),
                 section("Recent chat", [message_line(message, zone) for message in reversed(earlier)]),
                 section("New messages", [message_line(message, zone, with_id=True) for message in burst]),

@@ -1,15 +1,15 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.test import TestCase
 
-from family_bot.ai.ports import BudgetExceeded, Task, TokenUsage
+from family_bot.ai.ports import BudgetExceeded, ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
-from family_bot.models import ChatMessage, FamilyMember
+from family_bot.models import ChatMessage, Event, FamilyMember
 from family_bot.services import Assistant
-from family_bot.services.assistant import NO_BUDGET_REPLY
+from family_bot.services.assistant import FAILED_REPLY, NO_BUDGET_REPLY
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
 CHAT = -1001
@@ -35,6 +35,16 @@ class AssistantTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [(CHAT, "В пятницу в 17:00.", 7)])
 
+    def test_a_repeating_plan_from_months_ago_is_still_known_and_a_past_one_is_not(self) -> None:
+        Event.objects.create(chat_id=CHAT, title="Бассейн", starts_on=date(2026, 9, 1), recurrence="FREQ=WEEKLY")
+        Event.objects.create(chat_id=CHAT, title="Ярмарка", starts_on=date(2026, 12, 1))
+
+        self.assistant.answer(self.question)
+
+        prompt = self.model.requests[0].user
+        self.assertIn("Бассейн", prompt)
+        self.assertNotIn("Ярмарка", prompt)
+
     def test_something_to_save_gets_no_answer_here(self) -> None:
         self.model.answer = AnswerReply(reply=None)
 
@@ -42,9 +52,22 @@ class AssistantTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [])
 
+    def test_a_reply_shows_the_ai_what_it_replies_to(self) -> None:
+        self.assistant.answer(self.question, replying_to="Репетиция в пятницу в 17:00")
+
+        self.assertIn("Репетиция в пятницу в 17:00", self.model.requests[0].user)
+
     def test_out_of_budget_says_so_instead_of_staying_silent(self) -> None:
         self.model.fail_with = BudgetExceeded("answers spent $2 of $2")
 
         self.assistant.answer(self.question)
 
         self.assertEqual(self.messenger.sent, [(CHAT, NO_BUDGET_REPLY, 7)])
+
+    def test_an_outage_is_reported_once_not_on_every_question(self) -> None:
+        self.model.fail_with = ProviderUnavailable("overloaded")
+
+        self.assistant.answer(self.question)
+        self.assistant.answer(self.question)
+
+        self.assertEqual(self.messenger.sent, [(CHAT, FAILED_REPLY, 7)])

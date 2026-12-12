@@ -16,6 +16,8 @@ class ChatMessage(models.Model):
     text = models.TextField()
     sent_at = models.DateTimeField(help_text="The message's own time: 'tomorrow' is read from it.")
     edited_at = models.DateTimeField(null=True, blank=True)
+    # The assistant answered it at once, so the burst must not answer it again.
+    addressed_to_bot = models.BooleanField(default=False)
     # A message waits for analysis until analyzed_at is set or it fails MAX_ANALYSIS_ATTEMPTS times.
     analyzed_at = models.DateTimeField(null=True, blank=True)
     analysis_attempts = models.PositiveSmallIntegerField(default=0)

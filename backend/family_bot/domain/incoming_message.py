@@ -15,3 +15,10 @@ class IncomingMessage:
     edited_at: datetime | None = None
     # Tagged, a reply to the bot, or a private chat: it gets an answer now instead of waiting for the burst.
     addressed_to_bot: bool = False
+    # The text of the message this one replies to; shown to the AI, never saved.
+    replying_to_text: str | None = None
+
+    @property
+    def wants_answer(self) -> bool:
+        """An edit does not ask again: the question was answered when it was first sent."""
+        return self.addressed_to_bot and self.edited_at is None

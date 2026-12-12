@@ -18,7 +18,13 @@ def to_incoming(message: Message, bot: User) -> IncomingMessage | None:
         sent_at=message.date,
         edited_at=message.edit_date,
         addressed_to_bot=_addressed_to(message, bot),
+        replying_to_text=_replied_text(message),
     )
+
+
+def _replied_text(message: Message) -> str | None:
+    replied = message.reply_to_message
+    return (replied.text or replied.caption) if replied is not None else None
 
 
 def _addressed_to(message: Message, bot: User) -> bool:

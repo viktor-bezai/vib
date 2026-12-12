@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
@@ -10,16 +10,9 @@ from family_bot.ai.prompts import load_prompt
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
 from family_bot.messaging.ports import DeliveryFailed, Messenger
-from family_bot.models import ChatMessage, Event, FamilyMember, Reminder
-from family_bot.services.chat_lines import (
-    event_line,
-    local_time,
-    member_line,
-    memory_line,
-    message_line,
-    reminder_line,
-    section,
-)
+from family_bot.models import ChatMessage
+from family_bot.services.chat_lines import message_line, section
+from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
 
 logger = logging.getLogger(__name__)
@@ -27,10 +20,13 @@ logger = logging.getLogger(__name__)
 _PROMPT = "answer_question_v1"
 RECENT_MESSAGES = 20
 _MAX_ANSWER_LENGTH = 1500
+_MAX_REPLIED_LENGTH = 1000
 _MAX_TOKENS = 4000
 # Fixed texts: these situations need no AI, and the AI may be what is missing.
 NO_BUDGET_REPLY = "Не могу ответить: лимит на ответы в этом месяце закончился."
 FAILED_REPLY = "Сейчас не получилось ответить. Попробуй ещё раз чуть позже."
+# A fixed text goes out once per this gap, so an outage does not fill the chat with the same line.
+NOTICE_GAP = timedelta(hours=6)
 
 
 class Assistant:
@@ -55,12 +51,18 @@ class Assistant:
         self._zone = zone
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
+        # In memory on purpose: after a restart one more notice is fine.
+        self._last_notice: dict[str, datetime] = {}
 
-    def answer(self, message: ChatMessage) -> str | None:
-        """Replies to the message in the chat when it is a question. Returns what was sent."""
+    def answer(self, message: ChatMessage, replying_to: str | None = None) -> None:
+        """Replies to the message in the chat when it is a question.
+
+        `replying_to` is the text of the message it replies to, so "а почему?" can be understood.
+        """
+        now = self._clock()
         request = StructuredRequest(
             system=load_prompt(_PROMPT),
-            user=self._render(message, self._clock()),
+            user=self._render(message, replying_to, now),
             schema=AnswerReply,
             max_tokens=_MAX_TOKENS,
         )
@@ -68,42 +70,43 @@ class Assistant:
             reply = self._router.generate_structured(Task.ANSWER_QUESTION, request).value.reply
         except (BudgetExceeded, OutOfFunds) as error:
             logger.warning("No answer, no AI budget: %s", error)
-            reply = NO_BUDGET_REPLY
+            reply = self._notice(NO_BUDGET_REPLY, now)
         except AIError as error:
             logger.warning("No answer, the AI call failed: %s", type(error).__name__)
-            reply = FAILED_REPLY
+            reply = self._notice(FAILED_REPLY, now)
 
         text = (reply or "").strip()[:_MAX_ANSWER_LENGTH]
         if not text:
-            return None
+            return
         try:
             self._messenger.send(self._chat_id, text, reply_to=message.message_id)
         except DeliveryFailed as error:
             logger.warning("Could not send the answer: %s", error)
-            return None
+            return
         logger.info("Answered message %s", message.message_id)
+
+    def _notice(self, text: str, now: datetime) -> str | None:
+        last = self._last_notice.get(text)
+        if last is not None and now - last < NOTICE_GAP:
+            return None
+        self._last_notice[text] = now
         return text
 
-    def _render(self, message: ChatMessage, now: datetime) -> str:
+    def _render(self, message: ChatMessage, replying_to: str | None, now: datetime) -> str:
         zone = self._zone
-        today = now.astimezone(zone).date()
         earlier = (
             ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=message.sent_at)
             .exclude(pk=message.pk)
             .select_related("author")
             .order_by("-sent_at", "-message_id")[:RECENT_MESSAGES]
         )
+        asked = [message_line(message, zone, with_id=True)]
+        if replying_to:
+            asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")
         return "\n\n".join(
             [
-                f"Now: {local_time(now, zone)} ({zone.key})",
-                section("Family", [member_line(member) for member in FamilyMember.objects.filter(is_active=True)]),
-                section("Memories", [memory_line(memory) for memory in self._memory_context.memories()]),
-                section("Upcoming events", [event_line(e) for e in Event.objects.upcoming(self._chat_id, today)]),
-                section(
-                    "Pending reminders",
-                    [reminder_line(r, zone) for r in Reminder.objects.pending_custom(self._chat_id)],
-                ),
+                *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
                 section("Recent chat", [message_line(m, zone) for m in reversed(earlier)]),
-                section("The message to answer", [message_line(message, zone, with_id=True)]),
+                section("The message to answer", asked),
             ]
         )
