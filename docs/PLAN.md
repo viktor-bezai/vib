@@ -145,6 +145,10 @@ Telegram group --long polling--> vib-bot container (one process)
   search), not the services. The data itself lives only in our database; Anthropic sees it only
   inside a call and does not train on it.
 - **Allowlist.** The bot only works in `FAMILY_CHAT_ID`. Anything else gets no reply and no AI call.
+- **Local runs use the real bot and the family group** (Viktor, 2026-12-12): it is the family's own
+  group and they know about the bot. Until launch the bot runs only locally. After launch, the prod
+  bot is stopped (with Viktor's OK) before a local run, because of the rule below. If that gets in
+  the way, a second bot added to the same group is the fix; no test group is needed.
 - **One poller only.** Telegram allows one process to poll a bot (a second gets a 409). The bot is
   one container, never two; if VIB moves to blue-green slots, the bot stays outside the slots, like
   EnvolPrep's Celery workers.
@@ -164,9 +168,6 @@ Telegram group --long polling--> vib-bot container (one process)
 
 ### 1.5 Phase 1 (MVP)
 
-- [ ] **Viktor:** a second bot for local work (for example `@BezaiDevBot`, privacy off) and a test
-      group with only Viktor and that bot. Its token and the test group id go in `.env`. Telegram
-      lets one process read a bot's updates, so local runs must never use the prod token.
 - [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
 - [ ] **Build:** the `family_bot` app with its six models (`Memory` with its kinds, `Event` apart
       from `Reminder`), their admin screens, and the typed bot config.
