@@ -26,9 +26,9 @@ add new sections at the end.
   2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. Since then:
   calling it by name, "бот" or "бабака" (#236); the eval set, which moved the analyzer to Haiku, and
   one-line reactions to messages with a hook (#238); it says what it cannot do yet, from the
-  `capabilities` its features declare (#240). All released (#237, #239, #241). **In
-  `preview`, waiting for a release:** reminders the family adjusts in the chat (#243), a reply to a
-  reminder changes it (#244), a notice when the AI money runs out (#245). **Next: the adjustable
+  `capabilities` its features declare (#240). All released (#237, #239, #241). Then
+  reminders the family adjusts in the chat (#243), a reply to a reminder changes it (#244), a
+  notice when the AI money runs out (#245), released in #247. The bot is a group admin. **Next: the adjustable
   morning brief, with web search** (1.5).
 - The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
@@ -132,8 +132,8 @@ Telegram group --long polling--> vib-bot container (one process)
   annoys more than a missed one; a mention ("@bot remind us...") is the sure way.
 - **Visible, not chatty.** When the bot saves something it puts a ✍️ reaction on the message, no
   extra text. Replying to a reminder ("не нужно", "за 10 минут") changes that plan's reminders.
-  Cancelling by removing the reaction is still to build: reaction updates reach the bot only if it
-  is a group admin and asks for `message_reaction` updates.
+  No cancelling by reaction (Viktor, 2026-12-12): nobody can remove the bot's ✍ (in Telegram each
+  person's reactions are their own), and a reply already does the job.
 - **Edits count, deletes do not.** An edited message is analyzed again ("6" -> "7" updates the
   reminder). Telegram does not tell bots about deleted messages, so a delete changes nothing.
 - **Dates come from the message's own time, in Toronto time.** "Tomorrow" written at 23:50 is the
@@ -217,9 +217,6 @@ Telegram group --long polling--> vib-bot container (one process)
       at most once a day (`NO_BUDGET_NOTICE`); the messages wait up to 7 days.
 - [x] **Build:** a reply to a reminder changes that plan's reminders: the analyzer is told which plan
       it was about, and "не нужно" sets `remind_before` to [], "за 10 минут" to [10].
-- [ ] **Viktor, then Build:** cancel by removing the ✍ reaction (1.4). It needs the bot as a group
-      admin and `message_reaction` in `ALLOWED_UPDATES`; custom reminders would also need a link to
-      the message they came from.
 - [x] **Build:** the reminder tick (`ReminderSender`): send once, AI wording with tags, reminder
       times from the family's rules (`remind_before`), late ones skipped (prod's overdue one from
       2026-12-12 too). Eval cases for timing and a `reminders` suite.
