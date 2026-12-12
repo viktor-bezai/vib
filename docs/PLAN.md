@@ -26,8 +26,10 @@ add new sections at the end.
   2026-12-12** (release #234): it saves, answers and jokes, but does not remind yet. Since then:
   calling it by name, "бот" or "бабака" (#236); the eval set, which moved the analyzer to Haiku, and
   one-line reactions to messages with a hook (#238); it says what it cannot do yet, from the
-  `capabilities` its features declare (#240). All released (#237, #239, #241). **In review:
-  reminders** (1.5). **Next: the adjustable morning brief, with web search** (1.5).
+  `capabilities` its features declare (#240). All released (#237, #239, #241). **In
+  `preview`, waiting for a release:** reminders the family adjusts in the chat (#243), a reply to a
+  reminder changes it (#244), a notice when the AI money runs out (#245). **Next: the adjustable
+  morning brief, with web search** (1.5).
 - The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
@@ -239,8 +241,6 @@ Telegram group --long polling--> vib-bot container (one process)
       checked by a heartbeat file, with `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY` and `FAMILY_CHAT_ID`
       from GitHub secrets (docs/runbooks/deploy.md). `mem_limit: 192m`: the prod image used 124 MB
       in a local run.
-- [ ] **Do:** add the bot's row (vib-bot, 192m) to the server budget table in EnvolPrep's
-      `docs/runbooks/new-server.md`.
 - [ ] **Build:** each step brings its own tests (only the necessary ones, through the services,
       with fakes).
 - [x] **Tags:** a plain-text `@username` in the bot's message notifies that member (checked in the
