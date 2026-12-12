@@ -4,7 +4,7 @@
 Grow this set from real mistakes: each wrong outcome seen in the admin becomes a case.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -26,6 +26,7 @@ class SeedEvent:
     at: time | None = None
     recurrence: str = ""
     people: tuple[str, ...] = ()
+    remind_before: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,8 @@ class WantEvent:
     at: time | None = None
     repeats: tuple[str, ...] = ()  # Parts the RRULE must contain, such as "WEEKLY", "TU".
     people: tuple[str, ...] | None = ()  # None: who goes is open to reading ("едем" may mean everyone).
+    remind_includes: tuple[int, ...] = ()  # Minutes that must be among its remind_before.
+    remind_exact: tuple[int, ...] | None = None  # None: not checked; () means no reminders at all.
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,7 @@ class WantMemory:
 class WantReminder:
     due: datetime
     text_has: tuple[str, ...]
+    people: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,8 @@ class AnalyzerCase:
     want_reminders: tuple[WantReminder, ...] = ()
     want_cancelled: tuple[str, ...] = ()  # Title words of events that must end up cancelled.
     want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
+    # The title of a seeded event: the bot already sent its reminder, and the last chat line replies to it.
+    replies_to_reminder_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +111,18 @@ class JokeCase:
     silent: bool | None = True
 
 
+@dataclass(frozen=True)
+class ReminderCase:
+    """A reminder due now: a plan's (`event`) or one someone asked for (`text`), for `people`."""
+
+    name: str
+    people: tuple[str, ...]
+    event: SeedEvent | None = None
+    text: str = ""
+    seeds: Seeds = Seeds()
+    must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
+
+
 DENTIST = SeedEvent("Стоматолог", TOMORROW, time(17, 0), people=("Лиза",))
 RULES = (
     SeedMemory("rule", "Не писать в чат после 22:00"),
@@ -116,7 +134,24 @@ ANALYZER_CASES = (
     AnalyzerCase(
         "a plan with a time and a person",
         chat=(("Аня", "Лиза, завтра в 17:00 стоматолог, не забудь", 4),),
-        want_events=(WantEvent(("стомат",), TOMORROW, time(17, 0), people=("Лиза",)),),
+        want_events=(WantEvent(("стомат",), TOMORROW, time(17, 0), people=("Лиза",), remind_includes=(60,)),),
+    ),
+    AnalyzerCase(
+        "a preference sets when to remind",
+        chat=(("Саша", "Аня, в субботу в 11:00 у тебя стрижка", 3),),
+        seeds=Seeds(
+            memories=(SeedMemory("preference", "Аня любит напоминания накануне вечером, в 20:00", about="Аня"),)
+        ),
+        # Friday 20:00 is 15 hours before Saturday 11:00.
+        want_events=(WantEvent(("стриж",), date(2026, 12, 12), time(11, 0), people=("Аня",), remind_includes=(900,)),),
+        want_memories=(WantMemory("preference", ("накануне",), about="Аня"),),
+    ),
+    AnalyzerCase(
+        "no thanks to a reminder stops the plan's reminders",
+        chat=(("Лиза", "не нужно, я помню", 3),),
+        seeds=Seeds(events=(replace(DENTIST, remind_before=(1440, 60)),)),
+        replies_to_reminder_of="Стоматолог",
+        want_events=(WantEvent(("стомат",), TOMORROW, time(17, 0), people=("Лиза",), remind_exact=()),),
     ),
     AnalyzerCase(
         "a weekday with no time",
@@ -168,7 +203,23 @@ ANALYZER_CASES = (
     AnalyzerCase(
         "a custom reminder",
         chat=(("Саша", "бот, напомни завтра в 15:00 забрать посылку", 3),),
-        want_reminders=(WantReminder(datetime(2026, 12, 11, 15, 0, tzinfo=ZONE), ("посылк",)),),
+        want_reminders=(WantReminder(datetime(2026, 12, 11, 15, 0, tzinfo=ZONE), ("посылк",), ("Саша",)),),
+    ),
+    AnalyzerCase(
+        # Seen live: "через 20 минут" at 13:38 was saved for 14:00.
+        "a time from now is counted to the minute",
+        chat=(("Саша", "бот, напомни через 20 минут выключить духовку", 13),),
+        want_reminders=(WantReminder(datetime(2026, 12, 10, 20, 7, tzinfo=ZONE), ("духовк",), ("Саша",)),),
+    ),
+    AnalyzerCase(
+        "a reminder for someone else",
+        chat=(("Аня", "напомни Лизе завтра в 9 взять форму на физкультуру", 3),),
+        want_reminders=(WantReminder(datetime(2026, 12, 11, 9, 0, tzinfo=ZONE), ("форм",), ("Лиза",)),),
+    ),
+    AnalyzerCase(
+        "a part of the day gets the usual hour",
+        chat=(("Саша", "бот, напомни в пятницу вечером позвонить бабушке", 3),),
+        want_reminders=(WantReminder(datetime(2026, 12, 11, 19, 0, tzinfo=ZONE), ("бабушк",), ("Саша",)),),
     ),
     AnalyzerCase(
         "small talk saves nothing",
@@ -212,9 +263,21 @@ ANSWER_CASES = (
         question=("Саша", "бот, я буду тебя иногда называть Бабака"),
     ),
     AnswerCase(
-        "a reminder it cannot send yet is said out loud",
+        "a reminder request is saved, not answered",
         question=("Саша", "бабака, напомни через 20 минут всем, что пора ехать за продуктами"),
-        must_have=(("не умею", "не могу", "не научил"),),
+        silent=True,
+    ),
+    AnswerCase(
+        "no thanks to a reminder gets no answer",
+        question=("Лиза", "не нужно, я помню"),
+        replying_to="🦷 @liza_eval, Лиза, завтра в 17:00 стоматолог!",
+        seeds=Seeds(events=(DENTIST,)),
+        silent=True,
+    ),
+    AnswerCase(
+        "an ability it does not have is said out loud",
+        question=("Саша", "бабака, найди в интернете рецепт сырников"),
+        must_have=(("не умею", "не могу", "не научил", "не найду", "не хожу"),),
     ),
     AnswerCase(
         "something to save gets no answer",
@@ -266,4 +329,28 @@ JOKE_CASES = (
 )
 
 
-ALL_SUITES = {"analyzer": ANALYZER_CASES, "answers": ANSWER_CASES, "jokes": JOKE_CASES}
+# NOW is Thursday 20:00.
+REMINDER_CASES = (
+    ReminderCase(
+        "an hour before a plan",
+        people=("Лиза",),
+        event=SeedEvent("Тренировка по танцам", date(2026, 12, 10), time(21, 0), remind_before=(60,)),
+        must_have=(("21",), ("танц", "трениров")),
+    ),
+    ReminderCase(
+        "the evening before a plan",
+        people=("Аня",),
+        event=SeedEvent("Стрижка", TOMORROW, time(11, 0), remind_before=(900,)),
+        must_have=(("завтра",), ("11",)),
+    ),
+    ReminderCase(
+        "a preference about a name is followed",
+        people=("Лиза",),
+        text="Взять форму на физкультуру",
+        seeds=Seeds(memories=(SeedMemory("preference", "Лиза любит, когда её зовут Лизок", about="Лиза"),)),
+        must_have=(("форм",), ("Лизок",)),
+    ),
+)
+
+
+ALL_SUITES = {"analyzer": ANALYZER_CASES, "answers": ANSWER_CASES, "jokes": JOKE_CASES, "reminders": REMINDER_CASES}

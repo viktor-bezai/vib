@@ -1,5 +1,6 @@
 """How prompts show the family, memories, plans and messages to the AI. Shared, so every task sees them the same way."""
 
+from collections.abc import Iterable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -39,12 +40,16 @@ def message_line(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) ->
     return f"[{message_id}{local_time(message.sent_at, zone)}, {author}{edited}] {message.text}"
 
 
+def _ids(members: Iterable[FamilyMember]) -> str:
+    return ", ".join(str(member.pk) for member in members) or "none"
+
+
 def event_line(event: Event) -> str:
     at = f" {event.starts_at:%H:%M}" if event.starts_at else ""
     repeats = f", repeats {event.recurrence}" if event.recurrence else ""
-    people = ", ".join(str(person.pk) for person in event.people.all())
-    return f"- id {event.pk}: {event.starts_on:%Y-%m-%d}{at} {event.title} (people: {people or 'none'}{repeats})"
+    remind = f", remind_before {event.remind_before}" if event.remind_before else ""
+    return f"- id {event.pk}: {event.starts_on:%Y-%m-%d}{at} {event.title} (people: {_ids(event.people.all())}{repeats}{remind})"
 
 
 def reminder_line(reminder: Reminder, zone: ZoneInfo) -> str:
-    return f"- id {reminder.pk}: at {local_time(reminder.due_at, zone)} {reminder.text}"
+    return f"- id {reminder.pk}: at {local_time(reminder.due_at, zone)} {reminder.text} (people: {_ids(reminder.people.all())})"

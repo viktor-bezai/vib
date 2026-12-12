@@ -2,6 +2,7 @@ from django.db import models
 
 from family_bot.managers.reminder_manager import ReminderManager
 from family_bot.models.event import Event
+from family_bot.models.family_member import FamilyMember
 
 
 class Reminder(models.Model):
@@ -9,7 +10,7 @@ class Reminder(models.Model):
 
     class Kind(models.TextChoices):
         DIGEST = "digest", "Morning digest"  # 8:00, lists the day's events.
-        EVENT_SOON = "event_soon", "Event soon"  # 1 hour before an event with a time.
+        EVENT_SOON = "event_soon", "Before an event"  # At one of the event's remind_before offsets.
         CUSTOM = "custom", "Custom"  # "@bot remind us at 15:00 to ..."
 
     class Status(models.TextChoices):
@@ -19,11 +20,15 @@ class Reminder(models.Model):
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
         CANCELLED = "cancelled", "Cancelled"
+        # Not sent on purpose: its time passed while the bot was down, and a stale reminder only confuses.
+        SKIPPED = "skipped", "Skipped (too late)"
 
     kind = models.CharField(max_length=16, choices=Kind.choices)
     chat_id = models.BigIntegerField()
     event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")
     text = models.TextField(blank=True, help_text="Only for custom reminders.")
+    # Who a custom reminder is for; an event reminder tags the event's people.
+    people = models.ManyToManyField(FamilyMember, blank=True, related_name="reminders")
     due_at = models.DateTimeField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     attempts = models.PositiveSmallIntegerField(default=0)

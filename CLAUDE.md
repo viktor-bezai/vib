@@ -50,6 +50,7 @@ cd docker && docker compose exec vib-backend python manage.py migrate
 ./scripts/check-local.sh [--build]          # Every CI check, before a PR into preview
 ./scripts/dev/doctor.sh                     # Is the local stack ready? Says how to fix what is not
 cd docker && docker compose --profile bot up -d vib-bot   # Dev family bot, private chat only (see below)
+cd docker && docker compose exec vib-backend python manage.py run_evals [--model M] [--only analyzer]  # Real AI, ~$0.10
 ./scripts/format-all.sh                     # Prettier + Ruff (Ruff from .venv, see below)
 ./scripts/format-all.sh --check             # What CI runs
 cd frontend && npm run lint                 # ESLint, zero warnings
@@ -64,7 +65,8 @@ Family bot: the real bot runs only on the server. Locally, `vib-bot` runs a sepa
 (`DEV_TELEGRAM_BOT_TOKEN`) in its private chat with Viktor (`DEV_FAMILY_CHAT_ID`, his user id). Local
 settings read only these and refuse a group chat id, so a local run can never reach the family group
 or compete with the server's poller.
-Design, decisions and next steps: `docs/PLAN.md` section 1.
+Run the eval set (`family_bot/evals/`) after any prompt or model change; it uses its own database
+and its own $5 budget, and grows from real mistakes. Design, decisions and next steps: `docs/PLAN.md` section 1.
 
 Dev ports (each project has its own block, so all run at once; BucketList's are never touched):
 frontend http://localhost:3200, backend http://localhost:8200, Postgres 5434 (`vib-db`).

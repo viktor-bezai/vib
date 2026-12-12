@@ -1,4 +1,4 @@
-"""Time rules for events: local times, repeats and when the 1-hour reminder is due."""
+"""Time rules for events: local times, repeats and when their reminders are due."""
 
 from collections.abc import Iterator, Sequence
 from datetime import date, datetime, time, timedelta
@@ -7,7 +7,11 @@ from zoneinfo import ZoneInfo
 
 from dateutil.rrule import rrulestr
 
-EVENT_SOON_LEAD = timedelta(hours=1)
+# Guardrails on what the AI may book for one event; the family chooses the times inside them.
+MAX_EVENT_REMINDERS = 3
+MAX_REMIND_BEFORE = timedelta(days=7)
+# Enough starts to find the next due time of any offset up to MAX_REMIND_BEFORE, even for a daily plan.
+_STARTS_TO_SCAN = 16
 
 
 def local_moment(day: date, at: time, zone: ZoneInfo) -> datetime:
@@ -60,12 +64,28 @@ def occurrences(first_day: date, recurrence: str, start: date) -> Iterator[date]
         yield moment.date()
 
 
-def event_soon_due(first_day: date, at: time, recurrence: str, now: datetime, zone: ZoneInfo) -> datetime | None:
-    """When the 1-hour reminder for the next start is due, or None if the event will not happen again."""
+def event_reminder_dues(
+    first_day: date, at: time | None, recurrence: str, before: Sequence[timedelta], now: datetime, zone: ZoneInfo
+) -> list[datetime]:
+    """The next due time of each reminder offset, counted back from a start (00:00 for a plan with no time).
+
+    An offset whose time has passed for every coming start is left out, so a plan that is over books nothing.
+    """
     today = now.astimezone(zone).date()
-    # Only today's start can be too close; the one after it never is.
-    for day in islice(occurrences(first_day, recurrence, today), 2):
-        due = local_moment(day, at, zone) - EVENT_SOON_LEAD
-        if due > now:
-            return due
+    days = islice(occurrences(first_day, recurrence, today), _STARTS_TO_SCAN)
+    starts = [local_moment(day, at or time(), zone) for day in days]
+    dues = []
+    for offset in dict.fromkeys(before):
+        due = next((start - offset for start in starts if start - offset > now), None)
+        if due is not None:
+            dues.append(due)
+    return sorted(dues)
+
+
+def next_start(first_day: date, at: time | None, recurrence: str, after: datetime, zone: ZoneInfo) -> datetime | None:
+    """The first start of the event at or after `after` (00:00 for a plan with no time), or None if it is over."""
+    for day in islice(occurrences(first_day, recurrence, after.astimezone(zone).date()), 2):
+        start = local_moment(day, at or time(), zone)
+        if start >= after:
+            return start
     return None
