@@ -30,7 +30,10 @@ def memory_line(memory: Memory) -> str:
 
 
 def message_line(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) -> str:
-    author = message.author.display_name if message.author else "someone outside the family list"
+    if message.from_bot:
+        author = "you (the bot)"
+    else:
+        author = message.author.display_name if message.author else "someone outside the family list"
     edited = ", edited" if message.edited_at else ""
     message_id = f"message {message.message_id}, " if with_id else ""
     return f"[{message_id}{local_time(message.sent_at, zone)}, {author}{edited}] {message.text}"

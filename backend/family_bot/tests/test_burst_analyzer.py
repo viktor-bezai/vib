@@ -145,16 +145,18 @@ class BurstAnalyzerTests(TestCase):
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
         )
 
-    def test_a_question_the_assistant_already_answered_gets_no_second_reply(self) -> None:
+    def test_rules_are_listed_once_whether_or_not_the_assistant_answered(self) -> None:
         Memory.objects.create(kind=Memory.Kind.RULE, text="Не писать после 22:00")
-        asked = self._message(5, "@bot какие у нас правила?")
-        asked.addressed_to_bot = True
-        asked.save(update_fields=("addressed_to_bot",))
-        self._answer(ListRules(type="list_rules", message_id=5))
+        answered = self._message(5, "@bot какие у нас правила?", age=timedelta(minutes=4))
+        answered.answered_at = NOW - timedelta(minutes=4)
+        answered.save(update_fields=("answered_at",))
+        # The assistant had no budget for this one, so the burst must still answer it.
+        self._message(6, "@bot а правила?")
+        self._answer(ListRules(type="list_rules", message_id=5), ListRules(type="list_rules", message_id=6))
 
         self._analyzer().analyze_next_burst()
 
-        self.assertEqual(self.messenger.sent, [])
+        self.assertEqual(self.messenger.sent, [(CHAT, "Правила:\n1. Не писать после 22:00", 6)])
 
     def test_forgetting_a_birthday_also_removes_its_yearly_event(self) -> None:
         self._message(6, "у Саши день рождения 3 марта")

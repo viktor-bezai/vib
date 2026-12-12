@@ -37,7 +37,6 @@ class MessageCollector:
                 text=message.text,
                 sent_at=message.sent_at,
                 edited_at=message.edited_at,
-                addressed_to_bot=message.addressed_to_bot,
             )
         if saved.text != message.text:
             # New text means new meaning ("6" -> "7"), so the message is analyzed again.

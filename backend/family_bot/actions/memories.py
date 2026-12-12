@@ -80,7 +80,7 @@ class ListRulesHandler:
     """Lists the rules from the database, so the list is exact and costs no AI tokens to write."""
 
     def apply(self, action: ListRules, context: ActionContext) -> Outcome:
-        if context.source(action.message_id).addressed_to_bot:
+        if context.source(action.message_id).answered_at:
             # The assistant already answered this message; a second reply would repeat it.
             return Outcome()
         rules = Memory.objects.filter(kind=Memory.Kind.RULE).select_related("said_by").order_by("created_at")

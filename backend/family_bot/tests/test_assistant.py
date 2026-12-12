@@ -52,6 +52,27 @@ class AssistantTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [])
 
+    def test_a_follow_up_sees_what_the_bot_answered_before(self) -> None:
+        self.assistant.answer(self.question)
+        follow_up = ChatMessage.objects.create(
+            chat_id=CHAT, message_id=9, author=self.kid, author_telegram_id=2, text="@bot а во сколько?", sent_at=NOW
+        )
+
+        self.assistant.answer(follow_up)
+
+        self.assertIn("В пятницу в 17:00.", self.model.requests[1].user)
+
+    def test_only_a_sent_answer_marks_the_question_answered(self) -> None:
+        self.model.fail_with = BudgetExceeded("answers spent $3 of $3")
+        self.assistant.answer(self.question)
+        self.question.refresh_from_db()
+        self.assertIsNone(self.question.answered_at)
+
+        self.model.fail_with = None
+        self.assistant.answer(self.question)
+        self.question.refresh_from_db()
+        self.assertIsNotNone(self.question.answered_at)
+
     def test_a_reply_shows_the_ai_what_it_replies_to(self) -> None:
         self.assistant.answer(self.question, replying_to="Репетиция в пятницу в 17:00")
 

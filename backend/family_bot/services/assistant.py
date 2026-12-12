@@ -3,6 +3,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task
@@ -33,7 +34,7 @@ class Assistant:
     """Use case: answers a message addressed to the bot right away, from memories, plans and recent chat.
 
     Messages that are not questions (a plan, a fact, a rule) get no answer here: the analyzer saves them with
-    the burst and shows a ✍.
+    the burst and shows a ✍. A sent answer marks the question answered and is kept in the chat history.
     """
 
     def __init__(
@@ -70,20 +71,34 @@ class Assistant:
             reply = self._router.generate_structured(Task.ANSWER_QUESTION, request).value.reply
         except (BudgetExceeded, OutOfFunds) as error:
             logger.warning("No answer, no AI budget: %s", error)
-            reply = self._notice(NO_BUDGET_REPLY, now)
+            self._send(message, self._notice(NO_BUDGET_REPLY, now))
+            return
         except AIError as error:
             logger.warning("No answer, the AI call failed: %s", type(error).__name__)
-            reply = self._notice(FAILED_REPLY, now)
+            self._send(message, self._notice(FAILED_REPLY, now))
+            return
 
         text = (reply or "").strip()[:_MAX_ANSWER_LENGTH]
-        if not text:
-            return
-        try:
-            self._messenger.send(self._chat_id, text, reply_to=message.message_id)
-        except DeliveryFailed as error:
-            logger.warning("Could not send the answer: %s", error)
+        sent_id = self._send(message, text)
+        if sent_id is None:
             return
         logger.info("Answered message %s", message.message_id)
+        try:
+            with transaction.atomic():
+                ChatMessage.objects.filter(pk=message.pk).update(answered_at=now)
+                ChatMessage.objects.record_bot_message(self._chat_id, sent_id, text, now)
+        except DatabaseError:
+            # The answer is out; the cost is a possible second reply from the burst, so say it loudly.
+            logger.exception("Answer to message %s sent but not saved", message.message_id)
+
+    def _send(self, message: ChatMessage, text: str | None) -> int | None:
+        if not text:
+            return None
+        try:
+            return self._messenger.send(self._chat_id, text, reply_to=message.message_id)
+        except DeliveryFailed as error:
+            logger.warning("Could not send the answer: %s", error)
+            return None
 
     def _notice(self, text: str, now: datetime) -> str | None:
         last = self._last_notice.get(text)

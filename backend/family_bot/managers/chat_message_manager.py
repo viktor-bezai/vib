@@ -12,6 +12,12 @@ class ChatMessageManager(models.Manager):
             chat_id=chat_id, analyzed_at__isnull=True, analysis_attempts__lt=self.model.MAX_ANALYSIS_ATTEMPTS
         ).order_by("sent_at", "message_id")
 
+    def record_bot_message(self, chat_id: int, message_id: int, text: str, sent_at: datetime) -> models.Model:
+        """Keeps what the bot said, already read: the analyzer must never act on the bot's own words."""
+        return self.create(
+            chat_id=chat_id, message_id=message_id, text=text, sent_at=sent_at, analyzed_at=sent_at, from_bot=True
+        )
+
     def last_activity(self, chat_id: int) -> datetime | None:
         """When the chat last had a new message or an edit."""
         latest = Greatest("sent_at", Coalesce("edited_at", "sent_at"))
