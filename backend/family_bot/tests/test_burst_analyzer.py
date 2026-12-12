@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from family_bot.ai.ports import InvalidOutput, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, Remember, SaveEvent
+from family_bot.domain.actions import BurstAnalysis, CancelEvent, Forget, ListRules, Remember, SaveEvent
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
 from family_bot.services import BurstAnalyzer
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
@@ -144,6 +144,19 @@ class BurstAnalyzerTests(TestCase):
             self.messenger.sent,
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
         )
+
+    def test_rules_are_listed_once_whether_or_not_the_assistant_answered(self) -> None:
+        Memory.objects.create(kind=Memory.Kind.RULE, text="Не писать после 22:00")
+        answered = self._message(5, "@bot какие у нас правила?", age=timedelta(minutes=4))
+        answered.answered_at = NOW - timedelta(minutes=4)
+        answered.save(update_fields=("answered_at",))
+        # The assistant had no budget for this one, so the burst must still answer it.
+        self._message(6, "@bot а правила?")
+        self._answer(ListRules(type="list_rules", message_id=5), ListRules(type="list_rules", message_id=6))
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "Правила:\n1. Не писать после 22:00", 6)])
 
     def test_forgetting_a_birthday_also_removes_its_yearly_event(self) -> None:
         self._message(6, "у Саши день рождения 3 марта")

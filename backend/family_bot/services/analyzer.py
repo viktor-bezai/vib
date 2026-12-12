@@ -14,8 +14,9 @@ from family_bot.ai.router import ModelRouter
 from family_bot.domain.actions import Action, BurstAnalysis
 from family_bot.domain.burst import CONTEXT_MESSAGES, MAX_BURST_MESSAGES, is_quiet
 from family_bot.messaging.ports import DeliveryFailed, Messenger
-from family_bot.models import ChatMessage, Event, FamilyMember, Reminder
+from family_bot.models import ChatMessage
 from family_bot.services.burst_prompt import BurstSnapshot, render
+from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
 
 logger = logging.getLogger(__name__)
@@ -87,29 +88,14 @@ class BurstAnalyzer:
         return burst
 
     def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
-        today = now.astimezone(self._zone).date()
-        first = burst[0]
         earlier = (
-            ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=first.sent_at)
+            ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=burst[0].sent_at)
             .exclude(pk__in=[message.pk for message in burst])
             .select_related("author")
             .order_by("-sent_at", "-message_id")[:CONTEXT_MESSAGES]
         )
-        events = (
-            Event.objects.filter(chat_id=self._chat_id, status=Event.Status.ACTIVE)
-            .filter(Q(starts_on__gte=today) | ~Q(recurrence=""))
-            .prefetch_related("people")
-        )
-        reminders = Reminder.objects.filter(
-            chat_id=self._chat_id, kind=Reminder.Kind.CUSTOM, status=Reminder.Status.PENDING
-        )
         return BurstSnapshot(
-            now=now,
-            zone=self._zone,
-            members=list(FamilyMember.objects.filter(is_active=True)),
-            memories=self._memory_context.memories(),
-            events=list(events),
-            reminders=list(reminders),
+            state=FamilyState.load(self._chat_id, now, self._zone, self._memory_context),
             context=list(reversed(earlier)),
             burst=burst,
         )

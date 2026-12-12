@@ -11,7 +11,7 @@ from family_bot.config import BotConfig
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.messaging.telegram.sync_bridge import call_sync
 from family_bot.messaging.telegram.updates import to_incoming
-from family_bot.services import BurstAnalyzer, JokeTeller, MessageCollector, delete_expired_messages
+from family_bot.services import Assistant, BurstAnalyzer, JokeTeller, MessageCollector, delete_expired_messages
 
 logger = logging.getLogger(__name__)
 
@@ -23,20 +23,25 @@ ANALYZE_EVERY = timedelta(seconds=30)
 
 
 class FamilyBot:
-    """Wires Telegram to the services: incoming messages to the collector, timed jobs to the analyzer and cleanup."""
+    """Wires Telegram to the services: messages to the collector (and the assistant when addressed to the bot),
+    timed jobs to the analyzer, jokes and cleanup.
+    """
 
     def __init__(self, config: BotConfig) -> None:
         self._config = config
         self._collector = MessageCollector(family_chat_id=config.family_chat_id)
+        # Set in build(): it sends through the application's bot.
+        self._assistant: Assistant
 
     def build(self) -> Application:
         application = Application.builder().token(self._config.telegram_bot_token).build()
-        application.add_handler(
-            # Which update types arrive is set once, in ALLOWED_UPDATES.
-            MessageHandler(filters.TEXT | filters.CAPTION, self._on_message)
-        )
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
+        self._assistant = Assistant(
+            router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
+        )
+        # Which update types arrive is set once, in ALLOWED_UPDATES.
+        application.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, self._on_message))
         analyzer = BurstAnalyzer(
             router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -61,12 +66,16 @@ class FamilyBot:
         return application
 
     async def _on_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        incoming = to_incoming(update.effective_message)
+        # context.bot.bot is the bot's own user (id and username), known once the application has started.
+        incoming = to_incoming(update.effective_message, context.bot.bot)
         if incoming is None:
             return
         saved = await call_sync(self._collector.record, incoming)
-        if saved is not None:
-            logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
+        if saved is None:
+            return
+        logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
+        if incoming.wants_answer:
+            await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
 
     async def _cleanup(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         deleted = await call_sync(delete_expired_messages, timezone.now())

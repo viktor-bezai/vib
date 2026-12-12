@@ -12,10 +12,14 @@ class ChatMessage(models.Model):
     chat_id = models.BigIntegerField()
     message_id = models.BigIntegerField()
     author = models.ForeignKey(FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="messages")
-    author_telegram_id = models.BigIntegerField()
+    author_telegram_id = models.BigIntegerField(null=True, blank=True, help_text="Empty for the bot's own messages.")
     text = models.TextField()
     sent_at = models.DateTimeField(help_text="The message's own time: 'tomorrow' is read from it.")
     edited_at = models.DateTimeField(null=True, blank=True)
+    # The bot's own answers are kept too, so a follow-up question can see what the bot said.
+    from_bot = models.BooleanField(default=False)
+    # Set when the assistant's answer was sent, so the burst does not answer it a second time.
+    answered_at = models.DateTimeField(null=True, blank=True)
     # A message waits for analysis until analyzed_at is set or it fails MAX_ANALYSIS_ATTEMPTS times.
     analyzed_at = models.DateTimeField(null=True, blank=True)
     analysis_attempts = models.PositiveSmallIntegerField(default=0)

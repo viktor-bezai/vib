@@ -11,6 +11,7 @@ class FakeTextModel:
         self._usage = usage
         self._model_id = model_id
         self.calls = 0
+        self.requests: list[StructuredRequest] = []
         self.fail_with: Exception | None = None
 
     @property
@@ -19,6 +20,7 @@ class FakeTextModel:
 
     def generate_structured(self, request: StructuredRequest[OutputT]) -> StructuredResult[OutputT]:
         self.calls += 1
+        self.requests.append(request)
         if self.fail_with:
             raise self.fail_with
         return StructuredResult(value=self.answer, usage=self._usage, model_id=self._model_id)

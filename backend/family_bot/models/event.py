@@ -1,5 +1,6 @@
 from django.db import models
 
+from family_bot.managers.event_manager import EventManager
 from family_bot.models.chat_message import ChatMessage
 from family_bot.models.family_member import FamilyMember
 from family_bot.models.memory import Memory
@@ -30,6 +31,8 @@ class Event(models.Model):
     memory = models.ForeignKey(Memory, null=True, blank=True, on_delete=models.CASCADE, related_name="events")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = EventManager()
 
     class Meta:
         db_table = "family_bot_events"
