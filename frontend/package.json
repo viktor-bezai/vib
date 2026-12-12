@@ -5,24 +5,22 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:env": "node -r dotenv/config next build dotenv_config_path=../.env",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "next": "15.5.28",
+    "next": "^16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "15.5.28",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.1",
     "prettier": "^3.9.10",
-    "typescript": "^5"
+    "typescript": "~6.0.3"
   }
 }
