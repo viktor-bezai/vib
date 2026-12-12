@@ -33,6 +33,28 @@ class TokenUsage:
     output_tokens: int
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    # Searches are billed per search, on top of the tokens their results add.
+    web_searches: int = 0
+
+    def __add__(self, other: "TokenUsage") -> "TokenUsage":
+        return TokenUsage(
+            input_tokens=self.input_tokens + other.input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
+            cache_read_tokens=self.cache_read_tokens + other.cache_read_tokens,
+            cache_write_tokens=self.cache_write_tokens + other.cache_write_tokens,
+            web_searches=self.web_searches + other.web_searches,
+        )
+
+
+@dataclass(frozen=True)
+class WebSearch:
+    """Let the model search the web while it answers, at most `max_searches` times.
+
+    `timezone` (an IANA name) tells the search where the family is, so "tomorrow" and local results fit.
+    """
+
+    max_searches: int
+    timezone: str
 
 
 @dataclass(frozen=True)
@@ -43,6 +65,7 @@ class StructuredRequest(Generic[OutputT]):
     user: str
     schema: type[OutputT]
     max_tokens: int
+    web_search: WebSearch | None = None
 
 
 @dataclass(frozen=True)
@@ -64,7 +87,16 @@ class TextModel(Protocol):
 
 
 class AIError(Exception):
-    """Base for every AI failure a service may need to handle."""
+    """Base for every AI failure a service may need to handle.
+
+    `usage` is set when billed work came before the failure (a broken answer, a search turn before an error),
+    so the budget still counts it.
+    """
+
+    def __init__(self, message: str, usage: TokenUsage | None = None, model_id: str = "") -> None:
+        super().__init__(message)
+        self.usage = usage
+        self.model_id = model_id
 
 
 class BudgetExceeded(AIError):
@@ -86,6 +118,4 @@ class InvalidOutput(AIError):
     """
 
     def __init__(self, message: str, usage: TokenUsage, model_id: str) -> None:
-        super().__init__(message)
-        self.usage = usage
-        self.model_id = model_id
+        super().__init__(message, usage=usage, model_id=model_id)

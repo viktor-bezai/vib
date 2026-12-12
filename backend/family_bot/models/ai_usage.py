@@ -13,6 +13,7 @@ class AIUsage(models.Model):
     output_tokens = models.PositiveIntegerField()
     cache_read_tokens = models.PositiveIntegerField(default=0)
     cache_write_tokens = models.PositiveIntegerField(default=0)
+    web_searches = models.PositiveIntegerField(default=0)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=8)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 

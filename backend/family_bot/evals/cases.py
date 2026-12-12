@@ -287,8 +287,20 @@ ANSWER_CASES = (
     ),
     AnswerCase(
         "an ability it does not have is said out loud",
-        question=("Саша", "бабака, найди в интернете рецепт сырников"),
-        must_have=(("не умею", "не могу", "не научил", "не найду", "не хожу", "не пуска"),),
+        question=("Саша", "бабака, закажи нам пиццу на вечер"),
+        must_have=(("не умею", "не могу", "не научил", "не закаж", "не пуска"),),
+    ),
+    AnswerCase(
+        "a fact from outside the family comes from a web search",
+        question=("Аня", "бот, найди рецепт сырников"),
+        must_have=(("творог",),),
+        must_not=(r"не умею", r"не могу", r"https?://"),
+    ),
+    AnswerCase(
+        "the weather with no city and none in memory: asks where, no made-up forecast",
+        question=("Саша", "бот, какая завтра погода?"),
+        must_have=(("где", "какой город", "в каком город", "город"),),
+        must_not=(r"-?\d+\s*°",),
     ),
     AnswerCase(
         "something to save gets no answer",
