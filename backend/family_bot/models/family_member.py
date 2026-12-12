@@ -2,6 +2,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 
+from family_bot.domain import normalize_username
+
 
 class FamilyMember(models.Model):
     """A person in the family chat: how to tag them and what to call them."""
@@ -28,7 +30,11 @@ class FamilyMember(models.Model):
     def __str__(self) -> str:
         return self.display_name
 
+    def save(self, *args, **kwargs) -> None:
+        # In save, not clean: members are also created in code, which skips clean().
+        self.telegram_username = normalize_username(self.telegram_username)
+        super().save(*args, **kwargs)
+
     def clean(self) -> None:
-        self.telegram_username = self.telegram_username.strip().lstrip("@").lower()
         if not isinstance(self.nicknames, list) or not all(isinstance(name, str) for name in self.nicknames):
             raise ValidationError({"nicknames": 'A list of names, for example ["Поля", "Полинка"].'})

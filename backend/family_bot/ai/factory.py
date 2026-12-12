@@ -1,6 +1,7 @@
 """Builds the ModelRouter from BotConfig. The one place that knows which adapter serves which provider."""
 
 from collections.abc import Callable
+from functools import cache
 
 import anthropic
 
@@ -14,9 +15,16 @@ from family_bot.config import BotConfig, Route
 ProviderBuilder = Callable[[ModelSpec, Route, BotConfig], TextModel]
 
 
+@cache
+def _anthropic_client(api_key: str) -> anthropic.Anthropic:
+    """One client (and connection pool) for every task that runs on Anthropic."""
+    return anthropic.Anthropic(api_key=api_key)
+
+
 def _anthropic(spec: ModelSpec, route: Route, config: BotConfig) -> TextModel:
-    client = anthropic.Anthropic(api_key=config.anthropic_api_key)
-    return AnthropicTextModel(client=client, model_id=spec.model_id, effort=route.effort)
+    return AnthropicTextModel(
+        client=_anthropic_client(config.anthropic_api_key), model_id=spec.model_id, effort=route.effort
+    )
 
 
 _PROVIDERS: dict[str, ProviderBuilder] = {"anthropic": _anthropic}

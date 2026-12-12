@@ -112,7 +112,9 @@ Telegram group --long polling--> vib-bot container (one process)
   deploy are sent right after. Repeats ("every Monday", birthdays) are an RRULE (`python-dateutil`).
 - **Each reminder is sent once.** It moves `pending -> sending -> sent` (or `failed`). The tick
   takes it with `select_for_update(skip_locked=True)` and marks it `sending` before the Telegram
-  call, so a crash can never send it twice. One left in `sending` after a crash is retried once.
+  call, so a crash can never send it twice. One left in `sending` after a crash (Telegram may or may not
+  have delivered it) is marked `failed` after 10 minutes and shows in the admin; it is never resent on its
+  own.
 - **A long-running Django process.** The bot is not a request, so Django does not close stale
   database connections for it. Every tick calls `close_old_connections()`. Services stay sync; only
   the Telegram adapter is async, and it calls them through `sync_to_async`.
