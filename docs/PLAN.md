@@ -129,8 +129,9 @@ Telegram group --long polling--> vib-bot container (one process)
 - **Save only clear plans.** "Maybe we go to the lake sometime" is skipped. A wrong reminder
   annoys more than a missed one; a mention ("@bot remind us...") is the sure way.
 - **Visible, not chatty.** When the bot saves something it puts a ✍️ reaction on the message, no
-  extra text. Replying "not needed" to a reminder, or removing the reaction, cancels it. Reaction
-  updates reach the bot only if it is a group admin and asks for `message_reaction` updates.
+  extra text. Replying to a reminder ("не нужно", "за 10 минут") changes that plan's reminders.
+  Cancelling by removing the reaction is still to build: reaction updates reach the bot only if it
+  is a group admin and asks for `message_reaction` updates.
 - **Edits count, deletes do not.** An edited message is analyzed again ("6" -> "7" updates the
   reminder). Telegram does not tell bots about deleted messages, so a delete changes nothing.
 - **Dates come from the message's own time, in Toronto time.** "Tomorrow" written at 23:50 is the
@@ -212,8 +213,11 @@ Telegram group --long polling--> vib-bot container (one process)
       check each new field with a real call.
 - [x] **Build:** when the analyzer's budget or the Console credit runs out, it says so in the group,
       at most once a day (`NO_BUDGET_NOTICE`); the messages wait up to 7 days.
-- [ ] **Build:** cancel a reminder by a reply "не нужно" or by removing the ✍ reaction (1.4). It
-      needs `message_reaction` in `ALLOWED_UPDATES` and the bot as a group admin.
+- [x] **Build:** a reply to a reminder changes that plan's reminders: the analyzer is told which plan
+      it was about, and "не нужно" sets `remind_before` to [], "за 10 минут" to [10].
+- [ ] **Viktor, then Build:** cancel by removing the ✍ reaction (1.4). It needs the bot as a group
+      admin and `message_reaction` in `ALLOWED_UPDATES`; custom reminders would also need a link to
+      the message they came from.
 - [x] **Build:** the reminder tick (`ReminderSender`): send once, AI wording with tags, reminder
       times from the family's rules (`remind_before`), late ones skipped (prod's overdue one from
       2026-12-12 too). Eval cases for timing and a `reminders` suite.

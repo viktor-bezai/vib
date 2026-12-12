@@ -20,6 +20,7 @@ def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozen
         edited_at=message.edit_date,
         addressed_to_bot=_addressed_to(message, bot) or calls_by_name(text, call_names),
         replying_to_text=_replied_text(message),
+        replying_to_message_id=message.reply_to_message.message_id if message.reply_to_message else None,
     )
 
 

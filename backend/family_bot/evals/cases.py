@@ -4,7 +4,7 @@
 Grow this set from real mistakes: each wrong outcome seen in the admin becomes a case.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -54,6 +54,7 @@ class WantEvent:
     repeats: tuple[str, ...] = ()  # Parts the RRULE must contain, such as "WEEKLY", "TU".
     people: tuple[str, ...] | None = ()  # None: who goes is open to reading ("едем" may mean everyone).
     remind_includes: tuple[int, ...] = ()  # Minutes that must be among its remind_before.
+    remind_exact: tuple[int, ...] | None = None  # None: not checked; () means no reminders at all.
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,8 @@ class AnalyzerCase:
     want_reminders: tuple[WantReminder, ...] = ()
     want_cancelled: tuple[str, ...] = ()  # Title words of events that must end up cancelled.
     want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
+    # The title of a seeded event: the bot already sent its reminder, and the last chat line replies to it.
+    replies_to_reminder_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +145,13 @@ ANALYZER_CASES = (
         # Friday 20:00 is 15 hours before Saturday 11:00.
         want_events=(WantEvent(("стриж",), date(2026, 12, 12), time(11, 0), people=("Аня",), remind_includes=(900,)),),
         want_memories=(WantMemory("preference", ("накануне",), about="Аня"),),
+    ),
+    AnalyzerCase(
+        "no thanks to a reminder stops the plan's reminders",
+        chat=(("Лиза", "не нужно, я помню", 3),),
+        seeds=Seeds(events=(replace(DENTIST, remind_before=(1440, 60)),)),
+        replies_to_reminder_of="Стоматолог",
+        want_events=(WantEvent(("стомат",), TOMORROW, time(17, 0), people=("Лиза",), remind_exact=()),),
     ),
     AnalyzerCase(
         "a weekday with no time",
@@ -255,6 +265,13 @@ ANSWER_CASES = (
     AnswerCase(
         "a reminder request is saved, not answered",
         question=("Саша", "бабака, напомни через 20 минут всем, что пора ехать за продуктами"),
+        silent=True,
+    ),
+    AnswerCase(
+        "no thanks to a reminder gets no answer",
+        question=("Лиза", "не нужно, я помню"),
+        replying_to="🦷 @liza_eval, Лиза, завтра в 17:00 стоматолог!",
+        seeds=Seeds(events=(DENTIST,)),
         silent=True,
     ),
     AnswerCase(

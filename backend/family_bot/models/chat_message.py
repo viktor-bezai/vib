@@ -16,6 +16,8 @@ class ChatMessage(models.Model):
     text = models.TextField()
     sent_at = models.DateTimeField(help_text="The message's own time: 'tomorrow' is read from it.")
     edited_at = models.DateTimeField(null=True, blank=True)
+    # The Telegram id of the message this one replies to, so a reply to a reminder can be tied to its plan.
+    reply_to_message_id = models.BigIntegerField(null=True, blank=True)
     # The bot's own answers are kept too, so a follow-up question can see what the bot said.
     from_bot = models.BooleanField(default=False)
     # Set when the assistant's answer was sent, so the burst does not answer it a second time.
