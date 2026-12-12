@@ -128,7 +128,7 @@ class SetName(_Action):
     name: str
 
     def summary(self) -> str:
-        return f"имя «{self.name}»"
+        return f"новое имя «{self.name}»"
 
 
 class AddNickname(_Action):
@@ -139,7 +139,7 @@ class AddNickname(_Action):
     nickname: str
 
     def summary(self) -> str:
-        return f"имя «{self.nickname}»"
+        return f"прозвище «{self.nickname}»"
 
 
 class ListRules(_Action):
