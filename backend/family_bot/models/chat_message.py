@@ -28,6 +28,8 @@ class ChatMessage(models.Model):
     # A message waits for analysis until analyzed_at is set or it fails MAX_ANALYSIS_ATTEMPTS times.
     analyzed_at = models.DateTimeField(null=True, blank=True)
     analysis_attempts = models.PositiveSmallIntegerField(default=0)
+    # When an action from it was refused. After each start the bot reads it again, so a fix needs no retyping.
+    not_done_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = ChatMessageManager()

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from zoneinfo import ZoneInfo
 
 from family_bot.models import ChatMessage, Reminder
 from family_bot.services.chat_lines import message_line, section
@@ -25,10 +26,15 @@ def render(snapshot: BurstSnapshot) -> str:
         [
             *snapshot.state.sections(),
             section("Earlier messages, already handled", [message_line(m, zone) for m in snapshot.context]),
-            section("New messages", [message_line(m, zone, with_id=True) for m in snapshot.burst]),
+            section("New messages", [_new_line(m, zone) for m in snapshot.burst]),
             section("Replies to your reminders", [_reply_line(i, r) for i, r in snapshot.replied_reminders.items()]),
         ]
     )
+
+
+def _new_line(message: ChatMessage, zone: ZoneInfo) -> str:
+    line = message_line(message, zone, with_id=True)
+    return f"(tried before) {line}" if message.not_done_at else line
 
 
 def _reply_line(message_id: int, reminder: Reminder) -> str:

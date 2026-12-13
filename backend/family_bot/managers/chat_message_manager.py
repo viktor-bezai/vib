@@ -17,6 +17,12 @@ class ChatMessageManager(models.Manager):
             chat_id=chat_id, analyzed_at__isnull=True, analysis_attempts__lt=self.model.MAX_ANALYSIS_ATTEMPTS
         ).order_by("sent_at", "message_id")
 
+    def queue_not_done(self, chat_id: int, since: datetime) -> int:
+        """Puts messages with a refused action, sent after `since`, back in line for the analyzer. Returns how many."""
+        return self.filter(chat_id=chat_id, not_done_at__isnull=False, sent_at__gte=since).update(
+            analyzed_at=None, analysis_attempts=0
+        )
+
     def record_bot_message(self, chat_id: int, message_id: int, text: str, sent_at: datetime) -> models.Model:
         """Keeps what the bot said, already read: the analyzer must never act on the bot's own words."""
         return self.create(

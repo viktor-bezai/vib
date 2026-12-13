@@ -250,8 +250,56 @@ class BurstAnalyzerTests(TestCase):
         self.assertIsNotNone(message.analyzed_at)
         # What was not done is said, so a plan is never lost without a word.
         self.assertIn(
-            (CHAT, "Не получилось записать: отмена плана. Скажи ещё раз, чуть по-другому.", 3), self.messenger.sent
+            (CHAT, "Не получилось записать: отмена плана. Попробую ещё раз после обновления.", 3), self.messenger.sent
         )
+
+    def test_a_refused_plan_is_read_again_after_each_start_until_it_is_saved(self) -> None:
+        message = self._message(5, "в среду у Саши день шапок, напомни утром накануне")
+
+        def hat_day(remind_before: list[int]) -> SaveEvent:
+            return SaveEvent(
+                type="save_event",
+                message_id=5,
+                event_id=None,
+                title="День шапок",
+                day=date(2026, 12, 16),
+                at=None,
+                repeat=None,
+                people=[self.kid.pk],
+                remind_before=remind_before,
+            )
+
+        refused = "Не получилось записать: план «День шапок» на 16.12. Попробую ещё раз после обновления."
+        self._answer(hat_day([20000]))
+        self._analyzer().analyze_next_burst()
+        self.assertEqual(self.messenger.sent, [(CHAT, refused, 5)])
+
+        # Refused again after a start: said once already, so the chat stays quiet.
+        self.assertEqual(self._analyzer().queue_not_done(), 1)
+        self._analyzer().analyze_next_burst()
+        self.assertEqual(self.messenger.sent, [(CHAT, refused, 5)])
+        self.assertIn("(tried before) [message 5,", self.model.requests[-1].user)
+
+        self.assertEqual(self._analyzer().queue_not_done(), 1)
+        self._answer(hat_day([960]))
+        first_reads = self._analyzer().analyze_next_burst()
+
+        self.assertEqual(first_reads, [])  # Old news: no joke about it.
+        self.assertTrue(Event.objects.filter(title="День шапок").exists())
+        self.assertEqual(self.messenger.sent[-1], (CHAT, "Теперь получилось записать: план «День шапок» на 16.12.", 5))
+        message.refresh_from_db()
+        self.assertIsNone(message.not_done_at)
+        self.assertEqual(self._analyzer().queue_not_done(), 0)
+
+    def test_a_message_read_again_is_not_mixed_with_new_ones(self) -> None:
+        old = self._message(5, "в среду день шапок", age=timedelta(days=2))
+        ChatMessage.objects.filter(pk=old.pk).update(not_done_at=NOW - timedelta(days=2))
+        self._message(9, "в 5")
+
+        self.assertEqual(self._analyzer().analyze_next_burst(), [])
+        self.assertNotIn("в 5", self.model.requests[0].user)
+
+        self.assertEqual([m.message_id for m in self._analyzer().analyze_next_burst()], [9])
 
     def test_a_new_rule_replaces_the_one_it_contradicts_and_says_so(self) -> None:
         old = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай в 8:00")
