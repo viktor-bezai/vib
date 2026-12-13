@@ -291,6 +291,16 @@ class BurstAnalyzerTests(TestCase):
         self.assertIsNone(message.not_done_at)
         self.assertEqual(self._analyzer().queue_not_done(), 0)
 
+    def test_a_message_read_again_is_not_mixed_with_new_ones(self) -> None:
+        old = self._message(5, "в среду день шапок", age=timedelta(days=2))
+        ChatMessage.objects.filter(pk=old.pk).update(not_done_at=NOW - timedelta(days=2))
+        self._message(9, "в 5")
+
+        self.assertEqual(self._analyzer().analyze_next_burst(), [])
+        self.assertNotIn("в 5", self.model.requests[0].user)
+
+        self.assertEqual([m.message_id for m in self._analyzer().analyze_next_burst()], [9])
+
     def test_a_new_rule_replaces_the_one_it_contradicts_and_says_so(self) -> None:
         old = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай в 8:00")
         self._message(4, "бот, по выходным напоминай не раньше 10")

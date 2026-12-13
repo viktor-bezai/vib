@@ -94,9 +94,14 @@ class BurstAnalyzer:
         return ChatMessage.objects.queue_not_done(self._chat_id, since)
 
     def analyze_next_burst(self) -> list[ChatMessage]:
-        """Analyzes the waiting burst if the chat is quiet. Returns the messages read for the first time (a message
-        read again is old news, not something to joke about), or [] when none were."""
-        burst = list(ChatMessage.objects.awaiting_analysis(self._chat_id).select_related("author")[:MAX_BURST_MESSAGES])
+        """Analyzes the waiting burst if the chat is quiet. Returns the messages read, or [] when none were or they
+        were read again (old news, not something to joke about)."""
+        waiting = ChatMessage.objects.awaiting_analysis(self._chat_id)
+        # Messages read again go first, in their own pass: mixed with new ones, the context would be theirs,
+        # days old, and a new "5" would lose the question it answers.
+        retried = waiting.filter(not_done_at__isnull=False)
+        is_retry = retried.exists()
+        burst = list((retried if is_retry else waiting).select_related("author")[:MAX_BURST_MESSAGES])
         now = self._clock()
         if not burst or not is_quiet(ChatMessage.objects.last_activity(self._chat_id), now):
             return []
@@ -132,8 +137,7 @@ class BurstAnalyzer:
         self._show(applied.outcomes)
         self._say(_not_done_notice, applied.not_done)
         self._say(_done_now_notice, applied.done_now)
-        # not_done_at as read before this analysis: the update above does not touch these objects.
-        return [message for message in burst if message.not_done_at is None]
+        return [] if is_retry else burst
 
     def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
         earlier = (

@@ -96,7 +96,7 @@ class FamilyBot:
 
         # Before the first analysis: a start most often follows a release, which may have fixed a refusal.
         application.job_queue.run_once(retry_not_done, when=0, name="retry-not-done")
-        application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, name="analyzer")
+        application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, first=ANALYZE_EVERY, name="analyzer")
 
         async def remind(context: ContextTypes.DEFAULT_TYPE) -> None:
             await call_sync(reminders.send_due)
