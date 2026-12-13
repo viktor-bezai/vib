@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
-from family_bot.models import Event, FamilyMember, Memory, Reminder
+from family_bot.models import Event, FamilyMember, Memory, Reminder, Topic
 from family_bot.services.chat_lines import event_line, local_time, member_line, memory_line, reminder_line, section
 from family_bot.services.memory_context import MemoryContext
 
@@ -18,6 +18,7 @@ class FamilyState:
     zone: ZoneInfo
     members: Sequence[FamilyMember]
     memories: Sequence[Memory]
+    topics: Sequence[str]
     events: Sequence[Event]
     reminders: Sequence[Reminder]
     brief_at: time | None  # None: the brief is off.
@@ -30,6 +31,7 @@ class FamilyState:
             zone=zone,
             members=list(FamilyMember.objects.filter(is_active=True)),
             memories=memory_context.memories(),
+            topics=list(Topic.objects.values_list("name", flat=True)),
             events=list(Event.objects.upcoming(chat_id, today)),
             reminders=list(Reminder.objects.pending_custom(chat_id)),
             brief_at=Memory.objects.brief_schedule(),
@@ -39,6 +41,7 @@ class FamilyState:
         return [
             f"Now: {local_time(self.now, self.zone)} ({self.zone.key})",
             section("Family", [member_line(member) for member in self.members]),
+            section("Topics", [", ".join(self.topics)]),
             section("Memories", [memory_line(memory) for memory in self.memories]),
             section("Upcoming events", [event_line(event) for event in self.events]),
             section("Pending reminders", [reminder_line(reminder, self.zone) for reminder in self.reminders]),

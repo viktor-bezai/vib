@@ -3,6 +3,7 @@ from django.db import models
 from family_bot.managers.memory_manager import MemoryManager
 from family_bot.models.chat_message import ChatMessage
 from family_bot.models.family_member import FamilyMember
+from family_bot.models.topic import Topic
 
 
 class Memory(models.Model):
@@ -23,6 +24,8 @@ class Memory(models.Model):
     kind = models.CharField(max_length=16, choices=Kind.choices)
     text = models.TextField()
     date = models.DateField(null=True, blank=True, help_text="Only for the date kind.")
+    # Null only for memories saved before topics; every new one gets one.
+    topic = models.ForeignKey(Topic, null=True, blank=True, on_delete=models.PROTECT, related_name="memories")
     about = models.ForeignKey(
         FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="memories_about"
     )

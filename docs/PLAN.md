@@ -103,6 +103,13 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   admin, and leaves every prompt (`Memory.objects` sees only active ones, `Memory.history` all).
   So "забудь" stops the bot using a memory but keeps its words; deleting it in the admin removes it
   for good. The admin's "Restore" action undoes a forget, a birthday's yearly plan included.
+  Each memory has a `Topic` (a table, not a fixed list): the AI reuses one or adds a new one, and the
+  admin renames or merges them. `python manage.py export_family_data` writes everything as JSON, or
+  one table as CSV (`--table memories --topic счета`), archived memories and own words included.
+  On prod: `scripts/prod/exec-backend.sh python manage.py export_family_data > family.json`.
+  **When it grows:** every prompt gets all active memories (`AllMemories`). Switch `MemoryContext`
+  to a search (by topic, then Postgres full-text over `text` and `source_text`) when the memories
+  section passes about 20,000 tokens (roughly 600 memories), or answers start missing facts.
 - **Telegram: long polling** with `python-telegram-bot`. No webhook, no nginx change, no public URL.
 
 ### 1.3 Open questions for Viktor

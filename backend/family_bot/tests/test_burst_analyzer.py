@@ -249,6 +249,7 @@ class BurstAnalyzerTests(TestCase):
             CancelEvent(type="cancel_event", message_id=3, event_id=999),
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=3,
                 kind="fact",
                 text="Размер обуви у Саши 37",
@@ -334,6 +335,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=4,
                 kind="rule",
                 text="По выходным напоминай не раньше 10:00",
@@ -361,6 +363,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=4,
                 kind="brief_time",
                 text="7:30",
@@ -457,6 +460,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=4,
                 kind="fact",
                 text="Газ оплачиваем через Enbridge Gas",
@@ -477,6 +481,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=6,
                 kind="date",
                 text="День рождения Саши",

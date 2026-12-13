@@ -5,5 +5,6 @@ from family_bot.models.family_member import FamilyMember
 from family_bot.models.joke import Joke
 from family_bot.models.memory import Memory
 from family_bot.models.reminder import Reminder
+from family_bot.models.topic import Topic
 
-__all__ = ["AIUsage", "ChatMessage", "Event", "FamilyMember", "Joke", "Memory", "Reminder"]
+__all__ = ["AIUsage", "ChatMessage", "Event", "FamilyMember", "Joke", "Memory", "Reminder", "Topic"]

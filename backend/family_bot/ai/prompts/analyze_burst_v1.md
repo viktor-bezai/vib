@@ -67,6 +67,9 @@ per row, and a row on a weekday is a weekly plan.
     "Добавь погоду в сводку" is a new item. Today's plans are an item too, so the family can
     remove them. A one-time thing for tomorrow morning ("напомни утром в брифинге купить чеснок")
     is not an item: it is a create_reminder at the brief's time.
+  `topic` is what it is about. Reuse the closest one from "Topics" ("счета" for what the family
+  pays and how, "машина" for the car itself). Add a new short topic in Russian, lower case, only
+  when none fits. Rules, preferences about you and the brief are "бот".
   Keep links, phone numbers, names and amounts in `text` exactly as written: "Газ платим на
   enbridgegas.com", not "Газ платим через Enbridge".
   If it updates something you already remember (a new shoe size, a changed rule, "в погоде пиши ещё

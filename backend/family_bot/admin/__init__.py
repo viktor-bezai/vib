@@ -5,6 +5,7 @@ from family_bot.admin.family_member_admin import FamilyMemberAdmin
 from family_bot.admin.joke_admin import JokeAdmin
 from family_bot.admin.memory_admin import MemoryAdmin
 from family_bot.admin.reminder_admin import ReminderAdmin
+from family_bot.admin.topic_admin import TopicAdmin
 
 __all__ = [
     "AIUsageAdmin",
@@ -14,4 +15,5 @@ __all__ = [
     "JokeAdmin",
     "MemoryAdmin",
     "ReminderAdmin",
+    "TopicAdmin",
 ]

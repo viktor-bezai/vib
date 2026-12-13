@@ -13,9 +13,9 @@ class MemoryAdmin(admin.ModelAdmin):
     """Shows archived memories too. A wrong forget is undone with the "Restore" action, which also brings back a
     birthday's yearly plan; clearing archived_at by hand would not."""
 
-    list_display = ("kind", "text", "about", "said_by", "date", "created_at", "archived_at")
-    list_filter = ("kind", ("archived_at", admin.EmptyFieldListFilter), "about")
-    list_select_related = ("about", "said_by")
+    list_display = ("kind", "topic", "text", "about", "said_by", "date", "created_at", "archived_at")
+    list_filter = ("kind", "topic", ("archived_at", admin.EmptyFieldListFilter), "about")
+    list_select_related = ("topic", "about", "said_by")
     search_fields = ("text", "source_text")
     raw_id_fields = ("source_message", "replaced_by")
 
@@ -34,4 +34,4 @@ class MemoryAdmin(admin.ModelAdmin):
         self.message_user(request, f"Restored {restored} memories.", messages.SUCCESS)
 
     def get_queryset(self, request: HttpRequest) -> QuerySet:
-        return Memory.history.select_related("about", "said_by")
+        return Memory.history.select_related("topic", "about", "said_by")

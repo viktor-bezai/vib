@@ -103,6 +103,7 @@ class Remember(_Action):
     # The brief is kinds here, not its own actions: a 10th action makes the schema too large for the API.
     kind: Literal["fact", "date", "rule", "preference", "brief_item", "brief_time"]
     text: str = Field(description="One short sentence, in Russian.")
+    topic: str = Field(description="What it is about: one of the topics listed, or a new short one when none fits.")
     about: int | None = Field(description="Id of the family member it is about, or null for the whole family.")
     day: date | None = Field(description="Only for the date kind: the date itself. Null otherwise.")
     replaces_memory_id: int | None = Field(description="Id of an older memory of the same kind this one replaces.")

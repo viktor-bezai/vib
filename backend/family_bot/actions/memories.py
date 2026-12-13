@@ -3,7 +3,8 @@ from family_bot.actions.memory_history import archive_memory
 from family_bot.domain.actions import Forget, ListRules, Remember
 from family_bot.domain.brief import DEFAULT_BRIEF_TIME, parse_brief_time
 from family_bot.domain.schedule import yearly_recurrence
-from family_bot.models import ChatMessage, Event, FamilyMember, Memory
+from family_bot.domain.topics import normalize_topic
+from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Topic
 
 _TEXT_MAX = 500
 _EVENT_TITLE_MAX = Event._meta.get_field("title").max_length
@@ -24,11 +25,13 @@ class RememberHandler:
         if kind == Memory.Kind.BRIEF_TIME:
             text = _brief_time(text)
         about = context.member(action.about) if action.about is not None else None
+        topic = _topic(action.topic)
         replaced = self._replaced(action, kind)
 
         memory = Memory.objects.create(
             kind=kind,
             text=text,
+            topic=topic,
             date=action.day,
             about=about,
             said_by=source.author,
@@ -86,6 +89,15 @@ def _changed(kind: Memory.Kind, text: str, replaced: Memory | None) -> str | Non
             return f"Добавил в утреннюю сводку: {text}"
         return f"Заменил в утренней сводке «{replaced.text}» на: {text}"
     return None
+
+
+def _topic(name: str) -> Topic:
+    """The topic by its normalized name, added when it is new: the family's topics grow with what they tell."""
+    try:
+        topic, _ = Topic.objects.get_or_create(name=normalize_topic(name))
+    except ValueError as error:
+        raise ActionRejected(str(error)) from None
+    return topic
 
 
 # Memories have no chat_id on purpose: the bot serves one family. Events and reminders keep one because they are sent.
