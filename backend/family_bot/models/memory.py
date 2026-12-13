@@ -1,5 +1,6 @@
 from django.db import models
 
+from family_bot.managers.memory_manager import MemoryManager
 from family_bot.models.chat_message import ChatMessage
 from family_bot.models.family_member import FamilyMember
 
@@ -12,6 +13,10 @@ class Memory(models.Model):
         DATE = "date", "Date"  # A birthday or anniversary; it also gets a yearly event.
         RULE = "rule", "Rule"  # A standing wish for the bot. Shapes wording and timing, never permissions.
         PREFERENCE = "preference", "Preference"
+        # One thing the morning brief holds, in the family's words ("погода в Лондоне и что надеть").
+        BRIEF_ITEM = "brief_item", "Brief item"
+        # When the brief comes, "HH:MM". At most one; with none, domain.brief.DEFAULT_BRIEF_TIME.
+        BRIEF_TIME = "brief_time", "Brief time"
 
     kind = models.CharField(max_length=16, choices=Kind.choices)
     text = models.TextField()
@@ -28,6 +33,8 @@ class Memory(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = MemoryManager()
 
     class Meta:
         db_table = "family_bot_memories"

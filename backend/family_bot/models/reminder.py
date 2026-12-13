@@ -9,7 +9,7 @@ class Reminder(models.Model):
     """One message the bot must send at due_at, exactly once."""
 
     class Kind(models.TextChoices):
-        DIGEST = "digest", "Morning digest"  # 8:00, lists the day's events.
+        BRIEF = "brief", "Morning brief"  # Its time and items are the family's memories.
         EVENT_SOON = "event_soon", "Before an event"  # At one of the event's remind_before offsets.
         CUSTOM = "custom", "Custom"  # "@bot remind us at 15:00 to ..."
 
@@ -54,8 +54,8 @@ class Reminder(models.Model):
             ),
             models.UniqueConstraint(
                 fields=("chat_id", "due_at"),
-                condition=models.Q(kind="digest"),
-                name="reminder_one_digest_per_morning",
+                condition=models.Q(kind="brief"),
+                name="reminder_one_brief_per_time",
             ),
             models.UniqueConstraint(
                 fields=("event", "due_at"),

@@ -19,6 +19,7 @@ from family_bot.services import (
     ImageReader,
     JokeTeller,
     MessageCollector,
+    MorningBrief,
     ReminderSender,
     delete_expired_messages,
 )
@@ -68,8 +69,13 @@ class FamilyBot:
             zone=self._config.timezone,
             policy=self._config.jokes,
         )
+        brief = MorningBrief(router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone)
         reminders = ReminderSender(
-            router=router, messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+            brief=brief,
         )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
         self._assistant = Assistant(
@@ -77,7 +83,7 @@ class FamilyBot:
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
-            features=(analyzer, jokes, reminders, images),
+            features=(analyzer, jokes, reminders, brief, images),
         )
         # Which update types arrive is set once, in ALLOWED_UPDATES.
         application.add_handler(
@@ -99,6 +105,8 @@ class FamilyBot:
         application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, first=ANALYZE_EVERY, name="analyzer")
 
         async def remind(context: ContextTypes.DEFAULT_TYPE) -> None:
+            # Booked on every tick, so a change of its time or items in the chat needs nothing more.
+            await call_sync(brief.book)
             await call_sync(reminders.send_due)
 
         # first=0: reminders missed during a deploy go out right after the start.

@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from family_bot.models import Event, FamilyMember, Memory, Reminder
@@ -20,6 +20,7 @@ class FamilyState:
     memories: Sequence[Memory]
     events: Sequence[Event]
     reminders: Sequence[Reminder]
+    brief_at: time | None  # None: the brief is off.
 
     @classmethod
     def load(cls, chat_id: int, now: datetime, zone: ZoneInfo, memory_context: MemoryContext) -> "FamilyState":
@@ -31,6 +32,7 @@ class FamilyState:
             memories=memory_context.memories(),
             events=list(Event.objects.upcoming(chat_id, today)),
             reminders=list(Reminder.objects.pending_custom(chat_id)),
+            brief_at=Memory.objects.brief_schedule(),
         )
 
     def sections(self) -> list[str]:
@@ -40,4 +42,10 @@ class FamilyState:
             section("Memories", [memory_line(memory) for memory in self.memories]),
             section("Upcoming events", [event_line(event) for event in self.events]),
             section("Pending reminders", [reminder_line(reminder, self.zone) for reminder in self.reminders]),
+            section("Morning brief", [self._brief_line()]),
         ]
+
+    def _brief_line(self) -> str:
+        if self.brief_at is None:
+            return "off: it has no brief_item memories"
+        return f"every day at {self.brief_at:%H:%M}; it holds the brief_item memories"
