@@ -66,6 +66,15 @@ class BotConfig:
         )
 
 
+def family_timezone() -> ZoneInfo:
+    """The family's time zone alone, for code that runs without the bot's secrets, like the admin."""
+    problems: list[str] = []
+    zone = _timezone(settings.FAMILY_TIMEZONE, problems)
+    if problems:
+        raise ImproperlyConfigured("; ".join(problems))
+    return zone
+
+
 # Each reader returns a usable value or adds to `problems`, so one start reports every mistake.
 
 

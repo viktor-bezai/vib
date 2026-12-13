@@ -1,8 +1,9 @@
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, Reply, required_text
+from family_bot.actions.memory_history import archive_memory
 from family_bot.domain.actions import Forget, ListRules, Remember
 from family_bot.domain.brief import DEFAULT_BRIEF_TIME, parse_brief_time
 from family_bot.domain.schedule import yearly_recurrence
-from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
+from family_bot.models import ChatMessage, Event, FamilyMember, Memory
 
 _TEXT_MAX = 500
 _EVENT_TITLE_MAX = Event._meta.get_field("title").max_length
@@ -36,11 +37,11 @@ class RememberHandler:
             source_image_text=source.image_text,
         )
         if replaced is not None:
-            _archive(replaced, context, replaced_by=memory)
+            archive_memory(replaced, context.now, replaced_by=memory)
         if kind == Memory.Kind.BRIEF_TIME:
             # The brief has one time: the new one replaces any other, named or not.
             for other in Memory.objects.filter(kind=kind).exclude(pk=memory.pk):
-                _archive(other, context, replaced_by=memory)
+                archive_memory(other, context.now, replaced_by=memory)
         if kind == Memory.Kind.DATE:
             self._add_yearly_event(memory, about, source, context)
 
@@ -87,17 +88,6 @@ def _changed(kind: Memory.Kind, text: str, replaced: Memory | None) -> str | Non
     return None
 
 
-def _archive(memory: Memory, context: ActionContext, replaced_by: Memory | None = None) -> None:
-    """Takes a memory out of use. A birthday's yearly plan stops too, as deleting the memory once did."""
-    memory.archived_at = context.now
-    memory.replaced_by = replaced_by
-    memory.save(update_fields=("archived_at", "replaced_by", "updated_at"))
-    for event in Event.objects.filter(memory=memory, status=Event.Status.ACTIVE):
-        event.status = Event.Status.CANCELLED
-        event.save(update_fields=("status", "updated_at"))
-        Reminder.objects.cancel_pending_for(event)
-
-
 # Memories have no chat_id on purpose: the bot serves one family. Events and reminders keep one because they are sent.
 
 
@@ -112,7 +102,7 @@ class ForgetHandler:
         memory = Memory.objects.filter(pk=action.memory_id).first()
         if memory is None:
             raise ActionRejected(f"no memory {action.memory_id}")
-        _archive(memory, context)
+        archive_memory(memory, context.now)
         return Outcome(reply=Reply(_forgotten(memory)), reply_to=action.message_id)
 
 

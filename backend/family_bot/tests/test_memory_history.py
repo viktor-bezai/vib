@@ -1,12 +1,19 @@
+from datetime import date
+
+from django.contrib.auth import get_user_model
 from django.forms import modelform_factory
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
-from family_bot.models import Memory
+from family_bot.actions.memory_history import archive_memory
+from family_bot.domain.schedule import yearly_recurrence
+from family_bot.models import Event, Memory
 
 
 class MemoryHistoryTests(TestCase):
-    def test_a_wrong_forget_can_be_undone_in_the_admin_even_when_its_replacement_is_archived(self) -> None:
+    def test_an_archived_memory_can_point_to_an_archived_replacement(self) -> None:
+        # Django's own forms see archived memories, so a replace chain can be edited in the admin.
         newer = Memory.objects.create(kind=Memory.Kind.FACT, text="размер 37", archived_at=timezone.now())
         older = Memory.objects.create(
             kind=Memory.Kind.FACT, text="размер 36", archived_at=timezone.now(), replaced_by=newer
@@ -18,3 +25,26 @@ class MemoryHistoryTests(TestCase):
         )
 
         self.assertTrue(form.is_valid(), form.errors)
+
+    def test_restoring_a_forgotten_birthday_in_the_admin_brings_back_its_yearly_plan(self) -> None:
+        birthday = Memory.objects.create(kind=Memory.Kind.DATE, text="День рождения Лизы", date=date(2015, 3, 3))
+        event = Event.objects.create(
+            chat_id=-1,
+            title=birthday.text,
+            starts_on=birthday.date,
+            recurrence=yearly_recurrence(birthday.date),
+            memory=birthday,
+        )
+        archive_memory(birthday, timezone.now())
+        admin = get_user_model().objects.create_superuser(email="admin@example.com", password="x")
+        self.client.force_login(admin)
+
+        self.client.post(
+            reverse("admin:family_bot_memory_changelist"),
+            {"action": "restore", "_selected_action": [birthday.pk]},
+        )
+
+        birthday.refresh_from_db()
+        event.refresh_from_db()
+        self.assertIsNone(birthday.archived_at)
+        self.assertEqual(event.status, Event.Status.ACTIVE)
