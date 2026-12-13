@@ -1,5 +1,6 @@
 from django.db import models
 
+from family_bot.managers.memory_manager import MemoryManager
 from family_bot.models.chat_message import ChatMessage
 from family_bot.models.family_member import FamilyMember
 
@@ -32,6 +33,8 @@ class Memory(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = MemoryManager()
 
     class Meta:
         db_table = "family_bot_memories"

@@ -9,7 +9,7 @@ from django.utils import timezone
 from family_bot.ai.ports import AIError, StructuredRequest, Task, WebSearch
 from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.brief import BriefText, brief_send_at, next_brief_at
+from family_bot.domain.brief import BriefText, next_brief_at
 from family_bot.domain.schedule import next_start
 from family_bot.models import Event, Memory, Reminder
 from family_bot.services.chat_lines import section
@@ -59,14 +59,14 @@ class MorningBrief:
         now = self._clock()
         briefs = Reminder.objects.filter(chat_id=self._chat_id, kind=Reminder.Kind.BRIEF)
         pending = briefs.filter(status=Reminder.Status.PENDING)
-        if not Memory.objects.filter(kind=Memory.Kind.BRIEF_ITEM).exists():
+        send_at = Memory.objects.brief_schedule()
+        if send_at is None:
             # A brief due right now too: this runs before the sender, and an empty brief is no brief.
             pending.update(status=Reminder.Status.CANCELLED)
             return
         # Only future ones: a brief already due is the sender's to send or skip.
         future = pending.filter(due_at__gt=now)
-        saved_times = Memory.objects.filter(kind=Memory.Kind.BRIEF_TIME).values_list("text", flat=True)
-        due_at = next_brief_at(brief_send_at(saved_times), now, self._zone, self._last_sent_on(briefs))
+        due_at = next_brief_at(send_at, now, self._zone, self._last_sent_on(briefs))
         future.exclude(due_at=due_at).update(status=Reminder.Status.CANCELLED)
         # A time can come back after a change (8 -> 9 -> 8), and the table allows one brief per chat and time.
         brief, created = Reminder.objects.get_or_create(chat_id=self._chat_id, kind=Reminder.Kind.BRIEF, due_at=due_at)

@@ -15,7 +15,7 @@ DEFAULT_BRIEF_TIME = time(8, 0)
 def parse_brief_time(text: str) -> time:
     """A brief time as the AI writes it, "7:30" or "07:30". Raises ValueError for anything else."""
     hours, minutes = text.strip().split(":")
-    if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
+    if not (hours.isascii() and hours.isdigit() and minutes.isascii() and minutes.isdigit() and len(minutes) == 2):
         raise ValueError(f"not HH:MM: {text!r}")
     return time(int(hours), int(minutes))
 

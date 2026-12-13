@@ -64,6 +64,23 @@ class MorningBriefTests(TestCase):
         self.assertEqual(len(self.messenger.sent), 1)
         self.assertEqual(self._pending(), [datetime(2026, 12, 12, 9, 0, tzinfo=TORONTO)])
 
+    def test_a_time_changed_back_books_the_same_brief_again(self) -> None:
+        self._tick()
+        Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="09:00")
+        self._tick()
+        Memory.objects.filter(kind=Memory.Kind.BRIEF_TIME).delete()
+        self._tick()
+
+        self.assertEqual(self._pending(), [datetime(2026, 12, 11, 8, 0, tzinfo=TORONTO)])
+
+    def test_a_time_already_past_today_starts_tomorrow(self) -> None:
+        self.now = NOW.replace(hour=7, minute=45)
+        self._tick()
+        Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="07:30")
+        self._tick()
+
+        self.assertEqual(self._pending(), [datetime(2026, 12, 12, 7, 30, tzinfo=TORONTO)])
+
     def test_a_brief_with_no_items_is_not_sent(self) -> None:
         self._tick()
         Memory.objects.filter(kind=Memory.Kind.BRIEF_ITEM).delete()
