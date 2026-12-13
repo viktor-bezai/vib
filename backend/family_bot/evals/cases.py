@@ -62,6 +62,7 @@ class WantMemory:
     kind: str  # One kind, or a few joined by "|" when either is right ("fact|preference").
     text_has: tuple[str, ...]  # Any of these, ignoring case.
     about: str | None = None
+    topic: str | None = None  # One topic, or a few joined by "|"; None: not checked.
 
 
 @dataclass(frozen=True)
@@ -170,7 +171,18 @@ ANALYZER_CASES = (
         # Prod 2026-12-13: "А тут за газ <link>" was saved as "Газ оплачиваем через Enbridge Gas", the link lost.
         "a link in a fact is kept as written",
         chat=(("Саша", "бот, запомни: за газ платим тут https://www.enbridgegas.com/myaccount", 3),),
-        want_memories=(WantMemory("fact", ("enbridgegas.com/myaccount",)),),
+        want_memories=(WantMemory("fact", ("enbridgegas.com/myaccount",), topic="счета"),),
+    ),
+    AnalyzerCase(
+        "a fact lands in the topic it belongs to, and a new topic only when none fits",
+        chat=(
+            ("Аня", "бот, запомни: зимние шины лежат в гараже на верхней полке", 4),
+            ("Аня", "и ещё: Лиза ходит в бассейн по средам, тренер Ольга, телефон 519-555-0142", 3),
+        ),
+        want_memories=(
+            WantMemory("fact", ("шин",), topic="машина|дом"),
+            WantMemory("fact", ("519-555-0142",), about="Лиза"),
+        ),
     ),
     AnalyzerCase(
         "an item is added to the morning brief",

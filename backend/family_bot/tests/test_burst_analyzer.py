@@ -16,7 +16,7 @@ from family_bot.domain.actions import (
     SaveEvent,
 )
 from family_bot.domain.confirmations import ConfirmationText
-from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
+from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder, Topic
 from family_bot.services import BurstAnalyzer, ConfirmationWriter
 from family_bot.services.analyzer import NO_BUDGET_NOTICE
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
@@ -249,6 +249,7 @@ class BurstAnalyzerTests(TestCase):
             CancelEvent(type="cancel_event", message_id=3, event_id=999),
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=3,
                 kind="fact",
                 text="Размер обуви у Саши 37",
@@ -334,6 +335,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=4,
                 kind="rule",
                 text="По выходным напоминай не раньше 10:00",
@@ -361,6 +363,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=4,
                 kind="brief_time",
                 text="7:30",
@@ -452,11 +455,33 @@ class BurstAnalyzerTests(TestCase):
         self.assertTrue(Memory.history.filter(pk=fact.pk, archived_at=NOW).exists())
         self.assertNotIn("обуви у Саши 37", self.model.requests[1].user)
 
+    def test_a_topic_written_differently_is_the_same_topic(self) -> None:
+        self._message(4, "бот, за интернет платим Rogers")
+        self._answer(
+            Remember(
+                type="remember",
+                topic=" Счета ",
+                message_id=4,
+                kind="fact",
+                text="Интернет: Rogers",
+                about=None,
+                day=None,
+                replaces_memory_id=None,
+            )
+        )
+        topics_before = Topic.objects.count()
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(Memory.objects.get(text="Интернет: Rogers").topic.name, "счета")
+        self.assertEqual(Topic.objects.count(), topics_before)
+
     def test_a_memory_keeps_the_familys_own_words_and_shows_them_to_the_ai(self) -> None:
         self._message(4, "А тут за газ https://enbridgegas.com/login/")
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=4,
                 kind="fact",
                 text="Газ оплачиваем через Enbridge Gas",
@@ -477,6 +502,7 @@ class BurstAnalyzerTests(TestCase):
         self._answer(
             Remember(
                 type="remember",
+                topic="семья",
                 message_id=6,
                 kind="date",
                 text="День рождения Саши",

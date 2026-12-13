@@ -3,9 +3,12 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from django.db import transaction
+
 from family_bot.models import Event, Memory, Reminder
 
 
+@transaction.atomic
 def archive_memory(memory: Memory, now: datetime, replaced_by: Memory | None = None) -> None:
     """The bot stops using it; the history keeps it. A birthday's yearly plan stops too."""
     memory.archived_at = now
@@ -29,6 +32,21 @@ def _in_use_replacement(memory: Memory) -> Memory | None:
     return None
 
 
+@transaction.atomic
+def erase_memory(memory: Memory) -> int:
+    """Deletes a memory for good, with every older version it replaced, so words the family wants gone (a password
+    in the same message) leave the database and every export. Returns how many were deleted."""
+    ids = {memory.pk}
+    newer = [memory.pk]
+    while newer:
+        # A brief time can replace several at once, so every branch is followed.
+        newer = list(Memory.history.filter(replaced_by__in=newer).exclude(pk__in=ids).values_list("pk", flat=True))
+        ids.update(newer)
+    Memory.history.filter(pk__in=ids).delete()
+    return len(ids)
+
+
+@transaction.atomic
 def restore_memory(memory: Memory, now: datetime, zone: ZoneInfo) -> None:
     """Undoes archive_memory: the memory is in use again, and its yearly plan and reminders come back. Undoing a
     replace archives the replacement, so there are never two rules or two birthdays for one thing.

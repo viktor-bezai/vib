@@ -181,7 +181,7 @@ def _analyzer(
     problems = []
     events = list(Event.objects.filter(status=Event.Status.ACTIVE).prefetch_related("people"))
     problems += _match("event", case.want_events, events, _event_fits, _event_text)
-    memories = list(Memory.objects.select_related("about"))
+    memories = list(Memory.objects.select_related("topic", "about"))
     problems += _match("memory", case.want_memories, memories, _memory_fits, _memory_text)
     reminders = list(Reminder.objects.pending_custom(CHAT))
     problems += _match(
@@ -375,9 +375,11 @@ def _event_text(got: Event) -> str:
 
 def _memory_fits(want: WantMemory, got: Memory) -> bool:
     about = got.about.display_name if got.about else None
-    return got.kind in want.kind.split("|") and _has(got.text, want.text_has) and about == want.about
+    topic_fits = want.topic is None or (got.topic is not None and got.topic.name in want.topic.split("|"))
+    return got.kind in want.kind.split("|") and _has(got.text, want.text_has) and about == want.about and topic_fits
 
 
 def _memory_text(got: Memory) -> str:
     about = f" about {got.about.display_name}" if got.about else ""
-    return f"{got.kind}{about}: {got.text}"
+    topic = f" [{got.topic.name}]" if got.topic else ""
+    return f"{got.kind}{topic}{about}: {got.text}"

@@ -26,12 +26,13 @@ class Event(models.Model):
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
     created_by = models.ForeignKey(
-        FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="events_created"
+        FamilyMember, null=True, blank=True, on_delete=models.PROTECT, related_name="events_created"
     )
     source_message = models.ForeignKey(
         ChatMessage, null=True, blank=True, on_delete=models.SET_NULL, related_name="events"
     )
-    # The yearly event of a birthday or anniversary goes with its memory when that is forgotten or replaced.
+    # The yearly event of a birthday or anniversary. Archiving the memory cancels it; deleting the memory for good
+    # (the admin's "Erase") deletes it too.
     memory = models.ForeignKey(Memory, null=True, blank=True, on_delete=models.CASCADE, related_name="events")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

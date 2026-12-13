@@ -26,10 +26,11 @@ def member_line(member: FamilyMember) -> str:
 
 
 def memory_line(memory: Memory) -> str:
+    topic = f", topic {memory.topic.name}" if memory.topic else ""
     about = f", about {memory.about.display_name}" if memory.about else ""
     said_by = f", said by {memory.said_by.display_name}" if memory.said_by else ""
     day = f" {memory.date:%Y-%m-%d}" if memory.date else ""
-    line = f"- id {memory.pk} [{memory.kind}{about}{said_by}]{day} {memory.text}"
+    line = f"- id {memory.pk} [{memory.kind}{topic}{about}{said_by}]{day} {memory.text}"
     words = _own_words(memory)
     return f"{line}\n  (their words: {words})" if words else line
 
