@@ -8,7 +8,7 @@ from family_bot.ai.ports import ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.reminders import ReminderText
 from family_bot.models import ChatMessage, Event, FamilyMember, Reminder
-from family_bot.services import ReminderSender
+from family_bot.services import MorningBrief, ReminderSender
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
 CHAT = -1001
@@ -26,7 +26,8 @@ class ReminderSenderTests(TestCase):
         self.messenger = FakeMessenger()
         self.now = NOW
         router = ModelRouter({Task.WRITE_REMINDER: self.model}, {Task.WRITE_REMINDER: Decimal("2")}, lambda: self.now)
-        self.sender = ReminderSender(router, self.messenger, CHAT, TORONTO, clock=lambda: self.now)
+        brief = MorningBrief(router, CHAT, TORONTO, clock=lambda: self.now)
+        self.sender = ReminderSender(router, self.messenger, CHAT, TORONTO, brief, clock=lambda: self.now)
 
     def _weekly_rehearsal(self) -> Event:
         event = Event.objects.create(

@@ -28,8 +28,8 @@ add new sections at the end.
   one-line reactions to messages with a hook (#238); it says what it cannot do yet, from the
   `capabilities` its features declare (#240). All released (#237, #239, #241). Then
   reminders the family adjusts in the chat (#243), a reply to a reminder changes it (#244), a
-  notice when the AI money runs out (#245), released in #247. The bot is a group admin. **Next: the adjustable
-  morning brief, with web search** (1.5).
+  notice when the AI money runs out (#245), released in #247. The bot is a group admin. Then the morning brief, adjustable in the chat,
+  with web search (1.5).
 - The bot runs only on the server. Local tests use a dev bot in a private chat with Viktor (1.4).
 
 ---
@@ -72,15 +72,15 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   with a time. Custom reminders ("напомни в 15:00 ...") tag who they are for. The AI writes each
   reminder when it is due (`write_reminder_v1.md`); if it cannot, the saved text goes out.
 - **Morning brief** (Viktor, 2026-12-12): adjustable in the chat ("добавь погоду", "убери ...",
-  "присылай в 7:30"). It starts as the day's plans at 8:00. Weather and other items come from web
-  search.
+  "присылай в 7:30"), never hardcoded. It starts as the day's plans at 8:00. Weather and other items
+  come from web search. The bot calls it "утренняя сводка" and understands "брифинг" too.
 - **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
   Never passwords or hints to them.
 - **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
-- **Budget, per task** (Viktor, 2026-12-12): the analyzer $14, answers $3, jokes $4, reminder
-  wording $2, confirmations $1 a month (`AI_ROUTES[...].budget_usd`), so no other task can stop plan
-  saving. Together $24, under the Console workspace limit of $25, so our own stop comes first. The
-  reminder and confirmation money came from the analyzer, which spends under $2 on Haiku. Viktor
+- **Budget, per task** (Viktor, 2026-12-12): the analyzer $11, answers $3, jokes $4, reminder
+  wording $2, confirmations $1, pictures $1, the morning brief $3 a month (`AI_ROUTES[...].budget_usd`),
+  so no other task can stop plan saving. Together $25, the Console workspace limit. The reminder,
+  confirmation and brief money came from the analyzer, which spends under $2 on Haiku. Viktor
   checks real spend in a week or two.
 - **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: dry and sarcastic by
   default in everything it writes (answers, reminders, confirmations, jokes), not afraid that someone
@@ -111,7 +111,8 @@ Telegram group --long polling--> vib-bot container (one process)
                                    |- analyzer tick (every 30 s): finds bursts quiet for 2 minutes,
                                    |    one AI call per burst
                                    |- reminder tick (every 30 s): sends due reminders
-                                   '- daily jobs: morning brief, 7-day cleanup of raw messages
+                                   |    (and books the next morning brief, sent the same way)
+                                   '- daily job: 7-day cleanup of raw messages
                                          |
                                    VIB Postgres: FamilyMember, ChatMessage, Memory, Event, Reminder, AIUsage
 ```
@@ -225,13 +226,14 @@ Telegram group --long polling--> vib-bot container (one process)
 - [x] **Build:** the reminder tick (`ReminderSender`): send once, AI wording with tags, reminder
       times from the family's rules (`remind_before`), late ones skipped (prod's overdue one from
       2026-12-12 too). Eval cases for timing and a `reminders` suite.
-- [ ] **Build:** the morning brief, adjustable in the chat (1.2). Its time and items are data the
-      analyzer changes (new actions, like rules), "что в сводке?" lists them. At brief time one AI
-      call writes it: the day's plans (birthdays too) plus each item, with web search
-      (`web_search_20260318`, a `max_uses` cap). Its own task and budget; if the AI fails, the plans
-      go out as plain text. Check first with a real call: search results carry citations, and the
-      docs say citations cannot be combined with structured output. If so, search in one step and
-      shape the answer in a second.
+- [x] **Build:** the morning brief, adjustable in the chat (1.2). Its items and its time are memories
+      (`brief_item`, `brief_time` "HH:MM"), so the family adds, changes, removes and lists them like
+      rules, with no new analyzer action: a 10th action made the schema's grammar too large for the
+      API (checked 2026-12-12). The first item, "Планы на сегодня, дни рождения тоже", comes from a
+      data migration and can be removed. `MorningBrief` books it as a `brief` reminder on every
+      reminder tick (one a day, none without items) and writes it with one AI call (`write_brief`,
+      Opus `low`, up to 4 searches, about $0.04-0.08). If the AI fails, today's plans go out plain.
+      Eval suite `brief` and analyzer cases for add, remove, time, and "напомни утром в брифинге".
 - [x] **Build:** web search in answers ("бот, какая завтра погода?"): `web_search_20260318`, at most 3
       searches, checked with a real call to work together with structured output in one request. A
       place with none named means the family's home from memory; with none there, the bot asks.
@@ -287,8 +289,8 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($14 / $3 /
-      $4 / $2 / $1), and the price of web search, before the brief's budget is set. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($11 / $3 /
+      $4 / $2 / $1 / $1 / $3), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)
@@ -365,7 +367,7 @@ family_bot/
 +   jokes.py              JokeTeller: after a read burst, maybe one joke (limits in domain/jokes.py)
 +   assistant.py          Assistant: instant answers to messages addressed to the bot
 +   reminders.py          ReminderSender: due check, send once, AI wording, next repeat
-.   brief.py              the adjustable morning brief (web search)
++   brief.py              MorningBrief: books and writes the brief from the family's memories
   messaging/
 +   ports.py              Messenger Protocol: send, react (mention comes with reminders)
 +   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,

@@ -13,6 +13,7 @@ from family_bot.domain.reminders import ReminderText
 from family_bot.domain.schedule import next_start
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, FamilyMember, Reminder
+from family_bot.services.brief import MorningBrief
 from family_bot.services.chat_lines import local_time, section
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
@@ -44,13 +45,16 @@ class ReminderSender:
         messenger: Messenger,
         family_chat_id: int,
         zone: ZoneInfo,
+        brief: MorningBrief,
         memory_context: MemoryContext | None = None,
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
+        """`brief` writes the morning brief, which goes out as a `brief` reminder."""
         self._router = router
         self._messenger = messenger
         self._chat_id = family_chat_id
         self._zone = zone
+        self._brief = brief
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
         # Words already written for a reminder Telegram refused, so a retry does not pay for them again.
@@ -136,6 +140,8 @@ class ReminderSender:
             Reminder.objects.book_for_event(event, now, self._zone)
 
     def _words(self, reminder: Reminder, now: datetime) -> str:
+        if reminder.kind == Reminder.Kind.BRIEF:
+            return self._brief.write()
         people = list(self._people(reminder))
         request = StructuredRequest(
             system=with_voice(_PROMPT),

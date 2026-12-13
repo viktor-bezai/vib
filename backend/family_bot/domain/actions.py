@@ -97,10 +97,10 @@ class CancelReminder(_Action):
 
 
 class Remember(_Action):
-    """A fact, date, rule or preference worth keeping after the chat is gone."""
+    """A fact, date, rule or preference worth keeping after the chat is gone, or an item of the morning brief."""
 
     type: Literal["remember"]
-    kind: Literal["fact", "date", "rule", "preference"]
+    kind: Literal["fact", "date", "rule", "preference", "brief_item", "brief_time"]
     text: str = Field(description="One short sentence, in Russian.")
     about: int | None = Field(description="Id of the family member it is about, or null for the whole family.")
     day: date | None = Field(description="Only for the date kind: the date itself. Null otherwise.")

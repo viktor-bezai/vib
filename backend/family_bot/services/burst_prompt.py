@@ -43,6 +43,6 @@ def _reply_line(message_id: int, reminder: Reminder) -> str:
             about = f"the plan event id {reminder.event.pk} ({reminder.event.title})"
         case Reminder.Kind.CUSTOM:
             about = f"a reminder someone asked for, already sent ({reminder.text})"
-        case Reminder.Kind.DIGEST:
-            about = "the morning digest"
+        case Reminder.Kind.BRIEF:
+            about = "the morning brief"
     return f"- message {message_id} replies to your reminder about {about}"
