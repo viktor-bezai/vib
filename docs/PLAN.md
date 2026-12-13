@@ -108,7 +108,7 @@ None right now.
 ```
 Telegram group --long polling--> vib-bot container (one process)
                                    |- collector: saves each message (and edits) to the database
-                                   |- analyzer tick (every 30 s): finds bursts quiet for 2 minutes,
+                                   |- analyzer tick (every 30 s): finds bursts ready (2 quiet minutes, or 5 waiting),
                                    |    one AI call per burst
                                    |- reminder tick (every 30 s): sends due reminders
                                    |    (and books the next morning brief, sent the same way)
@@ -118,10 +118,11 @@ Telegram group --long polling--> vib-bot container (one process)
 ```
 
 - **Bursts, not single messages.** Family chat comes in bursts ("rehearsal tomorrow" / "what time?"
-  / "5"). When the chat has been quiet for about 2 minutes, the bot sends the new messages,
+  / "5"). When the family has been quiet for about 2 minutes (the bot's own answers do not count),
+  or the oldest unread message has waited 5 minutes in a busy chat, the bot sends the new messages,
   a few earlier ones for context, the upcoming reminders and the family list to the AI in one call.
 - **All state in the database, no timers in memory.** Each `ChatMessage` has an `analyzed_at`. The
-  analyzer tick picks unanalyzed messages whose chat has been quiet for 2 minutes. A restart in the
+  analyzer tick picks unanalyzed messages that are ready by that rule. A restart in the
   middle of a burst loses nothing: the next tick finds the same messages. A burst that fails 3 times
   is marked failed and skipped, so one bad message never burns money in a loop.
 - **Structured answer, checked before use.** The AI returns a list of actions through structured

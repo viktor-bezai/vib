@@ -30,9 +30,10 @@ class ChatMessageManager(models.Manager):
         )
 
     def last_activity(self, chat_id: int) -> datetime | None:
-        """When the chat last had a new message or an edit."""
+        """When the family last wrote or edited a message. The bot's own answers do not count: talking to the bot
+        must not keep it from saving what was said."""
         latest = Greatest("sent_at", Coalesce("edited_at", "sent_at"))
-        return self.filter(chat_id=chat_id).aggregate(latest=Max(latest))["latest"]
+        return self.filter(chat_id=chat_id, from_bot=False).aggregate(latest=Max(latest))["latest"]
 
     def by_message_id(self, chat_id: int, message_ids: Iterable[int]) -> dict[int, "ChatMessage"]:
         """The given messages of one chat with their authors, keyed by their Telegram id."""
