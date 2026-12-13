@@ -6,7 +6,9 @@ from family_bot.models.family_member import FamilyMember
 
 
 class Memory(models.Model):
-    """Something worth keeping after the raw chat is gone, until someone asks to forget it."""
+    """Something worth keeping after the raw chat is gone. Forgetting or replacing one archives it, never deletes:
+    the family's history stays for export, and a wrong forget can be undone in the admin.
+    """
 
     class Kind(models.TextChoices):
         FACT = "fact", "Fact"
@@ -31,15 +33,26 @@ class Memory(models.Model):
     source_message = models.ForeignKey(
         ChatMessage, null=True, blank=True, on_delete=models.SET_NULL, related_name="memories"
     )
+    # The family's own words and what a picture in that message showed, kept after the chat is deleted:
+    # `text` is the AI's short version and can lose a link or a number.
+    source_text = models.TextField(blank=True)
+    source_image_text = models.TextField(blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True, help_text="Set when forgotten or replaced.")
+    replaced_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replaced")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = MemoryManager()
+    # Archived ones too: for the admin and the export.
+    history = models.Manager()
 
     class Meta:
         db_table = "family_bot_memories"
         ordering = ("kind", "created_at")
         verbose_name_plural = "memories"
+        # Django's own lookups (admin forms, links between memories, dumpdata) see archived ones too; our code
+        # asks for `objects` by name, so it sees only memories in use.
+        default_manager_name = "history"
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(kind="date", date__isnull=False)

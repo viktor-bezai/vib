@@ -167,6 +167,12 @@ HOME = SeedMemory("fact", "Семья живёт в Лондоне, Онтари
 
 ANALYZER_CASES = (
     AnalyzerCase(
+        # Prod 2026-12-13: "А тут за газ <link>" was saved as "Газ оплачиваем через Enbridge Gas", the link lost.
+        "a link in a fact is kept as written",
+        chat=(("Саша", "бот, запомни: за газ платим тут https://www.enbridgegas.com/myaccount", 3),),
+        want_memories=(WantMemory("fact", ("enbridgegas.com/myaccount",)),),
+    ),
+    AnalyzerCase(
         "an item is added to the morning brief",
         chat=(("Саша", "бот, добавь в утреннюю сводку погоду", 3),),
         seeds=Seeds(memories=(PLANS_ITEM,)),

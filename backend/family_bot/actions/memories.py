@@ -1,4 +1,5 @@
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, Reply, required_text
+from family_bot.actions.memory_history import archive_memory
 from family_bot.domain.actions import Forget, ListRules, Remember
 from family_bot.domain.brief import DEFAULT_BRIEF_TIME, parse_brief_time
 from family_bot.domain.schedule import yearly_recurrence
@@ -26,13 +27,21 @@ class RememberHandler:
         replaced = self._replaced(action, kind)
 
         memory = Memory.objects.create(
-            kind=kind, text=text, date=action.day, about=about, said_by=source.author, source_message=source
+            kind=kind,
+            text=text,
+            date=action.day,
+            about=about,
+            said_by=source.author,
+            source_message=source,
+            source_text=source.text,
+            source_image_text=source.image_text,
         )
         if replaced is not None:
-            replaced.delete()
+            archive_memory(replaced, context.now, replaced_by=memory)
         if kind == Memory.Kind.BRIEF_TIME:
             # The brief has one time: the new one replaces any other, named or not.
-            Memory.objects.filter(kind=kind).exclude(pk=memory.pk).delete()
+            for other in Memory.objects.filter(kind=kind).exclude(pk=memory.pk):
+                archive_memory(other, context.now, replaced_by=memory)
         if kind == Memory.Kind.DATE:
             self._add_yearly_event(memory, about, source, context)
 
@@ -83,7 +92,8 @@ def _changed(kind: Memory.Kind, text: str, replaced: Memory | None) -> str | Non
 
 
 class ForgetHandler:
-    """Removes a memory. Removing is easy to miss, so it always gets a reply saying what was forgotten."""
+    """Archives a memory: the bot stops using it, the history keeps it. Removing is easy to miss, so it always gets
+    a reply saying what was forgotten."""
 
     capability = "forget something when asked"
 
@@ -92,7 +102,7 @@ class ForgetHandler:
         memory = Memory.objects.filter(pk=action.memory_id).first()
         if memory is None:
             raise ActionRejected(f"no memory {action.memory_id}")
-        memory.delete()
+        archive_memory(memory, context.now)
         return Outcome(reply=Reply(_forgotten(memory)), reply_to=action.message_id)
 
 
