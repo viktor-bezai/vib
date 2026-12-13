@@ -13,7 +13,7 @@ from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, ProviderUna
 from family_bot.ai.prompts import load_prompt
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.actions import Action, BurstAnalysis
-from family_bot.domain.burst import CONTEXT_MESSAGES, MAX_BURST_MESSAGES, is_quiet
+from family_bot.domain.burst import CONTEXT_MESSAGES, MAX_BURST_MESSAGES, is_ready
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, Reminder
 from family_bot.services.burst_prompt import BurstSnapshot, render
@@ -103,7 +103,7 @@ class BurstAnalyzer:
         is_retry = retried.exists()
         burst = list((retried if is_retry else waiting).select_related("author")[:MAX_BURST_MESSAGES])
         now = self._clock()
-        if not burst or not is_quiet(ChatMessage.objects.last_activity(self._chat_id), now):
+        if not burst or not is_ready(burst[0].sent_at, ChatMessage.objects.last_activity(self._chat_id), now):
             return []
 
         request = StructuredRequest(

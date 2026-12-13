@@ -76,6 +76,21 @@ class BurstAnalyzerTests(TestCase):
         self.assertIsNotNone(message.analyzed_at)
         self.assertEqual(self.model.calls, 1)
 
+    def test_the_bots_own_answer_does_not_hold_back_reading(self) -> None:
+        self._message(1, "бот, добавь погоду в сводку", age=timedelta(minutes=3))
+        ChatMessage.objects.record_bot_message(CHAT, 2, "Сейчас запишу", NOW - timedelta(seconds=10))
+
+        self.assertTrue(self._analyzer().analyze_next_burst())
+
+    def test_a_busy_chat_is_read_once_its_oldest_message_waited_five_minutes(self) -> None:
+        self._message(1, "напомни через 10 минут выключить духовку", age=timedelta(minutes=4))
+        self._message(2, "а ещё", age=timedelta(seconds=30))
+        self.assertFalse(self._analyzer().analyze_next_burst())
+
+        ChatMessage.objects.filter(message_id=1).update(sent_at=NOW - timedelta(minutes=5))
+
+        self.assertEqual([m.message_id for m in self._analyzer().analyze_next_burst()], [1, 2])
+
     def test_a_plan_becomes_one_event_with_its_reminder_and_a_reaction(self) -> None:
         self._message(1, "Саша, завтра в 17:00 репетиция")
         self._answer(
