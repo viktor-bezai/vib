@@ -1,4 +1,5 @@
 from datetime import date
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.forms import modelform_factory
@@ -6,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from family_bot.actions.memory_history import archive_memory
+from family_bot.actions.memory_history import archive_memory, restore_memory
 from family_bot.domain.schedule import yearly_recurrence
 from family_bot.models import Event, Memory
 
@@ -48,3 +49,14 @@ class MemoryHistoryTests(TestCase):
         event.refresh_from_db()
         self.assertIsNone(birthday.archived_at)
         self.assertEqual(event.status, Event.Status.ACTIVE)
+
+    def test_restoring_a_replaced_rule_takes_its_replacement_out_of_use(self) -> None:
+        old = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай за час")
+        new = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай за 30 минут")
+        archive_memory(old, timezone.now(), replaced_by=new)
+
+        restore_memory(old, timezone.now(), ZoneInfo("America/Toronto"))
+
+        self.assertEqual(list(Memory.objects.filter(kind=Memory.Kind.RULE)), [old])
+        new.refresh_from_db()
+        self.assertEqual(new.replaced_by, old)
