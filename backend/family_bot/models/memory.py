@@ -50,6 +50,9 @@ class Memory(models.Model):
         db_table = "family_bot_memories"
         ordering = ("kind", "created_at")
         verbose_name_plural = "memories"
+        # Django's own lookups (admin forms, links between memories, dumpdata) see archived ones too; our code
+        # asks for `objects` by name, so it sees only memories in use.
+        default_manager_name = "history"
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(kind="date", date__isnull=False)

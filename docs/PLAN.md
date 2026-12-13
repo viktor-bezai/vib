@@ -101,6 +101,8 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   lost is not lost (Viktor, 2026-12-13: a family knowledge base that keeps growing). Forget and
   replace never delete: the old memory gets `archived_at` and `replaced_by`, stays for export and the
   admin, and leaves every prompt (`Memory.objects` sees only active ones, `Memory.history` all).
+  So "забудь" stops the bot using a memory but keeps its words; deleting it in the admin removes it
+  for good.
 - **Telegram: long polling** with `python-telegram-bot`. No webhook, no nginx change, no public URL.
 
 ### 1.3 Open questions for Viktor

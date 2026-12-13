@@ -30,7 +30,8 @@ def memory_line(memory: Memory) -> str:
     said_by = f", said by {memory.said_by.display_name}" if memory.said_by else ""
     day = f" {memory.date:%Y-%m-%d}" if memory.date else ""
     line = f"- id {memory.pk} [{memory.kind}{about}{said_by}]{day} {memory.text}"
-    return f"{line}\n  (their words: {_own_words(memory)})" if _own_words(memory) else line
+    words = _own_words(memory)
+    return f"{line}\n  (their words: {words})" if words else line
 
 
 def _own_words(memory: Memory) -> str:
