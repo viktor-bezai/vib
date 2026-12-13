@@ -301,6 +301,18 @@ class BurstAnalyzerTests(TestCase):
 
         self.assertEqual([m.message_id for m in self._analyzer().analyze_next_burst()], [9])
 
+    def test_messages_read_again_see_what_was_said_between_them(self) -> None:
+        # Prod 2026-12-12: without the bot's question between them, "напоминай про такие" saved nothing.
+        picture = self._message(23, "а теперь видишь?", age=timedelta(minutes=30))
+        between = self._message(25, "Дни духа: 16, 17 и 18 декабря. За сколько напоминать?", age=timedelta(minutes=29))
+        answer = self._message(26, "напоминай про такие вещи накануне и в сам день", age=timedelta(minutes=28))
+        ChatMessage.objects.filter(pk=between.pk).update(analyzed_at=NOW)
+        ChatMessage.objects.filter(pk__in=[picture.pk, answer.pk]).update(not_done_at=NOW)
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertIn("За сколько напоминать?", self.model.requests[0].user)
+
     def test_a_new_rule_replaces_the_one_it_contradicts_and_says_so(self) -> None:
         old = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай в 8:00")
         self._message(4, "бот, по выходным напоминай не раньше 10")
