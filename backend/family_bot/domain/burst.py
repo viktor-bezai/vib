@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 QUIET_PERIOD = timedelta(minutes=2)
 # A long burst (after a day offline) is read in parts, so one call never grows past a cheap size.
 MAX_BURST_MESSAGES = 40
-# Already-read messages sent before the burst, so "5" can be read as an answer to "what time?".
-CONTEXT_MESSAGES = 6
+# Already-read messages sent before the burst, so "5" can be read as an answer to "what time?", and
+# "добавь, что я просил" can reach a request a few exchanges back.
+CONTEXT_MESSAGES = 20
 
 
 def is_quiet(last_activity: datetime | None, now: datetime) -> bool:
