@@ -212,9 +212,9 @@ class BurstAnalyzerTests(TestCase):
         )
         self.assertFalse(Reminder.objects.filter(status=Reminder.Status.PENDING).exists())
 
-    def test_a_reply_to_the_morning_digest_is_read_like_any_message(self) -> None:
+    def test_a_reply_to_the_morning_brief_is_read_like_any_message(self) -> None:
         Reminder.objects.create(
-            kind=Reminder.Kind.DIGEST,
+            kind=Reminder.Kind.BRIEF,
             chat_id=CHAT,
             due_at=NOW - timedelta(hours=12),
             status=Reminder.Status.SENT,
@@ -224,7 +224,7 @@ class BurstAnalyzerTests(TestCase):
 
         self._analyzer().analyze_next_burst()
 
-        self.assertIn("message 6 replies to your reminder about the morning digest", self.model.requests[0].user)
+        self.assertIn("message 6 replies to your reminder about the morning brief", self.model.requests[0].user)
         message.refresh_from_db()
         self.assertIsNotNone(message.analyzed_at)
 
@@ -245,7 +245,7 @@ class BurstAnalyzerTests(TestCase):
 
         self._analyzer().analyze_next_burst()
 
-        self.assertEqual(Memory.objects.get().about, self.kid)
+        self.assertEqual(Memory.objects.get(kind=Memory.Kind.FACT).about, self.kid)
         message.refresh_from_db()
         self.assertIsNotNone(message.analyzed_at)
         # What was not done is said, so a plan is never lost without a word.
@@ -330,11 +330,44 @@ class BurstAnalyzerTests(TestCase):
 
         self._analyzer().analyze_next_burst()
 
-        rule = Memory.objects.get()
+        rule = Memory.objects.get(kind=Memory.Kind.RULE)
         self.assertEqual(rule.said_by, self.kid)
         self.assertEqual(
             self.messenger.sent,
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
+        )
+
+    def test_the_family_moves_the_morning_brief_and_is_told_the_new_time(self) -> None:
+        self._message(4, "бот, присылай сводку в 7:30")
+        Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="09:00")
+        self._answer(
+            Remember(
+                type="remember",
+                message_id=4,
+                kind="brief_time",
+                text="7:30",
+                about=None,
+                day=None,
+                replaces_memory_id=None,
+            )
+        )
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(Memory.objects.get(kind=Memory.Kind.BRIEF_TIME).text, "07:30")
+        self.assertEqual(self.messenger.sent, [(CHAT, "Сводка теперь приходит каждый день в 07:30", 4)])
+
+    def test_removing_the_last_brief_item_says_the_brief_is_off(self) -> None:
+        Memory.objects.filter(kind=Memory.Kind.BRIEF_ITEM).delete()
+        item = Memory.objects.create(kind=Memory.Kind.BRIEF_ITEM, text="Погода")
+        self._message(4, "бот, не присылай сводку")
+        self._answer(Forget(type="forget", message_id=4, memory_id=item.pk))
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(
+            self.messenger.sent,
+            [(CHAT, "Убрал из утренней сводки: Погода. Больше сводок не будет, пока не добавите что-нибудь.", 4)],
         )
 
     def _garlic_reminder(self) -> CreateReminder:
@@ -406,7 +439,7 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(Event.objects.get().recurrence, "FREQ=YEARLY")
 
         self._message(7, "забудь про день рождения")
-        self._answer(Forget(type="forget", message_id=7, memory_id=Memory.objects.get().pk))
+        self._answer(Forget(type="forget", message_id=7, memory_id=Memory.objects.get(kind=Memory.Kind.DATE).pk))
         self._analyzer().analyze_next_burst()
 
         self.assertFalse(Event.objects.exists())

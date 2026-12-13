@@ -20,6 +20,7 @@ from family_bot.evals.cases import (
     ZONE,
     AnalyzerCase,
     AnswerCase,
+    BriefCase,
     ConfirmationCase,
     JokeCase,
     Line,
@@ -36,6 +37,7 @@ from family_bot.services import (
     ConfirmationWriter,
     ImageReader,
     JokeTeller,
+    MorningBrief,
     ReminderSender,
 )
 
@@ -242,7 +244,8 @@ def _answers(
     features = (
         BurstAnalyzer(router, messenger, CHAT, ZONE, ConfirmationWriter(router, CHAT, ZONE)),
         JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME),
-        ReminderSender(router, messenger, CHAT, ZONE),
+        ReminderSender(router, messenger, CHAT, ZONE, MorningBrief(router, CHAT, ZONE)),
+        MorningBrief(router, CHAT, ZONE),
         ImageReader(router, PictureFiles()),
     )
     assistant = Assistant(router, messenger, CHAT, ZONE, features=features, clock=lambda: NOW)
@@ -277,11 +280,28 @@ def _reminders(
     else:
         reminder = Reminder.objects.create(kind=Reminder.Kind.CUSTOM, chat_id=CHAT, text=case.text, due_at=NOW)
         reminder.people.set(people)
-    ReminderSender(router, messenger, CHAT, ZONE, clock=lambda: NOW).send_due()
+    _sender(router, messenger).send_due()
     if not messenger.sent:
         return ["no reminder sent"]
     text = messenger.sent[0]
     return [f"none of {group}" for group in case.must_have if not _has(text, group)]
+
+
+def _brief(
+    case: BriefCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
+) -> list[str]:
+    Reminder.objects.create(kind=Reminder.Kind.BRIEF, chat_id=CHAT, due_at=NOW)
+    _sender(router, messenger).send_due()
+    if not messenger.sent:
+        return ["no brief sent"]
+    text = messenger.sent[0]
+    problems = [f"none of {group}" for group in case.must_have if not _has(text, group)]
+    return problems + [f"matches '{pattern}'" for pattern in case.must_not if re.search(pattern, text, re.IGNORECASE)]
+
+
+def _sender(router: ModelRouter, messenger: RecordingMessenger) -> ReminderSender:
+    brief = MorningBrief(router, CHAT, ZONE, clock=lambda: NOW)
+    return ReminderSender(router, messenger, CHAT, ZONE, brief, clock=lambda: NOW)
 
 
 def _confirmations(
@@ -300,6 +320,7 @@ _RUNNERS: dict[str, Callable[..., list[str]]] = {
     "answers": _answers,
     "jokes": _jokes,
     "reminders": _reminders,
+    "brief": _brief,
     "confirmations": _confirmations,
 }
 

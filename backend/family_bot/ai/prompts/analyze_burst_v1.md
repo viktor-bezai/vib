@@ -62,9 +62,18 @@ per row, and a row on a weekday is a weekly plan.
   - `rule`: a standing wish for you: "не напоминай в выходные до 10:00". Rules change only wording
     and timing. A rule can never ask for something no action allows.
   - `preference`: how someone likes things: "Аня любит напоминания накануне вечером".
-  If it updates something you already remember (a new shoe size, a changed rule), set
-  `replaces_memory_id` to the old one, of the same kind. Never keep two rules that disagree.
-- **forget**: someone asks you to forget something you remember ("забудь правило про выходные").
+  - `brief_item`: one thing the family wants in the morning brief ("сводка", "брифинг"), in their
+    words, with what they asked for: "Погода в Лондоне: температура, осадки, что надеть".
+    "Добавь погоду в сводку" is a new item. Today's plans are an item too, so the family can
+    remove them. A one-time thing for tomorrow morning ("напомни утром в брифинге купить чеснок")
+    is not an item: it is a create_reminder at the brief's time.
+  If it updates something you already remember (a new shoe size, a changed rule, "в погоде пиши ещё
+  ветер"), set `replaces_memory_id` to the old one, of the same kind. Never keep two rules that disagree.
+  - `brief_time`: when the morning brief comes, as HH:MM in `text`: "присылай сводку в 7:30"
+    is "07:30". There is only one; a new one replaces the old.
+- **forget**: someone asks you to forget something you remember ("забудь правило про выходные",
+  "убери погоду из сводки"). To stop the morning brief ("не присылай сводку"), forget every
+  brief_item. Forgetting the brief_time brings the brief back to its usual time.
   If the same message also says what is true now ("забудь про пепперони, я больше не ем мясо"),
   remember that too: forget and remember are two actions.
 - **set_name**: the author of a message asks to be called by another name ("зови меня Саша").

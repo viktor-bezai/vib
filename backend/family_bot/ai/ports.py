@@ -18,6 +18,7 @@ class Task(StrEnum):
     WRITE_REMINDER = "write_reminder"
     CONFIRM = "confirm"
     READ_IMAGE = "read_image"
+    WRITE_BRIEF = "write_brief"
     # Test runs of the tasks above (python manage.py run_evals). Never routed: only a ledger with its own budget.
     EVAL = "eval"
 
@@ -30,6 +31,7 @@ ROUTED_TASKS = (
     Task.WRITE_REMINDER,
     Task.CONFIRM,
     Task.READ_IMAGE,
+    Task.WRITE_BRIEF,
 )
 
 

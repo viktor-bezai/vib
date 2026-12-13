@@ -160,7 +160,7 @@ FAMILY_BOT_PRIVATE_CHAT_ONLY = False
 # Changing a model is an edit here, not in services (docs/PLAN.md 1.7).
 AI_ROUTES = {
     # Haiku at medium matched Opus on the eval set (13/13 twice, 2026-12-12) at about 1/20 of the cost.
-    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "14"},
+    "analyze_burst": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "11"},
     "answer_question": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
     # Humor is where a stronger model pays off, and joke calls are rare (FAMILY_BOT_JOKES).
     "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "4"},
@@ -170,6 +170,8 @@ AI_ROUTES = {
     "confirm": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "1"},
     # A picture is read once, on arrival, into text every other task uses; a few a week.
     "read_image": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "1"},
+    # The morning brief, once a day, with web search for its items (weather, news): about $0.08 a brief.
+    "write_brief": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
 }
 # What `python manage.py run_evals` may spend in a month. Billed as its own task, so tests never use the bot's budgets.
 FAMILY_BOT_EVAL_BUDGET_USD = "5"

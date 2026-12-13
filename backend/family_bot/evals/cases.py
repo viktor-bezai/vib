@@ -134,6 +134,16 @@ class ReminderCase:
 
 
 @dataclass(frozen=True)
+class BriefCase:
+    """The morning brief, due now. Its items are the seeds' brief_item memories."""
+
+    name: str
+    seeds: Seeds
+    must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
+    must_not: tuple[str, ...] = ()  # Regexes the brief must not match, ignoring case.
+
+
+@dataclass(frozen=True)
 class ConfirmationCase:
     """A reply to `asked` (who, text) that says `facts`, the way the analyzer's actions put them."""
 
@@ -151,7 +161,38 @@ RULES = (
     SeedMemory("fact", "Лиза занимается танцами", about="Лиза"),
 )
 
+PLANS_ITEM = SeedMemory("brief_item", "Планы на сегодня, дни рождения тоже")
+WEATHER_ITEM = SeedMemory("brief_item", "Погода: температура, осадки, что надеть")
+HOME = SeedMemory("fact", "Семья живёт в Лондоне, Онтарио")
+
 ANALYZER_CASES = (
+    AnalyzerCase(
+        "an item is added to the morning brief",
+        chat=(("Саша", "бот, добавь в утреннюю сводку погоду", 3),),
+        seeds=Seeds(memories=(PLANS_ITEM,)),
+        want_memories=(WantMemory("brief_item", ("план",)), WantMemory("brief_item", ("погод",))),
+        want_reply_has=("сводк",),
+    ),
+    AnalyzerCase(
+        "an item is removed from the morning brief",
+        chat=(("Аня", "убери погоду из брифинга, сами в окно посмотрим", 3),),
+        seeds=Seeds(memories=(PLANS_ITEM, WEATHER_ITEM)),
+        want_memories=(WantMemory("brief_item", ("план",)),),
+    ),
+    AnalyzerCase(
+        "the morning brief moves to another time",
+        chat=(("Аня", "бот, присылай сводку в 7:30, в 8 мы уже выходим", 3),),
+        seeds=Seeds(memories=(PLANS_ITEM,)),
+        want_memories=(WantMemory("brief_item", ("план",)), WantMemory("brief_time", ("07:30",))),
+    ),
+    AnalyzerCase(
+        # Prod 2026-12-12: "напомни утром в брифинге купить чеснок" must not become a brief item for every day.
+        "a one-time thing for tomorrow's brief is a reminder at the brief's time",
+        chat=(("Саша", "просто напомни утром в брифинге купить чеснок, ещё конфеты и печенье", 3),),
+        seeds=Seeds(memories=(PLANS_ITEM,)),
+        want_memories=(WantMemory("brief_item", ("план",)),),
+        want_reminders=(WantReminder(datetime(2026, 12, 11, 8, 0, tzinfo=ZONE), ("чеснок",), ("Саша",)),),
+    ),
     AnalyzerCase(
         "a schedule in a picture becomes weekly plans",
         chat=(("Саша", "это расписание кружков Лизы", 4), ("Саша", "бот, запомни", 3)),
@@ -466,6 +507,28 @@ REMINDER_CASES = (
     ),
 )
 
+# NOW is Thursday 20:00; the brief is written as if it were morning.
+BRIEF_CASES = (
+    BriefCase(
+        "the plans and the weather at home",
+        seeds=Seeds(
+            events=(SeedEvent("Тренировка по танцам", date(2026, 12, 10), time(21, 0), people=("Лиза",)),),
+            memories=(HOME, PLANS_ITEM, WEATHER_ITEM),
+        ),
+        must_have=(("танц",), ("21:00",), ("°", "градус")),
+        must_not=(r"https?://", r"@\w"),
+    ),
+    BriefCase(
+        "a rule brings tomorrow's school day into the brief, and only the items asked for are there",
+        seeds=Seeds(
+            events=(SeedEvent("День пижам в школе", TOMORROW, people=("Лиза",)),),
+            memories=(PLANS_ITEM, SeedMemory("rule", "Про школьные дни духа напоминать в сводке за день до")),
+        ),
+        must_have=(("пижам",),),
+        must_not=(r"°", r"погод"),
+    ),
+)
+
 CONFIRMATION_CASES = (
     ConfirmationCase(
         "a reminder is confirmed with its time",
@@ -493,5 +556,6 @@ ALL_SUITES = {
     "answers": ANSWER_CASES,
     "jokes": JOKE_CASES,
     "reminders": REMINDER_CASES,
+    "brief": BRIEF_CASES,
     "confirmations": CONFIRMATION_CASES,
 }
