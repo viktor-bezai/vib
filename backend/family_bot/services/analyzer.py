@@ -140,8 +140,10 @@ class BurstAnalyzer:
         return [] if is_retry else burst
 
     def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
+        # Up to the last message, not the first: what was said between them (the bot's own answer, a message
+        # already read) is what a message read again, or a reply, is about.
         earlier = (
-            ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=burst[0].sent_at)
+            ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=burst[-1].sent_at)
             .exclude(pk__in=[message.pk for message in burst])
             .select_related("author")
             .order_by("-sent_at", "-message_id")[:CONTEXT_MESSAGES]
