@@ -111,7 +111,7 @@ def _wipe() -> None:
         raise NotTheEvalDatabase(f"refusing to wipe {name!r}: cases run only in a *{EVAL_DB_SUFFIX} database")
     # AI usage stays, for the eval budget.
     for model in (Reminder, Event, Memory, Joke, ChatMessage, FamilyMember):
-        model.objects.all().delete()
+        model._base_manager.all().delete()
 
 
 def _family() -> dict[str, FamilyMember]:

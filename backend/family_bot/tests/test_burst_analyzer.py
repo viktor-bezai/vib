@@ -347,6 +347,9 @@ class BurstAnalyzerTests(TestCase):
 
         rule = Memory.objects.get(kind=Memory.Kind.RULE)
         self.assertEqual(rule.said_by, self.kid)
+        # The old rule is history, not gone: kept for export, out of every prompt.
+        old.refresh_from_db()
+        self.assertEqual((old.archived_at, old.replaced_by), (NOW, rule))
         self.assertEqual(
             self.messenger.sent,
             [(CHAT, "Заменил правило «Напоминай в 8:00» на: По выходным напоминай не раньше 10:00", 4)],
@@ -437,7 +440,39 @@ class BurstAnalyzerTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [(CHAT, "Правила:\n1. Не писать после 22:00", 6)])
 
-    def test_forgetting_a_birthday_also_removes_its_yearly_event(self) -> None:
+    def test_a_forgotten_memory_is_kept_as_history_and_leaves_every_prompt(self) -> None:
+        fact = Memory.objects.create(kind=Memory.Kind.FACT, text="Размер обуви у Саши 37")
+        self._message(4, "забудь размер обуви")
+        self._answer(Forget(type="forget", message_id=4, memory_id=fact.pk))
+        self._analyzer().analyze_next_burst()
+
+        self._message(5, "что ты помнишь?")
+        self._analyzer().analyze_next_burst()
+
+        self.assertTrue(Memory.history.filter(pk=fact.pk, archived_at=NOW).exists())
+        self.assertNotIn("обуви у Саши 37", self.model.requests[1].user)
+
+    def test_a_memory_keeps_the_familys_own_words_and_shows_them_to_the_ai(self) -> None:
+        self._message(4, "А тут за газ https://enbridgegas.com/login/")
+        self._answer(
+            Remember(
+                type="remember",
+                message_id=4,
+                kind="fact",
+                text="Газ оплачиваем через Enbridge Gas",
+                about=None,
+                day=None,
+                replaces_memory_id=None,
+            )
+        )
+        self._analyzer().analyze_next_burst()
+
+        self._message(5, "а где платим за газ?")
+        self._analyzer().analyze_next_burst()
+
+        self.assertIn("https://enbridgegas.com/login/", self.model.requests[1].user)
+
+    def test_forgetting_a_birthday_also_stops_its_yearly_event(self) -> None:
         self._message(6, "у Саши день рождения 3 марта")
         self._answer(
             Remember(
@@ -457,7 +492,8 @@ class BurstAnalyzerTests(TestCase):
         self._answer(Forget(type="forget", message_id=7, memory_id=Memory.objects.get(kind=Memory.Kind.DATE).pk))
         self._analyzer().analyze_next_burst()
 
-        self.assertFalse(Event.objects.exists())
+        self.assertFalse(Event.objects.filter(status=Event.Status.ACTIVE).exists())
+        self.assertFalse(Reminder.objects.filter(status=Reminder.Status.PENDING).exists())
 
     def test_a_burst_that_keeps_failing_is_given_up_after_three_tries(self) -> None:
         self._message(5, "...")
