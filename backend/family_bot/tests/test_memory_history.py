@@ -60,3 +60,14 @@ class MemoryHistoryTests(TestCase):
         self.assertEqual(list(Memory.objects.filter(kind=Memory.Kind.RULE)), [old])
         new.refresh_from_db()
         self.assertEqual(new.replaced_by, old)
+
+    def test_restoring_the_first_of_a_replace_chain_takes_the_last_one_out_of_use(self) -> None:
+        first = Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="08:00")
+        second = Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="07:30")
+        third = Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="07:00")
+        archive_memory(first, timezone.now(), replaced_by=second)
+        archive_memory(second, timezone.now(), replaced_by=third)
+
+        restore_memory(first, timezone.now(), ZoneInfo("America/Toronto"))
+
+        self.assertEqual(list(Memory.objects.filter(kind=Memory.Kind.BRIEF_TIME)), [first])

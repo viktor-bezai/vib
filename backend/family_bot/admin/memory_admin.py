@@ -23,11 +23,15 @@ class MemoryAdmin(admin.ModelAdmin):
 
     @admin.action(description="Restore (undo forget or replace)")
     def restore(self, request: HttpRequest, queryset: QuerySet) -> None:
-        archived = list(queryset.filter(archived_at__isnull=False))
         now, zone = timezone.now(), family_timezone()
-        for memory in archived:
-            restore_memory(memory, now, zone)
-        self.message_user(request, f"Restored {len(archived)} memories.", messages.SUCCESS)
+        restored = 0
+        for memory_id in queryset.values_list("pk", flat=True):
+            # Read fresh: restoring one in the selection can archive another (its replacement).
+            memory = Memory.history.get(pk=memory_id)
+            if memory.archived_at is not None:
+                restore_memory(memory, now, zone)
+                restored += 1
+        self.message_user(request, f"Restored {restored} memories.", messages.SUCCESS)
 
     def get_queryset(self, request: HttpRequest) -> QuerySet:
         return Memory.history.select_related("about", "said_by")
