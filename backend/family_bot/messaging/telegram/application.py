@@ -90,7 +90,13 @@ class FamilyBot:
             if burst:
                 await call_sync(jokes.consider, burst)
 
-        application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, name="analyzer")
+        async def retry_not_done(context: ContextTypes.DEFAULT_TYPE) -> None:
+            queued = await call_sync(analyzer.queue_not_done)
+            logger.info("Queued %d messages with refused actions to read again", queued)
+
+        # Before the first analysis: a start most often follows a release, which may have fixed a refusal.
+        application.job_queue.run_once(retry_not_done, when=0, name="retry-not-done")
+        application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, first=ANALYZE_EVERY, name="analyzer")
 
         async def remind(context: ContextTypes.DEFAULT_TYPE) -> None:
             await call_sync(reminders.send_due)

@@ -252,6 +252,12 @@ Telegram group --long polling--> vib-bot container (one process)
       завтра" and "первое напоминание придёт утром 15-го", read from the chat while the plans had been
       refused. Plans and reminders in an answer now come only from the saved lists; a request seen
       only in the chat is said to be missing.
+- [x] **Fix:** nobody types a request twice (Viktor, 2026-12-12). A message with a refused action is
+      marked (`ChatMessage.not_done_at`) and read again after each start, which most often follows a
+      release; what works then is said ("Теперь получилось записать: ..."), a second refusal is only
+      logged. "проверь и добавь, что я просил" reaches back 20 messages (was 6), and so does a question
+      about an earlier request that was never saved. The wider window makes every analyzer prompt
+      longer: look at the analyzer's `AIUsage` in the two-week check.
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When

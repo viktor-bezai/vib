@@ -20,6 +20,7 @@ from family_bot.services.burst_prompt import BurstSnapshot, render
 from family_bot.services.confirmations import ConfirmationWriter
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
+from family_bot.services.retention import RAW_MESSAGE_RETENTION
 
 logger = logging.getLogger(__name__)
 
@@ -39,13 +40,22 @@ NOTICE_GAP = timedelta(hours=24)
 @dataclass(frozen=True)
 class _Applied:
     outcomes: list[Outcome]
-    # Actions a check refused or the database could not save: the family is told, or the plan is silently lost.
+    # Refused for the first time: the family is told, or the plan is silently lost.
     not_done: list[Action]
+    # Done on a message read again after a refusal: its ✍ is far up the chat, so it is said.
+    done_now: list[Action]
 
 
 def _not_done_notice(actions: Sequence[Action]) -> str:
-    what = "; ".join(dict.fromkeys(action.summary() for action in actions))
-    return f"Не получилось записать: {what}. Скажи ещё раз, чуть по-другому."
+    return f"Не получилось записать: {_summaries(actions)}. Попробую ещё раз после обновления."
+
+
+def _done_now_notice(actions: Sequence[Action]) -> str:
+    return f"Теперь получилось записать: {_summaries(actions)}."
+
+
+def _summaries(actions: Sequence[Action]) -> str:
+    return "; ".join(dict.fromkeys(action.summary() for action in actions))
 
 
 class BurstAnalyzer:
@@ -53,6 +63,7 @@ class BurstAnalyzer:
 
     All state is in the database (`ChatMessage.analyzed_at`), so a restart loses nothing. Each action is checked
     by its handler (command pattern, actions/registry.py), and a bad one is skipped without stopping the rest.
+    A message with a refused action is marked (`not_done_at`) and read again after the next start.
     """
 
     def __init__(
@@ -77,9 +88,20 @@ class BurstAnalyzer:
     def capabilities(self) -> tuple[str, ...]:
         return capabilities()
 
+    def queue_not_done(self) -> int:
+        """Called at start, most often after a release: what was refused may work now. Returns how many wait."""
+        since = self._clock() - RAW_MESSAGE_RETENTION
+        return ChatMessage.objects.queue_not_done(self._chat_id, since)
+
     def analyze_next_burst(self) -> list[ChatMessage]:
-        """Analyzes the waiting burst if the chat is quiet. Returns the messages read, or [] when none were."""
-        burst = list(ChatMessage.objects.awaiting_analysis(self._chat_id).select_related("author")[:MAX_BURST_MESSAGES])
+        """Analyzes the waiting burst if the chat is quiet. Returns the messages read, or [] when none were or they
+        were read again (old news, not something to joke about)."""
+        waiting = ChatMessage.objects.awaiting_analysis(self._chat_id)
+        # Messages read again go first, in their own pass: mixed with new ones, the context would be theirs,
+        # days old, and a new "5" would lose the question it answers.
+        retried = waiting.filter(not_done_at__isnull=False)
+        is_retry = retried.exists()
+        burst = list((retried if is_retry else waiting).select_related("author")[:MAX_BURST_MESSAGES])
         now = self._clock()
         if not burst or not is_quiet(ChatMessage.objects.last_activity(self._chat_id), now):
             return []
@@ -113,8 +135,9 @@ class BurstAnalyzer:
             self._count_failure(burst, error)
             return []
         self._show(applied.outcomes)
-        self._say_not_done(applied.not_done)
-        return burst
+        self._say(_not_done_notice, applied.not_done)
+        self._say(_done_now_notice, applied.done_now)
+        return [] if is_retry else burst
 
     def _snapshot(self, burst: Sequence[ChatMessage], now: datetime) -> BurstSnapshot:
         earlier = (
@@ -142,27 +165,39 @@ class BurstAnalyzer:
         context = ActionContext(
             chat_id=self._chat_id, now=now, zone=self._zone, messages={m.message_id: m for m in burst}
         )
+        read_again = {message.message_id for message in burst if message.not_done_at is not None}
         outcomes = []
-        not_done: list[Action] = []
+        refused: list[Action] = []
+        done_now: list[Action] = []
         for action in actions:
             try:
                 # A savepoint per action, so a rejected one leaves nothing half-written.
                 with transaction.atomic():
-                    outcomes.append(apply_action(action, context))
+                    outcome = apply_action(action, context)
             except ActionRejected as reason:
                 logger.warning("Rejected %s from message %s: %s", action.type, action.message_id, reason)
-                not_done.append(action)
+                refused.append(action)
             except DatabaseError as error:
                 # The savepoint undid only this action; a constraint it breaks would break it on every retry too.
                 logger.error("Skipped %s from message %s: %s", action.type, action.message_id, type(error).__name__)
-                not_done.append(action)
+                refused.append(action)
+            else:
+                outcomes.append(outcome)
+                # Only what got a ✍ was saved; a list of rules, said again, is not news.
+                if action.message_id in read_again and outcome.saved_message_id is not None:
+                    done_now.append(action)
         # A message edited during the call keeps waiting: its new text is read in the next burst.
-        read = Q()
+        unchanged = Q()
         for message in burst:
-            read |= Q(pk=message.pk, text=message.text)
-        ChatMessage.objects.filter(read).update(analyzed_at=now)
+            unchanged |= Q(pk=message.pk, text=message.text)
+        read = ChatMessage.objects.filter(unchanged)
+        refused_ids = {action.message_id for action in refused}
+        read.filter(message_id__in=refused_ids).update(analyzed_at=now, not_done_at=now)
+        read.exclude(message_id__in=refused_ids).update(analyzed_at=now, not_done_at=None)
         logger.info("Analyzed %d messages: %d actions, %d applied", len(burst), len(actions), len(outcomes))
-        return _Applied(outcomes, not_done)
+        # Refused again after a retry: already said once, so only the log has it.
+        not_done = [action for action in refused if action.message_id not in read_again]
+        return _Applied(outcomes, not_done, done_now)
 
     def _say_no_budget(self, now: datetime) -> None:
         """Tells the family once a day. The bot's own messages are kept, so a restart does not say it again."""
@@ -206,10 +241,10 @@ class BurstAnalyzer:
                 text = self._confirmations.write(outcome.reply, answered.get(outcome.reply_to))
                 self._deliver(self._messenger.send, self._chat_id, text, outcome.reply_to)
 
-    def _say_not_done(self, actions: Sequence[Action]) -> None:
-        """A plain text, not the AI's: the family must see what was not saved, even when the AI is what failed."""
+    def _say(self, notice: Callable[[Sequence[Action]], str], actions: Sequence[Action]) -> None:
+        """A plain text, not the AI's: the family must see what was or was not saved, even when the AI fails."""
         if actions:
-            self._deliver(self._messenger.send, self._chat_id, _not_done_notice(actions), actions[0].message_id)
+            self._deliver(self._messenger.send, self._chat_id, notice(actions), actions[0].message_id)
 
     def _deliver(self, send: Callable[..., object], *args: object) -> None:
         try:

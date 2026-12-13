@@ -168,6 +168,8 @@ def _analyzer(
     lines = _chat(case.chat, members)
     if case.picture is not None:
         _send_picture(case.picture, lines[0], router)
+    ChatMessage.objects.filter(pk__in=[line.pk for line in lines[: case.handled]]).update(analyzed_at=NOW)
+    ChatMessage.objects.filter(pk__in=[lines[i].pk for i in case.tried_before]).update(not_done_at=NOW)
     if case.replies_to_reminder_of is not None:
         _reply_to_sent_reminder(Event.objects.get(title=case.replies_to_reminder_of), lines[-1])
     if case.replies_to_custom_reminder is not None:

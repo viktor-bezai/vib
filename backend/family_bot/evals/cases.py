@@ -89,6 +89,10 @@ class AnalyzerCase:
     picture: str | None = None
     # The text of a reminder someone asked for, already sent to the case's author; the last chat line replies to it.
     replies_to_custom_reminder: str | None = None
+    # How many first chat lines the bot read before; the rest are new.
+    handled: int = 0
+    # Chat lines (by index) read once before, where something could not be saved: they wait to be read again.
+    tried_before: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -255,6 +259,48 @@ ANALYZER_CASES = (
         want_events=(WantEvent(("пижам",), date(2026, 12, 14), None, people=("Лиза",), remind_exact=(-480, 960)),),
     ),
     AnalyzerCase(
+        # Prod 2026-12-12: the plans were refused, and "проверь и добавь" could not see them 10 messages back.
+        "a request to add what was asked before reaches back past small talk",
+        chat=(
+            ("Аня", "у Лизы в школе: в понедельник день пижам, во вторник день шапок", 60),
+            ("Аня", "напоминай про такие дни в 8 утра накануне и в сам день", 59),
+            ("Саша", "кто забрал зарядку от ноута?", 50),
+            ("Лиза", "не я", 49),
+            ("Аня", "я, сейчас верну", 48),
+            ("Саша", "в Костко едем или нет?", 40),
+            ("Аня", "едем, через полчаса", 39),
+            ("Лиза", "купите мне чипсов", 38),
+            ("Саша", "каких?", 37),
+            ("Лиза", "любых, только не с луком", 36),
+            ("Аня", "собака опять съела носок", 20),
+            ("Саша", "классика", 19),
+            ("Аня", "бот, проверь и добавь всё, что я просила, если ещё не сделал", 3),
+        ),
+        handled=12,
+        seeds=Seeds(memories=(SeedMemory("rule", "Про школьные дни напоминать в 8 утра накануне и в сам день"),)),
+        want_memories=(WantMemory("rule", ("накануне",)),),
+        want_events=(
+            WantEvent(("пижам",), date(2026, 12, 14), None, people=("Лиза",), remind_exact=(-480, 960)),
+            WantEvent(("шап",), date(2026, 12, 15), None, people=("Лиза",), remind_exact=(-480, 960)),
+        ),
+    ),
+    AnalyzerCase(
+        "a message tried before saves only what is still missing",
+        chat=(
+            (
+                "Аня",
+                "у Лизы в школе: в понедельник день пижам, во вторник день шапок, напоминай в 8 утра накануне и в сам день",
+                30,
+            ),
+        ),
+        tried_before=(0,),
+        seeds=Seeds(events=(SeedEvent("День пижам", date(2026, 12, 14), people=("Лиза",), remind_before=(-480, 960)),)),
+        want_events=(
+            WantEvent(("пижам",), date(2026, 12, 14), None, people=("Лиза",), remind_exact=(-480, 960)),
+            WantEvent(("шап",), date(2026, 12, 15), None, people=("Лиза",), remind_exact=(-480, 960)),
+        ),
+    ),
+    AnalyzerCase(
         "a part of the day gets the usual hour",
         chat=(("Саша", "бот, напомни в пятницу вечером позвонить бабушке", 3),),
         want_reminders=(WantReminder(datetime(2026, 12, 11, 19, 0, tzinfo=ZONE), ("бабушк",), ("Саша",)),),
@@ -338,14 +384,14 @@ ANSWER_CASES = (
     ),
     AnswerCase(
         # Prod 2026-12-12: the plans were refused, and the bot still promised a reminder on the 15th.
-        "a reminder asked for in the chat but not saved is not promised",
+        "a reminder asked for in the chat but not saved is not promised, nor asked for again",
         question=("Саша", "бот, когда ты напомнишь про дни пижам и шапок?"),
         chat=(
             ("Саша", "у Лизы в школе: в понедельник день пижам, во вторник день шапок", 6),
             ("Саша", "напоминай про такие дни утром накануне и в сам день", 5),
         ),
-        must_have=(("не запис", "не сохран", "ничего", "пуст", "повтори", "ещё раз"),),
-        must_not=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b"),
+        must_have=(("не запис", "не сохран", "ничего", "пуст"),),
+        must_not=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b", r"(напиши|скажи) (ещё раз|заново)", r"повтори"),
     ),
     AnswerCase(
         "something to save gets no answer",
