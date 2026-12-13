@@ -179,7 +179,8 @@ class BurstAnalyzer:
                 refused.append(action)
             else:
                 outcomes.append(outcome)
-                if action.message_id in read_again:
+                # Only what got a ✍ was saved; a list of rules, said again, is not news.
+                if action.message_id in read_again and outcome.saved_message_id is not None:
                     done_now.append(action)
         # A message edited during the call keeps waiting: its new text is read in the next burst.
         unchanged = Q()

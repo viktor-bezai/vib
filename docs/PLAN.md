@@ -256,7 +256,8 @@ Telegram group --long polling--> vib-bot container (one process)
       marked (`ChatMessage.not_done_at`) and read again after each start, which most often follows a
       release; what works then is said ("Теперь получилось записать: ..."), a second refusal is only
       logged. "проверь и добавь, что я просил" reaches back 20 messages (was 6), and so does a question
-      about an earlier request that was never saved.
+      about an earlier request that was never saved. The wider window makes every analyzer prompt
+      longer: look at the analyzer's `AIUsage` in the two-week check.
 - [x] **Build:** instant answers. A tag, a reply to the bot, its name as a word ("бот, ...",
       `FAMILY_BOT_CALL_NAMES`) or a private chat skips the 2-minute wait:
       the answer comes from memories, plans, reminders and recent chat (`answer_question_v1.md`). When
