@@ -110,6 +110,11 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   **When it grows:** every prompt gets all active memories (`AllMemories`). Switch `MemoryContext`
   to a search (by topic, then Postgres full-text over `text` and `source_text`) when the memories
   section passes about 20,000 tokens (roughly 600 memories), or answers start missing facts.
+  The database itself keeps the history rules: one brief time in use, a replaced memory is always
+  archived, and a family member with memories can't be deleted (make them inactive). Deleting a
+  memory in the admin erases it and every older version, for words that must go (a password).
+  **Next:** plans keep no history and no own words yet (a moved plan overwrites the old day), ended
+  repeating plans stay in every prompt, and a birthday with an unknown year gets an invented one.
 - **Telegram: long polling** with `python-telegram-bot`. No webhook, no nginx change, no public URL.
 
 ### 1.3 Open questions for Viktor

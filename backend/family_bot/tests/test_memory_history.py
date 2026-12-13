@@ -2,12 +2,13 @@ from datetime import date
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.forms import modelform_factory
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from family_bot.actions.memory_history import archive_memory, restore_memory
+from family_bot.actions.memory_history import archive_memory, erase_memory, restore_memory
 from family_bot.domain.schedule import yearly_recurrence
 from family_bot.models import Event, Memory
 
@@ -22,7 +23,8 @@ class MemoryHistoryTests(TestCase):
         form_class = modelform_factory(Memory, fields=("kind", "text", "replaced_by", "archived_at"))
 
         form = form_class(
-            {"kind": "fact", "text": "размер 36", "replaced_by": newer.pk, "archived_at": ""}, instance=older
+            {"kind": "fact", "text": "размер ровно 36", "replaced_by": newer.pk, "archived_at": older.archived_at},
+            instance=older,
         )
 
         self.assertTrue(form.is_valid(), form.errors)
@@ -62,12 +64,27 @@ class MemoryHistoryTests(TestCase):
         self.assertEqual(new.replaced_by, old)
 
     def test_restoring_the_first_of_a_replace_chain_takes_the_last_one_out_of_use(self) -> None:
-        first = Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="08:00")
-        second = Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="07:30")
-        third = Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="07:00")
+        first = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай за час")
+        second = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай за 30 минут")
+        third = Memory.objects.create(kind=Memory.Kind.RULE, text="Напоминай за 10 минут")
         archive_memory(first, timezone.now(), replaced_by=second)
         archive_memory(second, timezone.now(), replaced_by=third)
 
         restore_memory(first, timezone.now(), ZoneInfo("America/Toronto"))
 
-        self.assertEqual(list(Memory.objects.filter(kind=Memory.Kind.BRIEF_TIME)), [first])
+        self.assertEqual(list(Memory.objects.filter(kind=Memory.Kind.RULE)), [first])
+
+    def test_erasing_a_memory_removes_every_older_version_with_its_words(self) -> None:
+        first = Memory.objects.create(kind=Memory.Kind.FACT, text="Wi-Fi", source_text="wifi пароль 1234")
+        second = Memory.objects.create(kind=Memory.Kind.FACT, text="Wi-Fi роутер в кладовке")
+        archive_memory(first, timezone.now(), replaced_by=second)
+
+        erase_memory(second)
+
+        self.assertFalse(Memory.history.filter(source_text__contains="1234").exists())
+
+    def test_the_database_keeps_one_brief_time_in_use(self) -> None:
+        Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="07:30")
+
+        with self.assertRaises(IntegrityError):
+            Memory.objects.create(kind=Memory.Kind.BRIEF_TIME, text="08:00")
