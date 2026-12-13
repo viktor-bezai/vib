@@ -357,6 +357,19 @@ class BurstAnalyzerTests(TestCase):
         self.assertEqual(Memory.objects.get(kind=Memory.Kind.BRIEF_TIME).text, "07:30")
         self.assertEqual(self.messenger.sent, [(CHAT, "Сводка теперь приходит каждый день в 07:30", 4)])
 
+    def test_removing_the_last_brief_item_says_the_brief_is_off(self) -> None:
+        Memory.objects.filter(kind=Memory.Kind.BRIEF_ITEM).delete()
+        item = Memory.objects.create(kind=Memory.Kind.BRIEF_ITEM, text="Погода")
+        self._message(4, "бот, не присылай сводку")
+        self._answer(Forget(type="forget", message_id=4, memory_id=item.pk))
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(
+            self.messenger.sent,
+            [(CHAT, "Убрал из утренней сводки: Погода. Больше сводок не будет, пока не добавите что-нибудь.", 4)],
+        )
+
     def _garlic_reminder(self) -> CreateReminder:
         return CreateReminder(
             type="create_reminder", message_id=7, text="купить чеснок", people=[self.kid.pk], day=NOW.date(), at="20:30"

@@ -125,7 +125,9 @@ def _forgotten(memory: Memory) -> str:
     if memory.kind == Memory.Kind.RULE:
         return f"Забыл правило: {memory.text}"
     if memory.kind == Memory.Kind.BRIEF_ITEM:
-        return f"Убрал из утренней сводки: {memory.text}"
+        # Removing the last item turns the brief off; the family must not wait for it the next morning.
+        off = " Больше сводок не будет, пока не добавите что-нибудь." if Memory.objects.brief_schedule() is None else ""
+        return f"Убрал из утренней сводки: {memory.text}.{off}"
     if memory.kind == Memory.Kind.BRIEF_TIME:
         return f"Сводка снова приходит в {DEFAULT_BRIEF_TIME:%H:%M}"
     return f"Забыл запись: {memory.text}"
