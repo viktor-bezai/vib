@@ -13,4 +13,4 @@ class AllMemories:
     """For one family, all memories fit in a call: a few thousand tokens at most."""
 
     def memories(self) -> list[Memory]:
-        return list(Memory.objects.select_related("about", "said_by").order_by("kind", "created_at"))
+        return list(Memory.objects.select_related("topic", "about", "said_by").order_by("kind", "created_at"))

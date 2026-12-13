@@ -1,8 +1,14 @@
+import logging
+
 from family_bot.actions.base import ActionContext, ActionRejected, Outcome, Reply, required_text
+from family_bot.actions.memory_history import archive_memory
 from family_bot.domain.actions import Forget, ListRules, Remember
 from family_bot.domain.brief import DEFAULT_BRIEF_TIME, parse_brief_time
 from family_bot.domain.schedule import yearly_recurrence
-from family_bot.models import ChatMessage, Event, FamilyMember, Memory
+from family_bot.domain.topics import normalize_topic
+from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Topic
+
+logger = logging.getLogger(__name__)
 
 _TEXT_MAX = 500
 _EVENT_TITLE_MAX = Event._meta.get_field("title").max_length
@@ -23,16 +29,28 @@ class RememberHandler:
         if kind == Memory.Kind.BRIEF_TIME:
             text = _brief_time(text)
         about = context.member(action.about) if action.about is not None else None
+        topic = _topic(action.topic)
         replaced = self._replaced(action, kind)
 
-        memory = Memory.objects.create(
-            kind=kind, text=text, date=action.day, about=about, said_by=source.author, source_message=source
-        )
-        if replaced is not None:
-            replaced.delete()
+        previous = [replaced] if replaced is not None else []
         if kind == Memory.Kind.BRIEF_TIME:
             # The brief has one time: the new one replaces any other, named or not.
-            Memory.objects.filter(kind=kind).exclude(pk=memory.pk).delete()
+            previous = list(Memory.objects.filter(kind=kind))
+        # Out of use before the new one is saved: the database allows one brief time in use.
+        for old in previous:
+            archive_memory(old, context.now)
+        memory = Memory.objects.create(
+            kind=kind,
+            text=text,
+            topic=topic,
+            date=action.day,
+            about=about,
+            said_by=source.author,
+            source_message=source,
+            source_text=source.text,
+            source_image_text=source.image_text,
+        )
+        Memory.history.filter(pk__in=[old.pk for old in previous]).update(replaced_by=memory)
         if kind == Memory.Kind.DATE:
             self._add_yearly_event(memory, about, source, context)
 
@@ -79,11 +97,25 @@ def _changed(kind: Memory.Kind, text: str, replaced: Memory | None) -> str | Non
     return None
 
 
+def _topic(name: str) -> Topic | None:
+    """The topic by its normalized name, added when it is new: the family's topics grow with what they tell.
+
+    A name the AI got wrong leaves the memory without a topic, to be set in the admin: a fact is never lost to it.
+    """
+    try:
+        normalized = normalize_topic(name)
+    except ValueError as error:
+        logger.warning("Memory saved without a topic: %s", error)
+        return None
+    return Topic.objects.get_or_create(name=normalized)[0]
+
+
 # Memories have no chat_id on purpose: the bot serves one family. Events and reminders keep one because they are sent.
 
 
 class ForgetHandler:
-    """Removes a memory. Removing is easy to miss, so it always gets a reply saying what was forgotten."""
+    """Archives a memory: the bot stops using it, the history keeps it. Removing is easy to miss, so it always gets
+    a reply saying what was forgotten."""
 
     capability = "forget something when asked"
 
@@ -92,7 +124,7 @@ class ForgetHandler:
         memory = Memory.objects.filter(pk=action.memory_id).first()
         if memory is None:
             raise ActionRejected(f"no memory {action.memory_id}")
-        memory.delete()
+        archive_memory(memory, context.now)
         return Outcome(reply=Reply(_forgotten(memory)), reply_to=action.message_id)
 
 

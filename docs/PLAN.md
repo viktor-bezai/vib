@@ -96,7 +96,25 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
 - **People choose their own names.** "Зови меня Поля" changes what the bot calls Polina. Only the
   person can change their own name; others can add nicknames the bot understands.
 - **The bot keeps a long-term memory in our Postgres** (see "Memory" in 1.4): facts, dates, rules
-  and preferences, kept until someone asks to forget them. Raw chat is still deleted after 7 days.
+  and preferences. Raw chat is still deleted after 7 days, but each memory keeps the words of the
+  message it came from (`source_text`, `source_image_text`), so a link or number the AI's short text
+  lost is not lost (Viktor, 2026-12-13: a family knowledge base that keeps growing). Forget and
+  replace never delete: the old memory gets `archived_at` and `replaced_by`, stays for export and the
+  admin, and leaves every prompt (`Memory.objects` sees only active ones, `Memory.history` all).
+  So "забудь" stops the bot using a memory but keeps its words; deleting it in the admin removes it
+  for good. The admin's "Restore" action undoes a forget, a birthday's yearly plan included.
+  Each memory has a `Topic` (a table, not a fixed list): the AI reuses one or adds a new one, and the
+  admin renames or merges them. `python manage.py export_family_data` writes everything as JSON, or
+  one table as CSV (`--table memories --topic счета`), archived memories and own words included.
+  On prod: `scripts/prod/exec-backend.sh python manage.py export_family_data > family.json`.
+  **When it grows:** every prompt gets all active memories (`AllMemories`). Switch `MemoryContext`
+  to a search (by topic, then Postgres full-text over `text` and `source_text`) when the memories
+  section passes about 20,000 tokens (roughly 600 memories), or answers start missing facts.
+  The database itself keeps the history rules: one brief time in use, a replaced memory is always
+  archived, and a family member with memories can't be deleted (make them inactive). Deleting a
+  memory in the admin erases it and every older version, for words that must go (a password).
+  **Next:** plans keep no history and no own words yet (a moved plan overwrites the old day), ended
+  repeating plans stay in every prompt, and a birthday with an unknown year gets an invented one.
 - **Telegram: long polling** with `python-telegram-bot`. No webhook, no nginx change, no public URL.
 
 ### 1.3 Open questions for Viktor

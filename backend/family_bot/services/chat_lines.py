@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
 
+# Enough for a message with a link and a phone; a longer one is still kept whole in the database.
+_OWN_WORDS_MAX = 300
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
@@ -24,10 +26,22 @@ def member_line(member: FamilyMember) -> str:
 
 
 def memory_line(memory: Memory) -> str:
+    topic = f", topic {memory.topic.name}" if memory.topic else ""
     about = f", about {memory.about.display_name}" if memory.about else ""
     said_by = f", said by {memory.said_by.display_name}" if memory.said_by else ""
     day = f" {memory.date:%Y-%m-%d}" if memory.date else ""
-    return f"- id {memory.pk} [{memory.kind}{about}{said_by}]{day} {memory.text}"
+    line = f"- id {memory.pk} [{memory.kind}{topic}{about}{said_by}]{day} {memory.text}"
+    words = _own_words(memory)
+    return f"{line}\n  (their words: {words})" if words else line
+
+
+def _own_words(memory: Memory) -> str:
+    """The original message, so a link or number the short text lost can still be given back. Its picture is left
+    out: a whole schedule under every memory would cost on every call."""
+    words = memory.source_text.strip()
+    if not words or words == memory.text:
+        return ""
+    return words if len(words) <= _OWN_WORDS_MAX else words[: _OWN_WORDS_MAX - 1] + "…"
 
 
 def message_line(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) -> str:
