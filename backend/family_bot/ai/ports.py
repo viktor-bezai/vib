@@ -17,8 +17,10 @@ class Task(StrEnum):
     JOKE = "joke"
     WRITE_REMINDER = "write_reminder"
     CONFIRM = "confirm"
-    READ_IMAGE = "read_image"
+    READ_FILE = "read_file"
     WRITE_BRIEF = "write_brief"
+    TRANSCRIBE = "transcribe"
+    ANNOUNCE = "announce"
     # Test runs of the tasks above (python manage.py run_evals). Never routed: only a ledger with its own budget.
     EVAL = "eval"
 
@@ -30,9 +32,13 @@ ROUTED_TASKS = (
     Task.JOKE,
     Task.WRITE_REMINDER,
     Task.CONFIRM,
-    Task.READ_IMAGE,
+    Task.READ_FILE,
     Task.WRITE_BRIEF,
+    Task.TRANSCRIBE,
+    Task.ANNOUNCE,
 )
+# The routed tasks a speech model serves; every other one needs a text model.
+SPEECH_TASKS = frozenset({Task.TRANSCRIBE})
 
 
 @dataclass(frozen=True)
@@ -45,6 +51,8 @@ class TokenUsage:
     cache_write_tokens: int = 0
     # Searches are billed per search, on top of the tokens their results add.
     web_searches: int = 0
+    # Speech is billed by the length of the audio, not by tokens.
+    audio_seconds: int = 0
 
     def __add__(self, other: "TokenUsage") -> "TokenUsage":
         return TokenUsage(
@@ -53,6 +61,7 @@ class TokenUsage:
             cache_read_tokens=self.cache_read_tokens + other.cache_read_tokens,
             cache_write_tokens=self.cache_write_tokens + other.cache_write_tokens,
             web_searches=self.web_searches + other.web_searches,
+            audio_seconds=self.audio_seconds + other.audio_seconds,
         )
 
 
@@ -68,8 +77,8 @@ class WebSearch:
 
 
 @dataclass(frozen=True)
-class Image:
-    """An image for the model to look at, as the raw file."""
+class Attachment:
+    """A file for the model to read, as raw bytes: a picture, a PDF or audio, told apart by `media_type`."""
 
     media_type: str
     data: bytes
@@ -85,7 +94,7 @@ class StructuredRequest(Generic[OutputT]):
     max_tokens: int
     web_search: WebSearch | None = None
     # Shown to the model before the user text.
-    images: tuple[Image, ...] = ()
+    attachments: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,6 +113,32 @@ class TextModel(Protocol):
     def model_id(self) -> str: ...
 
     def generate_structured(self, request: StructuredRequest[OutputT]) -> StructuredResult[OutputT]: ...
+
+
+@dataclass(frozen=True)
+class TranscriptionRequest:
+    """Write down what is said in a recording. `duration_seconds` is the messenger's, billed if the model gives none."""
+
+    audio: Attachment
+    duration_seconds: int
+
+
+@dataclass(frozen=True)
+class TranscriptionResult:
+    """What was said, and what it cost."""
+
+    text: str
+    usage: TokenUsage
+    model_id: str
+
+
+class SpeechModel(Protocol):
+    """A model that turns speech into text."""
+
+    @property
+    def model_id(self) -> str: ...
+
+    def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult: ...
 
 
 class AIError(Exception):

@@ -12,7 +12,7 @@ from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage
-from family_bot.services.capabilities import Feature
+from family_bot.services.capabilities import Feature, all_capabilities
 from family_bot.services.chat_lines import message_line, section
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
@@ -58,7 +58,7 @@ class Assistant:
         self._zone = zone
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
-        self._capabilities = tuple(dict.fromkeys([*self.capabilities, *(c for f in features for c in f.capabilities)]))
+        self._capabilities = all_capabilities((self, *features))
         # In memory on purpose: after a restart one more notice is fine.
         self._last_notice: dict[str, datetime] = {}
 
@@ -143,7 +143,7 @@ class Assistant:
         asked = [message_line(message, zone, with_id=True)]
         replied = self._saved_reply_target(message)
         if replied is not None:
-            # The saved row has what was read in a picture; Telegram gives only the caption.
+            # The saved row has what was read in a file; Telegram gives only the caption.
             asked.append(f"It replies to this message: {message_line(replied, zone)}")
         elif replying_to:
             asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")

@@ -1,18 +1,18 @@
+from datetime import timedelta
+
 from telegram import Message, MessageEntity, User
 from telegram.constants import ChatType
 
-from family_bot.domain import IncomingImage, IncomingMessage
+from family_bot.domain import IncomingFile, IncomingMessage
 from family_bot.domain.call_names import calls_by_name
-
-# Image files the AI can read; Telegram photos always arrive as JPEG.
-_READABLE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
+from family_bot.domain.files import READABLE_MEDIA_TYPES, RECORDING_MEDIA_TYPES, VIDEO_NOTE_MEDIA_TYPE
 
 
 def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozenset()) -> IncomingMessage | None:
-    """Our view of a Telegram message, or None when there is nothing to read (a sticker, a voice note)."""
+    """Our view of a Telegram message, or None when there is nothing to read (a sticker, a zip)."""
     text = message.text or message.caption or ""
-    image = _image(message)
-    if (not text and image is None) or message.from_user is None:
+    file = _file(message)
+    if (not text and file is None) or message.from_user is None:
         return None
     return IncomingMessage(
         chat_id=message.chat.id,
@@ -25,19 +25,35 @@ def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozen
         addressed_to_bot=_addressed_to(message, bot) or calls_by_name(text, call_names),
         replying_to_text=_replied_text(message),
         replying_to_message_id=message.reply_to_message.message_id if message.reply_to_message else None,
-        image=image,
+        file=file,
     )
 
 
-def _image(message: Message) -> IncomingImage | None:
+def _file(message: Message) -> IncomingFile | None:
     if message.photo:
         # Telegram sends each photo in several sizes, smallest first.
         largest = message.photo[-1]
-        return IncomingImage(file_id=largest.file_id, media_type="image/jpeg", size_bytes=largest.file_size)
+        return IncomingFile(file_id=largest.file_id, media_type="image/jpeg", size_bytes=largest.file_size)
     document = message.document
-    if document is not None and document.mime_type in _READABLE_TYPES:
-        return IncomingImage(file_id=document.file_id, media_type=document.mime_type, size_bytes=document.file_size)
+    if document is not None and document.mime_type in READABLE_MEDIA_TYPES:
+        return IncomingFile(file_id=document.file_id, media_type=document.mime_type, size_bytes=document.file_size)
+    voice = message.voice
+    # A voice message with no type is OGG Opus, Telegram's own format for them.
+    voice_type = (voice.mime_type or "audio/ogg") if voice is not None else None
+    if voice is not None and voice_type in RECORDING_MEDIA_TYPES:
+        return IncomingFile(voice.file_id, voice_type, voice.file_size, duration_seconds=_seconds(voice.duration))
+    note = message.video_note
+    if note is not None:
+        # Telegram gives a round video message no type: it is always MP4.
+        return IncomingFile(
+            note.file_id, VIDEO_NOTE_MEDIA_TYPE, note.file_size, duration_seconds=_seconds(note.duration)
+        )
     return None
+
+
+def _seconds(duration: int | timedelta) -> int:
+    # python-telegram-bot gives a timedelta when PTB_TIMEDELTA is set, and whole seconds otherwise.
+    return int(duration.total_seconds()) if isinstance(duration, timedelta) else duration
 
 
 def _replied_text(message: Message) -> str | None:

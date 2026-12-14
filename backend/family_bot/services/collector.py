@@ -6,24 +6,24 @@ from django.utils import timezone
 
 from family_bot.domain import IncomingMessage, normalize_username
 from family_bot.models import ChatMessage, FamilyMember
-from family_bot.services.image_reader import ImageReader
+from family_bot.services.file_reader import FileReader
 from family_bot.services.retention import is_expired
 
 
 class MessageCollector:
-    """Saves family chat messages for the analyzer, a picture as the text read in it.
+    """Saves family chat messages for the analyzer, a picture, a PDF or a voice message as the text read in it.
 
-    Every other chat is ignored: no row, no AI call. Without an image reader, pictures are kept unread.
+    Every other chat is ignored: no row, no AI call. Without a file reader, files are kept unread.
     """
 
     def __init__(
         self,
         family_chat_id: int,
-        image_reader: ImageReader | None = None,
+        file_reader: FileReader | None = None,
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
         self._family_chat_id = family_chat_id
-        self._image_reader = image_reader
+        self._file_reader = file_reader
         self._clock = clock
 
     def record(self, message: IncomingMessage) -> ChatMessage | None:
@@ -33,25 +33,26 @@ class MessageCollector:
             # A late edit of a message the cleanup already removed: saving it would analyze it again.
             return None
         # Read before the transaction: the AI call takes seconds and must not hold the row lock.
-        return self._save(message, self._image_text(message))
+        return self._save(message, self._file_text(message))
 
-    def _image_text(self, message: IncomingMessage) -> str:
-        if message.image is None or self._image_reader is None:
+    def _file_text(self, message: IncomingMessage) -> str:
+        if message.file is None or self._file_reader is None:
             return ""
-        # A caption edit keeps the same picture: what was read stays, and nothing pays to read it again.
+        # A caption edit keeps the same file: what was read stays, and nothing pays to read it again.
         # Empty text means the last read failed, so an edit tries again.
         known = (
             ChatMessage.objects.filter(
-                chat_id=message.chat_id, message_id=message.message_id, image_file_id=message.image.file_id
+                chat_id=message.chat_id, message_id=message.message_id, file_id=message.file.file_id
             )
-            .values_list("image_text", flat=True)
+            .values_list("file_text", flat=True)
             .first()
         )
-        return known or self._image_reader.read(message.image, message.text)
+        return known or self._file_reader.read(message.file, message.text)
 
     @transaction.atomic
-    def _save(self, message: IncomingMessage, image_text: str) -> ChatMessage:
-        image_file_id = message.image.file_id if message.image else ""
+    def _save(self, message: IncomingMessage, file_text: str) -> ChatMessage:
+        file_id = message.file.file_id if message.file else ""
+        file_kind = message.file.kind.value if message.file else ""
         saved = (
             ChatMessage.objects.select_for_update()
             .filter(chat_id=message.chat_id, message_id=message.message_id)
@@ -67,19 +68,29 @@ class MessageCollector:
                 sent_at=message.sent_at,
                 edited_at=message.edited_at,
                 reply_to_message_id=message.replying_to_message_id,
-                image_file_id=image_file_id,
-                image_text=image_text,
+                file_id=file_id,
+                file_kind=file_kind,
+                file_text=file_text,
             )
-        if (saved.text, saved.image_file_id) != (message.text, image_file_id):
-            # New text or a new picture means new meaning ("6" -> "7"), so the message is analyzed again.
+        if (saved.text, saved.file_id) != (message.text, file_id):
+            # New text or a new file means new meaning ("6" -> "7"), so the message is analyzed again.
             saved.text = message.text
-            saved.image_file_id = image_file_id
-            saved.image_text = image_text
+            saved.file_id = file_id
+            saved.file_kind = file_kind
+            saved.file_text = file_text
             saved.edited_at = message.edited_at
             saved.analyzed_at = None
             saved.analysis_attempts = 0
             saved.save(
-                update_fields=("text", "image_file_id", "image_text", "edited_at", "analyzed_at", "analysis_attempts")
+                update_fields=(
+                    "text",
+                    "file_id",
+                    "file_kind",
+                    "file_text",
+                    "edited_at",
+                    "analyzed_at",
+                    "analysis_attempts",
+                )
             )
         return saved
 

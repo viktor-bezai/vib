@@ -62,7 +62,7 @@ def _memory(memory: Memory) -> Row:
         "topic": memory.topic.name if memory.topic else "",
         "text": memory.text,
         "own_words": memory.source_text,
-        "picture_text": memory.source_image_text,
+        "file_text": memory.source_file_text,
         "date": _iso(memory.date),
         "about_id": memory.about_id,
         "about": _member_name(memory.about),

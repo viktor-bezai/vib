@@ -12,7 +12,7 @@ from django.db.models import Sum
 
 from family_bot.actions import Reply
 from family_bot.ai.router import ModelRouter
-from family_bot.domain import IncomingImage
+from family_bot.domain import IncomingFile
 from family_bot.domain.jokes import JokePolicy
 from family_bot.evals.cases import (
     FAMILY,
@@ -35,7 +35,7 @@ from family_bot.services import (
     Assistant,
     BurstAnalyzer,
     ConfirmationWriter,
-    ImageReader,
+    FileReader,
     JokeTeller,
     MorningBrief,
     ReminderSender,
@@ -44,7 +44,8 @@ from family_bot.services import (
 CHAT = -100_000_000_001
 # Cases run only in a database with this name ending: they wipe the family tables (see run_evals).
 EVAL_DB_SUFFIX = "_evals"
-_PICTURES = Path(__file__).parent / "pictures"
+_FILES = Path(__file__).parent / "files"
+_MEDIA_TYPES = {".png": "image/png", ".pdf": "application/pdf", ".ogg": "audio/ogg"}
 # Any joke is allowed by the limits, so the case tests only the model's judgment.
 _ANY_TIME = JokePolicy(max_per_day=100, min_gap_hours=0, min_messages=1, min_authors=1)
 
@@ -76,11 +77,11 @@ class RecordingMessenger:
         pass
 
 
-class PictureFiles:
-    """FileSource with the eval pictures; a file id is the file's name."""
+class EvalFiles:
+    """FileSource with the eval files; a file id is the file's name."""
 
     def download(self, file_id: str) -> bytes:
-        return (_PICTURES / file_id).read_bytes()
+        return (_FILES / file_id).read_bytes()
 
 
 def run_case(
@@ -155,10 +156,11 @@ def _chat(lines: tuple[Line, ...], members: dict[str, FamilyMember], first_id: i
     ]
 
 
-def _send_picture(name: str, message: ChatMessage, router: ModelRouter) -> None:
-    """Reads the picture with the real reader, as the collector does when it arrives."""
-    text = ImageReader(router, PictureFiles()).read(IncomingImage(name, "image/png", None), message.text)
-    ChatMessage.objects.filter(pk=message.pk).update(image_file_id=name, image_text=text)
+def _send_file(name: str, message: ChatMessage, router: ModelRouter) -> None:
+    """Reads the file with the real reader, as the collector does when it arrives."""
+    file = IncomingFile(name, _MEDIA_TYPES[Path(name).suffix], None)
+    text = FileReader(router, EvalFiles()).read(file, message.text)
+    ChatMessage.objects.filter(pk=message.pk).update(file_id=name, file_kind=file.kind.value, file_text=text)
 
 
 # --- Suites ----------------------------------------------------------------------------------
@@ -168,8 +170,8 @@ def _analyzer(
     case: AnalyzerCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
 ) -> list[str]:
     lines = _chat(case.chat, members)
-    if case.picture is not None:
-        _send_picture(case.picture, lines[0], router)
+    if case.file is not None:
+        _send_file(case.file, lines[0], router)
     ChatMessage.objects.filter(pk__in=[line.pk for line in lines[: case.handled]]).update(analyzed_at=NOW)
     ChatMessage.objects.filter(pk__in=[lines[i].pk for i in case.tried_before]).update(not_done_at=NOW)
     if case.replies_to_reminder_of is not None:
@@ -236,8 +238,8 @@ def _answers(
     who, text = case.question
     lines = _chat(case.chat, members)
     question = _chat(((who, text, 0),), members, first_id=100)[0]
-    if case.picture is not None:
-        _send_picture(case.picture, lines[0], router)
+    if case.file is not None:
+        _send_file(case.file, lines[0], router)
         question.reply_to_message_id = lines[0].message_id
         question.save(update_fields=("reply_to_message_id",))
     # The same features as the running bot, so the answer knows what the bot can do.
@@ -246,7 +248,7 @@ def _answers(
         JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME),
         ReminderSender(router, messenger, CHAT, ZONE, MorningBrief(router, CHAT, ZONE)),
         MorningBrief(router, CHAT, ZONE),
-        ImageReader(router, PictureFiles()),
+        FileReader(router, EvalFiles()),
     )
     assistant = Assistant(router, messenger, CHAT, ZONE, features=features, clock=lambda: NOW)
     assistant.answer(question, case.replying_to)

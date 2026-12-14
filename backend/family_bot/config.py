@@ -8,17 +8,17 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from family_bot.ai.catalog import CATALOG
-from family_bot.ai.ports import ROUTED_TASKS, Task
+from family_bot.ai.catalog import CATALOG, ModelKind
+from family_bot.ai.ports import ROUTED_TASKS, SPEECH_TASKS, Task
 from family_bot.domain.call_names import normalize_name
 from family_bot.domain.jokes import JokePolicy
 
-_REQUIRED_SECRETS = ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY", "FAMILY_CHAT_ID")
+_REQUIRED_SECRETS = ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "FAMILY_CHAT_ID")
 
 
 @dataclass(frozen=True)
 class Route:
-    """The model, how hard it should think, and the monthly budget for one task."""
+    """The model, how hard it should think (text models only, else empty), and the monthly budget for one task."""
 
     model_id: str
     effort: str
@@ -29,6 +29,7 @@ class Route:
 class BotConfig:
     telegram_bot_token: str
     anthropic_api_key: str
+    openai_api_key: str
     family_chat_id: int
     timezone: ZoneInfo
     routes: Mapping[Task, Route]
@@ -57,6 +58,7 @@ class BotConfig:
         return cls(
             telegram_bot_token=settings.TELEGRAM_BOT_TOKEN,
             anthropic_api_key=settings.ANTHROPIC_API_KEY,
+            openai_api_key=settings.OPENAI_API_KEY,
             family_chat_id=family_chat_id,
             timezone=zone,
             routes=routes,
@@ -110,15 +112,22 @@ def _routes(raw: Mapping[str, Mapping[str, str]], problems: list[str]) -> dict[T
     routes: dict[Task, Route] = {}
     for task in ROUTED_TASKS:
         route = raw.get(task.value)
+        kind = ModelKind.SPEECH if task in SPEECH_TASKS else ModelKind.TEXT
+        # Only a text model thinks, so only its route names an effort.
+        needs = "a model and a budget_usd" if kind is ModelKind.SPEECH else "a model, an effort and a budget_usd"
         if route is None:
             problems.append(f"AI_ROUTES has no route for {task.value}")
-        elif not route.get("model") or not route.get("effort") or "budget_usd" not in route:
-            problems.append(f"AI_ROUTES[{task.value}] needs a model, an effort and a budget_usd")
+        elif (
+            not route.get("model") or "budget_usd" not in route or (kind is ModelKind.TEXT and not route.get("effort"))
+        ):
+            problems.append(f"AI_ROUTES[{task.value}] needs {needs}")
         elif route["model"] not in CATALOG:
             problems.append(f"AI_ROUTES[{task.value}] names {route['model']}, which is not in the catalog")
+        elif CATALOG[route["model"]].kind is not kind:
+            problems.append(f"AI_ROUTES[{task.value}] needs a {kind} model, and {route['model']} is not one")
         else:
             budget = _budget(route["budget_usd"], f"AI_ROUTES[{task.value}].budget_usd", problems)
-            routes[task] = Route(model_id=route["model"], effort=route["effort"], monthly_budget_usd=budget)
+            routes[task] = Route(model_id=route["model"], effort=route.get("effort", ""), monthly_budget_usd=budget)
     return routes
 
 

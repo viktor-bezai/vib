@@ -48,7 +48,7 @@ class RememberHandler:
             said_by=source.author,
             source_message=source,
             source_text=source.text,
-            source_image_text=source.image_text,
+            source_file_text=source.file_text,
         )
         Memory.history.filter(pk__in=[old.pk for old in previous]).update(replaced_by=memory)
         if kind == Memory.Kind.DATE:

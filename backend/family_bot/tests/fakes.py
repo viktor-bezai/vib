@@ -1,6 +1,13 @@
 """Test doubles for the bot's ports. No test calls a real API."""
 
-from family_bot.ai.ports import OutputT, StructuredRequest, StructuredResult, TokenUsage
+from family_bot.ai.ports import (
+    OutputT,
+    StructuredRequest,
+    StructuredResult,
+    TokenUsage,
+    TranscriptionRequest,
+    TranscriptionResult,
+)
 from family_bot.messaging.ports import DeliveryFailed
 
 
@@ -25,6 +32,24 @@ class FakeTextModel:
         if self.fail_with:
             raise self.fail_with
         return StructuredResult(value=self.answer, usage=self._usage, model_id=self._model_id)
+
+
+class FakeSpeechModel:
+    """Hears a fixed text and bills the recording's own length, as gpt-transcribe does."""
+
+    def __init__(self, text: str, model_id: str = "gpt-transcribe") -> None:
+        self.text = text
+        self._model_id = model_id
+        self.requests: list[TranscriptionRequest] = []
+
+    @property
+    def model_id(self) -> str:
+        return self._model_id
+
+    def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
+        self.requests.append(request)
+        usage = TokenUsage(0, 0, audio_seconds=request.duration_seconds)
+        return TranscriptionResult(text=self.text, usage=usage, model_id=self._model_id)
 
 
 class FakeMessenger:

@@ -16,11 +16,12 @@ from family_bot.services import (
     Assistant,
     BurstAnalyzer,
     ConfirmationWriter,
-    ImageReader,
+    FileReader,
     JokeTeller,
     MessageCollector,
     MorningBrief,
     ReminderSender,
+    WhatsNew,
     delete_expired_messages,
 )
 
@@ -50,8 +51,8 @@ class FamilyBot:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
-        images = ImageReader(router=router, files=messenger)
-        self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, image_reader=images)
+        files = FileReader(router=router, files=messenger)
+        self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, file_reader=files)
         confirmations = ConfirmationWriter(
             router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -78,16 +79,32 @@ class FamilyBot:
             brief=brief,
         )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
+        features = (analyzer, jokes, reminders, brief, files)
         self._assistant = Assistant(
             router=router,
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
-            features=(analyzer, jokes, reminders, brief, images),
+            features=features,
+        )
+        whats_new = WhatsNew(
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            features=(self._assistant, *features),
         )
         # Which update types arrive is set once, in ALLOWED_UPDATES.
         application.add_handler(
-            MessageHandler(filters.TEXT | filters.CAPTION | filters.PHOTO | filters.Document.IMAGE, self._on_message)
+            MessageHandler(
+                filters.TEXT
+                | filters.CAPTION
+                | filters.PHOTO
+                | filters.Document.IMAGE
+                | filters.Document.PDF
+                | filters.VOICE
+                | filters.VIDEO_NOTE,
+                self._on_message,
+            )
         )
 
         async def analyze(context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -100,8 +117,13 @@ class FamilyBot:
             queued = await call_sync(analyzer.queue_not_done)
             logger.info("Queued %d messages with refused actions to read again", queued)
 
+        async def announce(context: ContextTypes.DEFAULT_TYPE) -> None:
+            await call_sync(whats_new.announce)
+
         # Before the first analysis: a start most often follows a release, which may have fixed a refusal.
         application.job_queue.run_once(retry_not_done, when=0, name="retry-not-done")
+        # A start most often follows a release, too, which may have taught the bot something new.
+        application.job_queue.run_once(announce, when=0, name="announce")
         application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, first=ANALYZE_EVERY, name="analyzer")
 
         async def remind(context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -127,7 +149,7 @@ class FamilyBot:
         if saved is None:
             return
         logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
-        if incoming.wants_answer:
+        if incoming.wants_answer or incoming.calls_by_voice(saved.file_text, self._config.call_names):
             await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
 
     async def _beat(self, context: ContextTypes.DEFAULT_TYPE) -> None:

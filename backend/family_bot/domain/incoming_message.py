@@ -1,14 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-
-@dataclass(frozen=True)
-class IncomingImage:
-    """A picture in a message: a photo, or an image sent as a file (a screenshot of a schedule)."""
-
-    file_id: str
-    media_type: str
-    size_bytes: int | None
+from family_bot.domain.call_names import calls_by_name
+from family_bot.domain.files import FileKind, IncomingFile
 
 
 @dataclass(frozen=True)
@@ -29,9 +23,16 @@ class IncomingMessage:
     replying_to_text: str | None = None
     # Its id is saved: a reply to one of the bot's reminders changes that plan's reminders.
     replying_to_message_id: int | None = None
-    image: IncomingImage | None = None
+    file: IncomingFile | None = None
 
     @property
     def wants_answer(self) -> bool:
         """An edit does not ask again: the question was answered when it was first sent."""
         return self.addressed_to_bot and self.edited_at is None
+
+    def calls_by_voice(self, heard: str, call_names: frozenset[str]) -> bool:
+        """A voice message that says the bot's name ("бот, ...") asks like a typed one. Known only once it is
+        heard, so it cannot be part of `addressed_to_bot`.
+        """
+        is_voice = self.file is not None and self.file.kind is FileKind.VOICE
+        return is_voice and self.edited_at is None and calls_by_name(heard, call_names)

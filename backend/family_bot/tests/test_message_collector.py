@@ -5,11 +5,11 @@ from django.test import TestCase
 
 from family_bot.ai.ports import ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain import IncomingImage, IncomingMessage
-from family_bot.domain.images import ImageReading
-from family_bot.models import ChatMessage, FamilyMember
-from family_bot.services import ImageReader, MessageCollector
-from family_bot.tests.fakes import FakeFiles, FakeTextModel
+from family_bot.domain import IncomingFile, IncomingMessage
+from family_bot.domain.files import FileReading
+from family_bot.models import AIUsage, ChatMessage, FamilyMember
+from family_bot.services import FileReader, MessageCollector
+from family_bot.tests.fakes import FakeFiles, FakeSpeechModel, FakeTextModel
 
 FAMILY_CHAT = -1001
 SENT = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
@@ -63,38 +63,44 @@ class MessageCollectorTests(TestCase):
         self.assertEqual(kid.telegram_user_id, 42)
 
 
-class PictureTests(TestCase):
-    """A picture is read once, on arrival; what was read is what the rest of the bot sees."""
+class FileTests(TestCase):
+    """A picture, a PDF or a voice message is read once, on arrival; what was read is what the rest of the bot sees."""
 
     def setUp(self) -> None:
-        self.model = FakeTextModel(ImageReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
-        router = ModelRouter({Task.READ_IMAGE: self.model}, {Task.READ_IMAGE: Decimal("1")}, lambda: SENT)
+        self.model = FakeTextModel(FileReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
+        self.speech = FakeSpeechModel("Бот, напомни завтра в восемь забрать Лизу с плавания")
+        router = ModelRouter(
+            {Task.READ_FILE: self.model},
+            {Task.READ_FILE: Decimal("1"), Task.TRANSCRIBE: Decimal("1")},
+            lambda: SENT,
+            speech_models={Task.TRANSCRIBE: self.speech},
+        )
         self.files = FakeFiles()
-        reader = ImageReader(router=router, files=self.files)
-        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, image_reader=reader, clock=lambda: SENT)
+        reader = FileReader(router=router, files=self.files)
+        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, file_reader=reader, clock=lambda: SENT)
 
     def _picture(self, file_id: str = "file_1", caption: str = "расписание", **changes) -> IncomingMessage:
-        image = IncomingImage(file_id=file_id, media_type="image/jpeg", size_bytes=1000)
-        return _message(caption, image=image, **changes)
+        file = IncomingFile(file_id=file_id, media_type="image/jpeg", size_bytes=1000)
+        return _message(caption, file=file, **changes)
 
     def test_a_caption_edit_keeps_what_was_read_without_reading_again(self) -> None:
         saved = self.collector.record(self._picture())
         self.collector.record(self._picture(caption="расписание Лизы", edited_at=SENT))
 
         saved.refresh_from_db()
-        self.assertEqual((saved.text, saved.image_text), ("расписание Лизы", "Пн 16:30 плавание"))
+        self.assertEqual((saved.text, saved.file_text), ("расписание Лизы", "Пн 16:30 плавание"))
         self.assertEqual(self.model.calls, 1)
-        self.assertEqual(self.model.requests[0].images[0].data, b"picture")
+        self.assertEqual(self.model.requests[0].attachments[0].data, b"picture")
 
     def test_a_new_picture_is_read_and_analyzed_again(self) -> None:
         saved = self.collector.record(self._picture())
         ChatMessage.objects.filter(pk=saved.pk).update(analyzed_at=SENT)
-        self.model.answer = ImageReading(text="Ср 17:00 рисование")
+        self.model.answer = FileReading(text="Ср 17:00 рисование")
 
         self.collector.record(self._picture(file_id="file_2", edited_at=SENT))
 
         saved.refresh_from_db()
-        self.assertEqual(saved.image_text, "Ср 17:00 рисование")
+        self.assertEqual(saved.file_text, "Ср 17:00 рисование")
         self.assertIsNone(saved.analyzed_at)
 
     def test_a_failed_read_is_tried_again_on_the_next_edit(self) -> None:
@@ -105,12 +111,41 @@ class PictureTests(TestCase):
         self.collector.record(self._picture(caption="расписание Лизы", edited_at=SENT))
 
         saved.refresh_from_db()
-        self.assertEqual(saved.image_text, "Пн 16:30 плавание")
+        self.assertEqual(saved.file_text, "Пн 16:30 плавание")
 
     def test_a_picture_too_big_for_the_ai_is_kept_unread_without_a_download(self) -> None:
-        image = IncomingImage(file_id="file_1", media_type="image/png", size_bytes=20_000_000)
+        file = IncomingFile(file_id="file_1", media_type="image/png", size_bytes=20_000_000)
 
-        saved = self.collector.record(_message("", image=image))
+        saved = self.collector.record(_message("", file=file))
 
-        self.assertEqual((saved.image_file_id, saved.image_text), ("file_1", ""))
+        self.assertEqual((saved.file_id, saved.file_text), ("file_1", ""))
         self.assertEqual((self.files.downloads, self.model.calls), (0, 0))
+
+    def test_a_pdf_too_big_for_a_picture_is_read_and_keeps_more_text(self) -> None:
+        self.model.answer = FileReading(text="Концерт 17 декабря в 18:30. " * 1000)
+        file = IncomingFile(file_id="file_1", media_type="application/pdf", size_bytes=5_000_000)
+
+        saved = self.collector.record(_message("письмо из школы", file=file))
+
+        self.assertEqual(len(saved.file_text), 12_000)
+        self.assertEqual(self.model.requests[0].attachments[0].media_type, "application/pdf")
+
+    def test_a_voice_message_is_heard_and_billed_by_the_minute(self) -> None:
+        file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=40_000, duration_seconds=120)
+
+        saved = self.collector.record(_message("", file=file))
+
+        self.assertEqual(saved.file_text, "Бот, напомни завтра в восемь забрать Лизу с плавания")
+        self.assertEqual(saved.file_kind, "voice")
+        self.assertEqual(self.speech.requests[0].audio.data, b"picture")
+        # Two minutes at $0.0045 a minute; no text model is asked.
+        self.assertEqual(AIUsage.objects.get(task=Task.TRANSCRIBE).cost_usd, Decimal("0.009"))
+        self.assertEqual(self.model.calls, 0)
+
+    def test_a_recording_longer_than_the_kept_text_is_kept_unheard_without_a_download(self) -> None:
+        file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=500_000, duration_seconds=16 * 60)
+
+        saved = self.collector.record(_message("", file=file))
+
+        self.assertEqual((saved.file_id, saved.file_text), ("voice_1", ""))
+        self.assertEqual((self.files.downloads, len(self.speech.requests)), (0, 0))
