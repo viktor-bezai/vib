@@ -152,7 +152,7 @@ SPECTACULAR_SETTINGS = {
 # Secrets come from the environment, so the site runs without them and only the bot refuses to start.
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-# Speech to text only. Its OpenAI project must not share data with OpenAI: these are the family's voices.
+# Speech to text only: the key of the OpenAI project vib-family-bot (docs/runbooks/deploy.md).
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
 FAMILY_TIMEZONE = "America/Toronto"

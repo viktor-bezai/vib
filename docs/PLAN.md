@@ -269,18 +269,17 @@ Telegram group --long polling--> vib-bot container (one process)
       read, the most a bot may download from Telegram. The picture fields and task were renamed to
       "file" (`file_id`, `file_text`, `source_file_text`, `read_file`; migration 0020 moves the
       month's spend). Eval cases: a school letter PDF becomes plans, and a question about it.
-- [ ] **Viktor:** voice messages need an OpenAI key. Create the project `vib-family-bot` (platform.openai.com,
-      the org EnvolPrep uses is fine), make sure it does not share data with OpenAI (Settings, Data controls, Sharing:
-      EnvolPrep's org shares, ADR 0006 there; if sharing cannot be turned off for one project, use a new org),
-      set a $1 monthly limit, then put its key in `.env` and the GitHub
-      secret `OPENAI_API_KEY`. The bot does not start without it, so do it before the release. Then run
-      `run_evals --only analyzer` and send the dev bot a few real voice messages.
+- [x] **Viktor:** the OpenAI key for voice messages: project `vib-family-bot` in the org EnvolPrep uses,
+      service account key `vib-bot-prod` (never expires), hard limit $5 a month, in local `.env` (2026-12-14).
+- [ ] **Viktor:** put the same key in the GitHub secret `OPENAI_API_KEY` before the release: the bot does
+      not start without it. Then send the dev bot a few real voice messages.
 - [x] **Build:** the bot hears voice messages and round video messages. `FileReader` sends them to
       `gpt-transcribe` (OpenAI, `transcribe` route, $0.0045 a minute, $1 a month, about 220 minutes) behind the
       `SpeechModel` port, and keeps only the words in `ChatMessage.file_text`, like a PDF's text (12,000
       characters). Chosen 2026-12-14 over Groq Whisper (free, but weaker in Russian) because it costs under
-      $1; ElevenLabs is ruled out. Without data sharing, OpenAI does not train on or keep transcription
-      audio (its "Your data" page). A recording over 15 minutes (more than the 12,000 characters hold)
+      $1; ElevenLabs is ruled out. The org shares inputs and outputs with OpenAI for all projects, and
+      Viktor kept it so (2026-12-14), to be sure EnvolPrep keeps its free daily tokens: OpenAI may train on
+      the family's voice messages. A recording over 15 minutes (more than the 12,000 characters hold)
       is kept unheard. A voice message that says "бот, ..." gets an instant answer like a typed one.
       Eval case: a plan said in a voice message.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
