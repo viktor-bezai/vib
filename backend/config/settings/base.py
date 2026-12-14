@@ -177,6 +177,8 @@ AI_ROUTES = {
     # Voice and round video messages, heard once on arrival: $0.0045 a minute, so $5 is about 1,100 minutes.
     # The OpenAI project's hard limit is $5 too (Viktor, 2026-12-14).
     "transcribe": {"model": "gpt-transcribe", "budget_usd": "5"},
+    # What the bot learned in a release, told once after it: a few calls a year.
+    "announce": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "1"},
 }
 # What `python manage.py run_evals` may spend in a month. Billed as its own task, so tests never use the bot's budgets.
 FAMILY_BOT_EVAL_BUDGET_USD = "5"

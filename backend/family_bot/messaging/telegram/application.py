@@ -21,6 +21,7 @@ from family_bot.services import (
     MessageCollector,
     MorningBrief,
     ReminderSender,
+    WhatsNew,
     delete_expired_messages,
 )
 
@@ -78,12 +79,19 @@ class FamilyBot:
             brief=brief,
         )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
+        features = (analyzer, jokes, reminders, brief, files)
         self._assistant = Assistant(
             router=router,
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
-            features=(analyzer, jokes, reminders, brief, files),
+            features=features,
+        )
+        whats_new = WhatsNew(
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            features=(self._assistant, *features),
         )
         # Which update types arrive is set once, in ALLOWED_UPDATES.
         application.add_handler(
@@ -109,8 +117,13 @@ class FamilyBot:
             queued = await call_sync(analyzer.queue_not_done)
             logger.info("Queued %d messages with refused actions to read again", queued)
 
+        async def announce(context: ContextTypes.DEFAULT_TYPE) -> None:
+            await call_sync(whats_new.announce)
+
         # Before the first analysis: a start most often follows a release, which may have fixed a refusal.
         application.job_queue.run_once(retry_not_done, when=0, name="retry-not-done")
+        # A start most often follows a release, too, which may have taught the bot something new.
+        application.job_queue.run_once(announce, when=0, name="announce")
         application.job_queue.run_repeating(analyze, interval=ANALYZE_EVERY, first=ANALYZE_EVERY, name="analyzer")
 
         async def remind(context: ContextTypes.DEFAULT_TYPE) -> None:

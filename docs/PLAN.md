@@ -272,7 +272,13 @@ Telegram group --long polling--> vib-bot container (one process)
 - [x] **Viktor:** the OpenAI key for voice messages: project `vib-family-bot` in the org EnvolPrep uses,
       service account key `vib-bot-prod` (never expires), hard limit $5 a month, in local `.env` (2026-12-14).
 - [x] The same key is in the GitHub secret `OPENAI_API_KEY` (2026-12-14).
-- [ ] **Viktor:** send the dev bot a few real voice messages before the release, to hear the Russian.
+- [ ] **Viktor:** after the release, try voice messages in the family chat (Viktor tests in prod, not
+      locally, 2026-12-14): a plan said aloud, a round video message, and one that starts with "бот, ...".
+- [x] **Build:** after each release the bot tells the family what it learned (Viktor, 2026-12-14). On start,
+      `WhatsNew` compares all the features' `capabilities` with `AnnouncedCapability` and writes one short
+      message about the new ones (`announce` route, Opus `low`, $1 a month); a line that only rewords an old
+      one is not announced. Migration 0022 seeds what prod could do before, so the first release tells
+      about PDFs and voice messages. A failed AI call or send tries again at the next start.
 - [x] **Build:** the bot hears voice messages and round video messages. `FileReader` sends them to
       `gpt-transcribe` (OpenAI, `transcribe` route, $0.0045 a minute, $5 a month, about 1,100 minutes) behind the
       `SpeechModel` port, and keeps only the words in `ChatMessage.file_text`, like a PDF's text (12,000

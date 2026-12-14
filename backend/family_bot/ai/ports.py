@@ -20,6 +20,7 @@ class Task(StrEnum):
     READ_FILE = "read_file"
     WRITE_BRIEF = "write_brief"
     TRANSCRIBE = "transcribe"
+    ANNOUNCE = "announce"
     # Test runs of the tasks above (python manage.py run_evals). Never routed: only a ledger with its own budget.
     EVAL = "eval"
 
@@ -34,6 +35,7 @@ ROUTED_TASKS = (
     Task.READ_FILE,
     Task.WRITE_BRIEF,
     Task.TRANSCRIBE,
+    Task.ANNOUNCE,
 )
 # The routed tasks a speech model serves; every other one needs a text model.
 SPEECH_TASKS = frozenset({Task.TRANSCRIBE})
