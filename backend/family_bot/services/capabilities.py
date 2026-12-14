@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Protocol
 
 
@@ -10,3 +11,8 @@ class Feature(Protocol):
 
     @property
     def capabilities(self) -> tuple[str, ...]: ...
+
+
+def all_capabilities(features: Iterable[Feature]) -> tuple[str, ...]:
+    """Everything the features can do, each said once, in their order."""
+    return tuple(dict.fromkeys(capability for feature in features for capability in feature.capabilities))

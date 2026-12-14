@@ -11,7 +11,7 @@ from family_bot.services.retention import is_expired
 
 
 class MessageCollector:
-    """Saves family chat messages for the analyzer, a picture or a PDF as the text read in it.
+    """Saves family chat messages for the analyzer, a picture, a PDF or a voice message as the text read in it.
 
     Every other chat is ignored: no row, no AI call. Without a file reader, files are kept unread.
     """
@@ -52,6 +52,7 @@ class MessageCollector:
     @transaction.atomic
     def _save(self, message: IncomingMessage, file_text: str) -> ChatMessage:
         file_id = message.file.file_id if message.file else ""
+        file_kind = message.file.kind.value if message.file else ""
         saved = (
             ChatMessage.objects.select_for_update()
             .filter(chat_id=message.chat_id, message_id=message.message_id)
@@ -68,17 +69,29 @@ class MessageCollector:
                 edited_at=message.edited_at,
                 reply_to_message_id=message.replying_to_message_id,
                 file_id=file_id,
+                file_kind=file_kind,
                 file_text=file_text,
             )
         if (saved.text, saved.file_id) != (message.text, file_id):
             # New text or a new file means new meaning ("6" -> "7"), so the message is analyzed again.
             saved.text = message.text
             saved.file_id = file_id
+            saved.file_kind = file_kind
             saved.file_text = file_text
             saved.edited_at = message.edited_at
             saved.analyzed_at = None
             saved.analysis_attempts = 0
-            saved.save(update_fields=("text", "file_id", "file_text", "edited_at", "analyzed_at", "analysis_attempts"))
+            saved.save(
+                update_fields=(
+                    "text",
+                    "file_id",
+                    "file_kind",
+                    "file_text",
+                    "edited_at",
+                    "analyzed_at",
+                    "analysis_attempts",
+                )
+            )
         return saved
 
     def _author(self, message: IncomingMessage) -> FamilyMember | None:

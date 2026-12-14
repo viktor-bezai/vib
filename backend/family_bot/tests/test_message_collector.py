@@ -7,9 +7,9 @@ from family_bot.ai.ports import ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain import IncomingFile, IncomingMessage
 from family_bot.domain.files import FileReading
-from family_bot.models import ChatMessage, FamilyMember
+from family_bot.models import AIUsage, ChatMessage, FamilyMember
 from family_bot.services import FileReader, MessageCollector
-from family_bot.tests.fakes import FakeFiles, FakeTextModel
+from family_bot.tests.fakes import FakeFiles, FakeSpeechModel, FakeTextModel
 
 FAMILY_CHAT = -1001
 SENT = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
@@ -64,11 +64,17 @@ class MessageCollectorTests(TestCase):
 
 
 class FileTests(TestCase):
-    """A picture or a PDF is read once, on arrival; what was read is what the rest of the bot sees."""
+    """A picture, a PDF or a voice message is read once, on arrival; what was read is what the rest of the bot sees."""
 
     def setUp(self) -> None:
         self.model = FakeTextModel(FileReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
-        router = ModelRouter({Task.READ_FILE: self.model}, {Task.READ_FILE: Decimal("1")}, lambda: SENT)
+        self.speech = FakeSpeechModel("Бот, напомни завтра в восемь забрать Лизу с плавания")
+        router = ModelRouter(
+            {Task.READ_FILE: self.model},
+            {Task.READ_FILE: Decimal("1"), Task.TRANSCRIBE: Decimal("1")},
+            lambda: SENT,
+            speech_models={Task.TRANSCRIBE: self.speech},
+        )
         self.files = FakeFiles()
         reader = FileReader(router=router, files=self.files)
         self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, file_reader=reader, clock=lambda: SENT)
@@ -123,3 +129,23 @@ class FileTests(TestCase):
 
         self.assertEqual(len(saved.file_text), 12_000)
         self.assertEqual(self.model.requests[0].attachments[0].media_type, "application/pdf")
+
+    def test_a_voice_message_is_heard_and_billed_by_the_minute(self) -> None:
+        file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=40_000, duration_seconds=120)
+
+        saved = self.collector.record(_message("", file=file))
+
+        self.assertEqual(saved.file_text, "Бот, напомни завтра в восемь забрать Лизу с плавания")
+        self.assertEqual(saved.file_kind, "voice")
+        self.assertEqual(self.speech.requests[0].audio.data, b"picture")
+        # Two minutes at $0.0045 a minute; no text model is asked.
+        self.assertEqual(AIUsage.objects.get(task=Task.TRANSCRIBE).cost_usd, Decimal("0.009"))
+        self.assertEqual(self.model.calls, 0)
+
+    def test_a_recording_longer_than_the_kept_text_is_kept_unheard_without_a_download(self) -> None:
+        file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=500_000, duration_seconds=16 * 60)
+
+        saved = self.collector.record(_message("", file=file))
+
+        self.assertEqual((saved.file_id, saved.file_text), ("voice_1", ""))
+        self.assertEqual((self.files.downloads, len(self.speech.requests)), (0, 0))

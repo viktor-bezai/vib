@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from family_bot.domain import FileKind
 from family_bot.models import ChatMessage, Event, FamilyMember, Memory, Reminder
 
 # Enough for a message with a link and a phone; a longer one is still kept whole in the database.
@@ -54,12 +55,24 @@ def message_line(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) ->
     return f"[{message_id}{local_time(message.sent_at, zone)}, {author}{edited}] {message.text}{_file(message)}"
 
 
+_FILE_NAMES = {
+    FileKind.PICTURE: "a picture",
+    FileKind.PDF: "a PDF",
+    # The author's own words, said instead of typed.
+    FileKind.VOICE: "a voice message",
+}
+
+
 def _file(message: ChatMessage) -> str:
     if not message.file_id:
         return ""
+    # Messages saved before file kinds were kept have none; they leave within 7 days.
+    name = _FILE_NAMES[FileKind(message.file_kind)] if message.file_kind else "a file"
     if not message.file_text:
-        return "\n(a file, a picture or a PDF, that you could not read)"
-    return f"\n(a file, a picture or a PDF; what is in it:\n{message.file_text}\n)"
+        return f"\n({name} that you could not read)"
+    if message.file_kind == FileKind.VOICE:
+        return f"\n({name}; what they said:\n{message.file_text}\n)"
+    return f"\n({name}; what is in it:\n{message.file_text}\n)"
 
 
 def _ids(members: Iterable[FamilyMember]) -> str:

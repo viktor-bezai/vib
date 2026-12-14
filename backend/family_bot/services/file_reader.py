@@ -1,7 +1,7 @@
 import logging
 from dataclasses import dataclass
 
-from family_bot.ai.ports import AIError, Attachment, StructuredRequest, Task
+from family_bot.ai.ports import AIError, Attachment, StructuredRequest, Task, TranscriptionRequest
 from family_bot.ai.prompts import load_prompt
 from family_bot.ai.router import ModelRouter
 from family_bot.domain import FileKind, IncomingFile
@@ -19,22 +19,26 @@ class _Limits:
 
     max_bytes: int
     max_text_length: int
-    max_tokens: int
 
 
 _LIMITS = {
     # Sent as base64, a bigger picture would pass the API's 5 MB limit for one image.
-    FileKind.PICTURE: _Limits(max_bytes=3_750_000, max_text_length=4_000, max_tokens=4_000),
+    FileKind.PICTURE: _Limits(max_bytes=3_750_000, max_text_length=4_000),
     # 20 MB is the most a bot may download from Telegram. The text goes into every AI call for 7 days,
     # so a long PDF keeps its useful parts, not every word (Viktor chose 12,000 characters, 2026-12-14).
-    # Russian text is close to a token a character, and a cut answer is no answer, so tokens have room.
-    FileKind.PDF: _Limits(max_bytes=20_000_000, max_text_length=12_000, max_tokens=16_000),
+    FileKind.PDF: _Limits(max_bytes=20_000_000, max_text_length=12_000),
+    # Every word said is kept, so the same room as a PDF: about 15 minutes of speech.
+    FileKind.VOICE: _Limits(max_bytes=20_000_000, max_text_length=12_000),
 }
+# Russian text is close to a token a character, and a cut answer is no answer, so tokens have room.
+_MAX_TOKENS = {FileKind.PICTURE: 4_000, FileKind.PDF: 16_000}
 _DESCRIPTIONS = {FileKind.PICTURE: "A picture.", FileKind.PDF: "A PDF file."}
+# What fits in the kept text (12,000 characters): a longer one would be paid for in full and kept half heard.
+_MAX_RECORDING_SECONDS = 15 * 60
 
 
 class FileReader:
-    """Use case: turns a picture or a PDF into text once, when it arrives.
+    """Use case: turns a picture, a PDF or a voice message into text once, when it arrives.
 
     Only the text is kept (ChatMessage.file_text), never the file, so the analyzer, answers and reminders
     read a file like any other message and nothing pays to read it twice.
@@ -49,6 +53,7 @@ class FileReader:
         return (
             "read pictures people send: photos, screenshots, school schedules, receipts",
             "read PDF files people send: tickets, bills, school letters, schedules",
+            "listen to voice messages and round video messages: what is said in them counts like typed text",
         )
 
     def read(self, file: IncomingFile, caption: str) -> str:
@@ -56,6 +61,9 @@ class FileReader:
         limits = _LIMITS[file.kind]
         if file.size_bytes is not None and file.size_bytes > limits.max_bytes:
             logger.warning("File not read: %d bytes is too big for a %s", file.size_bytes, file.kind)
+            return ""
+        if file.kind is FileKind.VOICE and (file.duration_seconds or 0) > _MAX_RECORDING_SECONDS:
+            logger.warning("Recording not heard: %d seconds is too long", file.duration_seconds)
             return ""
         try:
             data = self._files.download(file.file_id)
@@ -65,17 +73,27 @@ class FileReader:
         if len(data) > limits.max_bytes:
             logger.warning("File not read: %d bytes is too big for a %s", len(data), file.kind)
             return ""
-        about = f"{_DESCRIPTIONS[file.kind]} Write at most {limits.max_text_length} characters."
-        request = StructuredRequest(
-            system=load_prompt(_PROMPT),
-            user=f"{about}\nThe caption: {caption}" if caption else f"{about}\nNo caption.",
-            schema=FileReading,
-            max_tokens=limits.max_tokens,
-            attachments=(Attachment(media_type=file.media_type, data=data),),
-        )
+        attachment = Attachment(media_type=file.media_type, data=data)
         try:
-            text = self._router.generate_structured(Task.READ_FILE, request).value.text
+            text = (
+                self._listen(file, attachment) if file.kind is FileKind.VOICE else self._look(file, attachment, caption)
+            )
         except AIError as error:
             logger.warning("File not read, the AI call failed: %s", type(error).__name__)
             return ""
         return text.strip()[: limits.max_text_length]
+
+    def _listen(self, file: IncomingFile, recording: Attachment) -> str:
+        request = TranscriptionRequest(audio=recording, duration_seconds=file.duration_seconds or 0)
+        return self._router.transcribe(Task.TRANSCRIBE, request).text
+
+    def _look(self, file: IncomingFile, document: Attachment, caption: str) -> str:
+        about = f"{_DESCRIPTIONS[file.kind]} Write at most {_LIMITS[file.kind].max_text_length} characters."
+        request = StructuredRequest(
+            system=load_prompt(_PROMPT),
+            user=f"{about}\nThe caption: {caption}" if caption else f"{about}\nNo caption.",
+            schema=FileReading,
+            max_tokens=_MAX_TOKENS[file.kind],
+            attachments=(document,),
+        )
+        return self._router.generate_structured(Task.READ_FILE, request).value.text

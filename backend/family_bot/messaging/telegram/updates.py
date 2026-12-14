@@ -1,13 +1,15 @@
+from datetime import timedelta
+
 from telegram import Message, MessageEntity, User
 from telegram.constants import ChatType
 
 from family_bot.domain import IncomingFile, IncomingMessage
 from family_bot.domain.call_names import calls_by_name
-from family_bot.domain.files import READABLE_MEDIA_TYPES
+from family_bot.domain.files import READABLE_MEDIA_TYPES, RECORDING_MEDIA_TYPES, VIDEO_NOTE_MEDIA_TYPE
 
 
 def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozenset()) -> IncomingMessage | None:
-    """Our view of a Telegram message, or None when there is nothing to read (a sticker, a voice note, a zip)."""
+    """Our view of a Telegram message, or None when there is nothing to read (a sticker, a zip)."""
     text = message.text or message.caption or ""
     file = _file(message)
     if (not text and file is None) or message.from_user is None:
@@ -35,7 +37,23 @@ def _file(message: Message) -> IncomingFile | None:
     document = message.document
     if document is not None and document.mime_type in READABLE_MEDIA_TYPES:
         return IncomingFile(file_id=document.file_id, media_type=document.mime_type, size_bytes=document.file_size)
+    voice = message.voice
+    # A voice message with no type is OGG Opus, Telegram's own format for them.
+    voice_type = (voice.mime_type or "audio/ogg") if voice is not None else None
+    if voice is not None and voice_type in RECORDING_MEDIA_TYPES:
+        return IncomingFile(voice.file_id, voice_type, voice.file_size, duration_seconds=_seconds(voice.duration))
+    note = message.video_note
+    if note is not None:
+        # Telegram gives a round video message no type: it is always MP4.
+        return IncomingFile(
+            note.file_id, VIDEO_NOTE_MEDIA_TYPE, note.file_size, duration_seconds=_seconds(note.duration)
+        )
     return None
+
+
+def _seconds(duration: int | timedelta) -> int:
+    # python-telegram-bot gives a timedelta when PTB_TIMEDELTA is set, and whole seconds otherwise.
+    return int(duration.total_seconds()) if isinstance(duration, timedelta) else duration
 
 
 def _replied_text(message: Message) -> str | None:
