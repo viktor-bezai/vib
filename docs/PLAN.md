@@ -97,7 +97,7 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   person can change their own name; others can add nicknames the bot understands.
 - **The bot keeps a long-term memory in our Postgres** (see "Memory" in 1.4): facts, dates, rules
   and preferences. Raw chat is still deleted after 7 days, but each memory keeps the words of the
-  message it came from (`source_text`, `source_image_text`), so a link or number the AI's short text
+  message it came from (`source_text`, `source_file_text`), so a link or number the AI's short text
   lost is not lost (Viktor, 2026-12-13: a family knowledge base that keeps growing). Forget and
   replace never delete: the old memory gets `archived_at` and `replaced_by`, stays for export and the
   admin, and leaves every prompt (`Memory.objects` sees only active ones, `Memory.history` all).

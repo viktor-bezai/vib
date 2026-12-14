@@ -27,7 +27,8 @@ _LIMITS = {
     FileKind.PICTURE: _Limits(max_bytes=3_750_000, max_text_length=4_000, max_tokens=4_000),
     # 20 MB is the most a bot may download from Telegram. The text goes into every AI call for 7 days,
     # so a long PDF keeps its useful parts, not every word (Viktor chose 12,000 characters, 2026-12-14).
-    FileKind.PDF: _Limits(max_bytes=20_000_000, max_text_length=12_000, max_tokens=10_000),
+    # Russian text is close to a token a character, and a cut answer is no answer, so tokens have room.
+    FileKind.PDF: _Limits(max_bytes=20_000_000, max_text_length=12_000, max_tokens=16_000),
 }
 _DESCRIPTIONS = {FileKind.PICTURE: "A picture.", FileKind.PDF: "A PDF file."}
 
