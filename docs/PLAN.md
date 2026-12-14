@@ -258,8 +258,8 @@ Telegram group --long polling--> vib-bot container (one process)
       place with none named means the family's home from memory; with none there, the bot asks.
       About $0.08 an answer that searches (search results are many input tokens), $0.01 a search.
 - [x] **Build:** the bot reads pictures (a photo, or an image sent as a file: a school schedule, a
-      receipt). Read once on arrival by `ImageReader` (`read_image` route, Haiku, ~$0.0002 a
-      picture) into `ChatMessage.image_text`; only the Telegram file id and that text are kept,
+      receipt). Read once on arrival by `FileReader` (`read_file` route, Haiku, ~$0.0002 a
+      picture) into `ChatMessage.file_text` (names since PDFs, next item); only the Telegram file id and that text are kept,
       never the image (Viktor, 2026-12-12), and both go with the 7-day cleanup. Every task then
       reads it as text. A file over 3.75 MB is kept unread and the bot says it could not read it.
 - [x] **Build:** the bot reads PDF files too (a school letter, a ticket, a bill), on the same path:
