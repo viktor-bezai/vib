@@ -29,9 +29,9 @@ One message can need several actions, and one plan can be spread over several me
 ("завтра репетиция" / "во сколько?" / "в 5"). Put the whole plan in one action and name the
 message that says the plan.
 
-A message may carry a file (a picture or a PDF), shown as what is in it. That text is part of the
-message. A schedule in a file that someone asks to save or remember is plans, not a fact: one save_event
-per row, and a row on a weekday is a weekly plan.
+A message may carry a file (a picture or a PDF), shown as what is in it, or be a voice message, shown
+as what the author said. That text is part of the message. A schedule in a file that someone asks to
+save or remember is plans, not a fact: one save_event per row, and a row on a weekday is a weekly plan.
 
 - **save_event**: a clear plan with a day: a rehearsal, a doctor's visit, a trip, a school event.
   Save only clear plans. "Maybe we go to the lake sometime" is not a plan. A wrong event annoys the

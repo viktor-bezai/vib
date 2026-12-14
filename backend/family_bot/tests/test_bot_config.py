@@ -3,16 +3,17 @@ from django.test import SimpleTestCase, override_settings
 
 from family_bot.config import BotConfig
 
-SECRETS = {"TELEGRAM_BOT_TOKEN": "t", "ANTHROPIC_API_KEY": "k", "FAMILY_CHAT_ID": "-1001"}
+SECRETS = {"TELEGRAM_BOT_TOKEN": "t", "ANTHROPIC_API_KEY": "k", "OPENAI_API_KEY": "o", "FAMILY_CHAT_ID": "-1001"}
 
 
 class BotConfigTests(SimpleTestCase):
     @override_settings(
-        **{**SECRETS, "TELEGRAM_BOT_TOKEN": "", "FAMILY_CHAT_ID": "abc"},
+        **{**SECRETS, "TELEGRAM_BOT_TOKEN": "", "OPENAI_API_KEY": "", "FAMILY_CHAT_ID": "abc"},
         FAMILY_TIMEZONE="Mars/Base",
         AI_ROUTES={
             "analyze_burst": {"model": "claude-haiku-5-5"},
             "joke": {"model": "claude-opus-5-5", "effort": "medium", "budget_usd": "NaN"},
+            "transcribe": {"model": "claude-haiku-5-5", "budget_usd": "1"},
         },
         FAMILY_BOT_JOKES={"max_per_day": 1},
         FAMILY_BOT_CALL_NAMES=["эй бот"],
@@ -22,6 +23,7 @@ class BotConfigTests(SimpleTestCase):
             BotConfig.from_settings()
         for problem in (
             "TELEGRAM_BOT_TOKEN is not set",
+            "OPENAI_API_KEY is not set",
             "FAMILY_CHAT_ID must be a number",
             "FAMILY_TIMEZONE 'Mars/Base'",
             "AI_ROUTES[joke].budget_usd must be a number",
@@ -29,6 +31,7 @@ class BotConfigTests(SimpleTestCase):
             "FAMILY_BOT_JOKES needs exactly",
             "no route for answer_question",
             "FAMILY_BOT_CALL_NAMES must be a list of single words",
+            "AI_ROUTES[transcribe] needs a speech model, and claude-haiku-5-5 is not one",
         ):
             self.assertIn(problem, str(context.exception))
 

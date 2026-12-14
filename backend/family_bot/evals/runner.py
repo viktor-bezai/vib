@@ -45,7 +45,7 @@ CHAT = -100_000_000_001
 # Cases run only in a database with this name ending: they wipe the family tables (see run_evals).
 EVAL_DB_SUFFIX = "_evals"
 _FILES = Path(__file__).parent / "files"
-_MEDIA_TYPES = {".png": "image/png", ".pdf": "application/pdf"}
+_MEDIA_TYPES = {".png": "image/png", ".pdf": "application/pdf", ".ogg": "audio/ogg"}
 # Any joke is allowed by the limits, so the case tests only the model's judgment.
 _ANY_TIME = JokePolicy(max_per_day=100, min_gap_hours=0, min_messages=1, min_authors=1)
 
@@ -160,7 +160,7 @@ def _send_file(name: str, message: ChatMessage, router: ModelRouter) -> None:
     """Reads the file with the real reader, as the collector does when it arrives."""
     file = IncomingFile(name, _MEDIA_TYPES[Path(name).suffix], None)
     text = FileReader(router, EvalFiles()).read(file, message.text)
-    ChatMessage.objects.filter(pk=message.pk).update(file_id=name, file_text=text)
+    ChatMessage.objects.filter(pk=message.pk).update(file_id=name, file_kind=file.kind.value, file_text=text)
 
 
 # --- Suites ----------------------------------------------------------------------------------

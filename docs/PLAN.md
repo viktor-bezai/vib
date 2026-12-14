@@ -81,7 +81,8 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   wording $2, confirmations $1, pictures $1, the morning brief $3 a month (`AI_ROUTES[...].budget_usd`),
   so no other task can stop plan saving. Together $25, the Console workspace limit. The reminder,
   confirmation and brief money came from the analyzer, which spends under $2 on Haiku. Viktor
-  checks real spend in a week or two.
+  checks real spend in a week or two. Voice messages have their own $1 on OpenAI (Viktor, 2026-12-14),
+  outside the Anthropic $25.
 - **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: dry and sarcastic by
   default in everything it writes (answers, reminders, confirmations, jokes), not afraid that someone
   gets a bit offended. One voice for all of them, `ai/prompts/voice_v1.md`; the family's rules and
@@ -268,6 +269,19 @@ Telegram group --long polling--> vib-bot container (one process)
       read, the most a bot may download from Telegram. The picture fields and task were renamed to
       "file" (`file_id`, `file_text`, `source_file_text`, `read_file`; migration 0020 moves the
       month's spend). Eval cases: a school letter PDF becomes plans, and a question about it.
+- [ ] **Viktor:** voice messages need an OpenAI key. Create the project `vib-family-bot` (platform.openai.com,
+      the org EnvolPrep uses is fine), make sure it does not share data with OpenAI (Settings, Data controls, Sharing:
+      EnvolPrep's org shares, ADR 0006 there; if sharing cannot be turned off for one project, use a new org),
+      set a $1 monthly limit, then put its key in `.env` and the GitHub
+      secret `OPENAI_API_KEY`. The bot does not start without it, so do it before the release. Then run
+      `run_evals --only analyzer` and send the dev bot a few real voice messages.
+- [x] **Build:** the bot hears voice messages and round video messages. `FileReader` sends them to
+      `gpt-transcribe` (OpenAI, `transcribe` route, $0.0045 a minute, $1 a month, about 220 minutes) behind the
+      `SpeechModel` port, and keeps only the words in `ChatMessage.file_text`, like a PDF's text (12,000
+      characters). Chosen 2026-12-14 over Groq Whisper (free, but weaker in Russian) because it costs under
+      $1; ElevenLabs is ruled out. Without data sharing, OpenAI does not train on or keep transcription
+      audio (its "Your data" page). A recording over 30 minutes is kept unheard. A voice message that says "бот, ..." gets an
+      instant answer like a typed one. Eval case: a plan said in a voice message.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
       2026-12-12); it is now a new reminder, and a day with no time is 9:00.
 - [x] **Fix:** three school "spirit days" from a picture were lost (prod, 2026-12-12): the family asked
@@ -315,12 +329,11 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
 - [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($11 / $3 /
-      $4 / $2 / $1 / $1 / $3), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+      $4 / $2 / $1 / $1 / $3, and $1 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)
 
-- Voice messages: transcribe, then analyze like text.
 - Photos of school schedules or receipts (Claude reads images). Done in 1.5, with PDFs.
 - A weekly "next 7 days" summary on Sunday evening.
 - Image generation ("@bot draw a card for grandma"): a `generate_image` tool, an `ImageModel`

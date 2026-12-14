@@ -2,8 +2,9 @@ from datetime import UTC, datetime
 
 from django.test import SimpleTestCase
 
-from telegram import Chat, Document, Message, MessageEntity, PhotoSize, User
+from telegram import Chat, Document, Message, MessageEntity, PhotoSize, User, VideoNote, Voice
 
+from family_bot.domain import FileKind
 from family_bot.messaging.telegram.updates import to_incoming
 
 BOT = User(id=900, first_name="Helper", is_bot=True, username="family_helper_bot")
@@ -82,3 +83,32 @@ class FileTests(SimpleTestCase):
         message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, document=archive, caption="фото")
 
         self.assertIsNone(to_incoming(message, BOT).file)
+
+    def test_voice_and_round_video_messages_are_recordings_to_hear(self) -> None:
+        voice = Message(5, SENT, GROUP, from_user=DAD, voice=Voice("v", "v", duration=14, mime_type="audio/ogg"))
+        note = Message(6, SENT, GROUP, from_user=DAD, video_note=VideoNote("n", "n", length=240, duration=9))
+
+        for message, seconds in ((voice, 14), (note, 9)):
+            file = to_incoming(message, BOT).file
+            self.assertEqual((file.kind, file.duration_seconds), (FileKind.VOICE, seconds))
+
+
+class VoiceCallTests(SimpleTestCase):
+    """A voice message that says the bot's name is answered at once, like a typed one."""
+
+    NAMES = frozenset({"бот"})
+
+    def _voice(self, **extra) -> Message:
+        return Message(5, SENT, GROUP, from_user=DAD, voice=Voice("v", "v", duration=4), **extra)
+
+    def test_the_name_said_in_a_voice_message_asks_the_bot(self) -> None:
+        incoming = to_incoming(self._voice(), BOT, self.NAMES)
+
+        self.assertFalse(incoming.wants_answer)
+        self.assertTrue(incoming.calls_by_voice("Бот, во сколько у Лизы плавание?", self.NAMES))
+        self.assertFalse(incoming.calls_by_voice("Опять работа до ночи", self.NAMES))
+
+    def test_a_caption_edit_does_not_ask_again(self) -> None:
+        incoming = to_incoming(self._voice(caption="плавание", edit_date=SENT), BOT, self.NAMES)
+
+        self.assertFalse(incoming.calls_by_voice("Бот, во сколько плавание?", self.NAMES))

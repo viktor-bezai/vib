@@ -88,7 +88,13 @@ class FamilyBot:
         # Which update types arrive is set once, in ALLOWED_UPDATES.
         application.add_handler(
             MessageHandler(
-                filters.TEXT | filters.CAPTION | filters.PHOTO | filters.Document.IMAGE | filters.Document.PDF,
+                filters.TEXT
+                | filters.CAPTION
+                | filters.PHOTO
+                | filters.Document.IMAGE
+                | filters.Document.PDF
+                | filters.VOICE
+                | filters.VIDEO_NOTE,
                 self._on_message,
             )
         )
@@ -130,7 +136,7 @@ class FamilyBot:
         if saved is None:
             return
         logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
-        if incoming.wants_answer:
+        if incoming.wants_answer or incoming.calls_by_voice(saved.file_text, self._config.call_names):
             await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
 
     async def _beat(self, context: ContextTypes.DEFAULT_TYPE) -> None:

@@ -87,6 +87,7 @@ Repository secrets used by the workflow:
 | `SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Written into `.env` |
 | `NEXT_PUBLIC_API_BASE_URL` | Baked into the frontend image at build time, and written into `.env` |
 | `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` | The family bot's token (the prod bot, never the dev one), the `vib-bot-prod` key of the Console workspace `family-bot`, and the family group's id (negative). Written into `.env` |
+| `OPENAI_API_KEY` | Speech to text for voice messages: the key of the OpenAI project `vib-family-bot`, which must not share data with OpenAI. Written into `.env` |
 
 No secret may hold a single quote or a line break: `.env` stores each value in single quotes,
 so Compose reads it literally (a `$` stays a `$`).

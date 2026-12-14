@@ -86,7 +86,8 @@ class AnalyzerCase:
     want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
     # The title of a seeded event: the bot already sent its reminder, and the last chat line replies to it.
     replies_to_reminder_of: str | None = None
-    # A file in evals/files/ (a picture or a PDF), sent with the first chat line and read by the real file reader.
+    # A file in evals/files/ (a picture, a PDF or a voice message), sent with the first chat line and read by the
+    # real file reader.
     file: str | None = None
     # The text of a reminder someone asked for, already sent to the case's author; the last chat line replies to it.
     replies_to_custom_reminder: str | None = None
@@ -220,6 +221,13 @@ ANALYZER_CASES = (
             WantEvent(("рисов",), on=None, at=time(17, 0), repeats=("WEEKLY", "WE"), people=("Лиза",)),
             WantEvent(("шахмат",), on=None, at=time(15, 45), repeats=("WEEKLY", "FR"), people=("Лиза",)),
         ),
+    ),
+    AnalyzerCase(
+        # Said by macOS's Russian voice: "Аня, завтра в шесть вечера у Лизы концерт в школе, не забудь."
+        "a plan said in a voice message",
+        chat=(("Саша", "", 3),),
+        file="concert_voice.ogg",
+        want_events=(WantEvent(("концерт",), TOMORROW, time(18, 0), people=("Лиза",)),),
     ),
     AnalyzerCase(
         "a plan with a time and a person",
