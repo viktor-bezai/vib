@@ -147,7 +147,7 @@ rpds-py==0.26.0
     #   -c requirements.txt
     #   jsonschema
     #   referencing
-ruff==0.17.2
+ruff==0.17.7
     # via -r requirements-dev.in
 sniffio==1.3.1
     # via
