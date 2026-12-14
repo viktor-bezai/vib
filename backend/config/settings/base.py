@@ -168,8 +168,8 @@ AI_ROUTES = {
     "write_reminder": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "2"},
     # One line after a saved reminder or rule, in the bot's voice; a few a day.
     "confirm": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "1"},
-    # A picture is read once, on arrival, into text every other task uses; a few a week.
-    "read_image": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "1"},
+    # A picture or a PDF is read once, on arrival, into text every other task uses; a few a week.
+    "read_file": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "1"},
     # The morning brief, once a day, with web search for its items (weather, news): about $0.08 a brief.
     "write_brief": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
 }

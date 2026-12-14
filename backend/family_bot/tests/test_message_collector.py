@@ -5,10 +5,10 @@ from django.test import TestCase
 
 from family_bot.ai.ports import ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain import IncomingImage, IncomingMessage
-from family_bot.domain.images import ImageReading
+from family_bot.domain import IncomingFile, IncomingMessage
+from family_bot.domain.files import FileReading
 from family_bot.models import ChatMessage, FamilyMember
-from family_bot.services import ImageReader, MessageCollector
+from family_bot.services import FileReader, MessageCollector
 from family_bot.tests.fakes import FakeFiles, FakeTextModel
 
 FAMILY_CHAT = -1001
@@ -63,38 +63,38 @@ class MessageCollectorTests(TestCase):
         self.assertEqual(kid.telegram_user_id, 42)
 
 
-class PictureTests(TestCase):
-    """A picture is read once, on arrival; what was read is what the rest of the bot sees."""
+class FileTests(TestCase):
+    """A picture or a PDF is read once, on arrival; what was read is what the rest of the bot sees."""
 
     def setUp(self) -> None:
-        self.model = FakeTextModel(ImageReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
-        router = ModelRouter({Task.READ_IMAGE: self.model}, {Task.READ_IMAGE: Decimal("1")}, lambda: SENT)
+        self.model = FakeTextModel(FileReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
+        router = ModelRouter({Task.READ_FILE: self.model}, {Task.READ_FILE: Decimal("1")}, lambda: SENT)
         self.files = FakeFiles()
-        reader = ImageReader(router=router, files=self.files)
-        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, image_reader=reader, clock=lambda: SENT)
+        reader = FileReader(router=router, files=self.files)
+        self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, file_reader=reader, clock=lambda: SENT)
 
     def _picture(self, file_id: str = "file_1", caption: str = "расписание", **changes) -> IncomingMessage:
-        image = IncomingImage(file_id=file_id, media_type="image/jpeg", size_bytes=1000)
-        return _message(caption, image=image, **changes)
+        file = IncomingFile(file_id=file_id, media_type="image/jpeg", size_bytes=1000)
+        return _message(caption, file=file, **changes)
 
     def test_a_caption_edit_keeps_what_was_read_without_reading_again(self) -> None:
         saved = self.collector.record(self._picture())
         self.collector.record(self._picture(caption="расписание Лизы", edited_at=SENT))
 
         saved.refresh_from_db()
-        self.assertEqual((saved.text, saved.image_text), ("расписание Лизы", "Пн 16:30 плавание"))
+        self.assertEqual((saved.text, saved.file_text), ("расписание Лизы", "Пн 16:30 плавание"))
         self.assertEqual(self.model.calls, 1)
-        self.assertEqual(self.model.requests[0].images[0].data, b"picture")
+        self.assertEqual(self.model.requests[0].attachments[0].data, b"picture")
 
     def test_a_new_picture_is_read_and_analyzed_again(self) -> None:
         saved = self.collector.record(self._picture())
         ChatMessage.objects.filter(pk=saved.pk).update(analyzed_at=SENT)
-        self.model.answer = ImageReading(text="Ср 17:00 рисование")
+        self.model.answer = FileReading(text="Ср 17:00 рисование")
 
         self.collector.record(self._picture(file_id="file_2", edited_at=SENT))
 
         saved.refresh_from_db()
-        self.assertEqual(saved.image_text, "Ср 17:00 рисование")
+        self.assertEqual(saved.file_text, "Ср 17:00 рисование")
         self.assertIsNone(saved.analyzed_at)
 
     def test_a_failed_read_is_tried_again_on_the_next_edit(self) -> None:
@@ -105,12 +105,21 @@ class PictureTests(TestCase):
         self.collector.record(self._picture(caption="расписание Лизы", edited_at=SENT))
 
         saved.refresh_from_db()
-        self.assertEqual(saved.image_text, "Пн 16:30 плавание")
+        self.assertEqual(saved.file_text, "Пн 16:30 плавание")
 
     def test_a_picture_too_big_for_the_ai_is_kept_unread_without_a_download(self) -> None:
-        image = IncomingImage(file_id="file_1", media_type="image/png", size_bytes=20_000_000)
+        file = IncomingFile(file_id="file_1", media_type="image/png", size_bytes=20_000_000)
 
-        saved = self.collector.record(_message("", image=image))
+        saved = self.collector.record(_message("", file=file))
 
-        self.assertEqual((saved.image_file_id, saved.image_text), ("file_1", ""))
+        self.assertEqual((saved.file_id, saved.file_text), ("file_1", ""))
         self.assertEqual((self.files.downloads, self.model.calls), (0, 0))
+
+    def test_a_pdf_too_big_for_a_picture_is_read_and_keeps_more_text(self) -> None:
+        self.model.answer = FileReading(text="Концерт 17 декабря в 18:30. " * 1000)
+        file = IncomingFile(file_id="file_1", media_type="application/pdf", size_bytes=5_000_000)
+
+        saved = self.collector.record(_message("письмо из школы", file=file))
+
+        self.assertEqual(len(saved.file_text), 12_000)
+        self.assertEqual(self.model.requests[0].attachments[0].media_type, "application/pdf")

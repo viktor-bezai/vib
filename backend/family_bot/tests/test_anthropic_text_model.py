@@ -7,6 +7,7 @@ import httpx2
 from pydantic import BaseModel
 
 from family_bot.ai.ports import (
+    Attachment,
     InvalidOutput,
     OutOfFunds,
     ProviderUnavailable,
@@ -84,6 +85,17 @@ def _error(status: int, error_type: str, error_code: str | None = None) -> Anthr
 
 
 class AnthropicTextModelTests(SimpleTestCase):
+    def test_a_pdf_is_sent_as_a_document_and_a_picture_as_an_image(self) -> None:
+        sent: list[dict] = []
+        files = (Attachment("application/pdf", b"%PDF"), Attachment("image/png", b"png"))
+        request = StructuredRequest(system="s", user="u", schema=Answer, max_tokens=100, attachments=files)
+
+        _replaying([(200, _message(json.dumps({"text": "ok"})))], sent).generate_structured(request)
+
+        blocks = sent[0]["messages"][0]["content"]
+        self.assertEqual([block["type"] for block in blocks], ["document", "image", "text"])
+        self.assertEqual(blocks[0]["source"]["media_type"], "application/pdf")
+
     def test_parses_the_answer_and_its_usage(self) -> None:
         result = _model(200, _message(json.dumps({"text": "Привет"}))).generate_structured(REQUEST)
 

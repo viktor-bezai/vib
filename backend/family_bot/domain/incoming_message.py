@@ -1,14 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-
-@dataclass(frozen=True)
-class IncomingImage:
-    """A picture in a message: a photo, or an image sent as a file (a screenshot of a schedule)."""
-
-    file_id: str
-    media_type: str
-    size_bytes: int | None
+from family_bot.domain.files import IncomingFile
 
 
 @dataclass(frozen=True)
@@ -29,7 +22,7 @@ class IncomingMessage:
     replying_to_text: str | None = None
     # Its id is saved: a reply to one of the bot's reminders changes that plan's reminders.
     replying_to_message_id: int | None = None
-    image: IncomingImage | None = None
+    file: IncomingFile | None = None
 
     @property
     def wants_answer(self) -> bool:

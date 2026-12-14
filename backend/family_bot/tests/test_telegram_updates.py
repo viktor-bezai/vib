@@ -59,7 +59,7 @@ class AddressedToBotTests(SimpleTestCase):
         self.assertFalse(to_incoming(other_tag, BOT).addressed_to_bot)
 
 
-class PictureTests(SimpleTestCase):
+class FileTests(SimpleTestCase):
     def test_a_picture_without_a_caption_is_kept_at_its_largest_size(self) -> None:
         sizes = (
             PhotoSize("small", "s", width=90, height=60, file_size=2_000),
@@ -69,10 +69,16 @@ class PictureTests(SimpleTestCase):
 
         incoming = to_incoming(message, BOT)
 
-        self.assertEqual((incoming.text, incoming.image.file_id), ("", "large"))
+        self.assertEqual((incoming.text, incoming.file.file_id), ("", "large"))
 
-    def test_a_file_that_is_not_an_image_is_not_a_picture(self) -> None:
-        pdf = Document("doc", "d", mime_type="application/pdf")
+    def test_a_pdf_is_a_file_to_read(self) -> None:
+        pdf = Document("doc", "d", mime_type="application/pdf", file_size=300_000)
         message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, document=pdf, caption="счёт")
 
-        self.assertIsNone(to_incoming(message, BOT).image)
+        self.assertEqual(to_incoming(message, BOT).file.media_type, "application/pdf")
+
+    def test_a_file_the_ai_cannot_read_is_left_out(self) -> None:
+        archive = Document("doc", "d", mime_type="application/zip")
+        message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, document=archive, caption="фото")
+
+        self.assertIsNone(to_incoming(message, BOT).file)

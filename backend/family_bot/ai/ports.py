@@ -17,7 +17,7 @@ class Task(StrEnum):
     JOKE = "joke"
     WRITE_REMINDER = "write_reminder"
     CONFIRM = "confirm"
-    READ_IMAGE = "read_image"
+    READ_FILE = "read_file"
     WRITE_BRIEF = "write_brief"
     # Test runs of the tasks above (python manage.py run_evals). Never routed: only a ledger with its own budget.
     EVAL = "eval"
@@ -30,7 +30,7 @@ ROUTED_TASKS = (
     Task.JOKE,
     Task.WRITE_REMINDER,
     Task.CONFIRM,
-    Task.READ_IMAGE,
+    Task.READ_FILE,
     Task.WRITE_BRIEF,
 )
 
@@ -68,8 +68,8 @@ class WebSearch:
 
 
 @dataclass(frozen=True)
-class Image:
-    """An image for the model to look at, as the raw file."""
+class Attachment:
+    """A file for the model to read, as raw bytes: a picture or a PDF, told apart by `media_type`."""
 
     media_type: str
     data: bytes
@@ -85,7 +85,7 @@ class StructuredRequest(Generic[OutputT]):
     max_tokens: int
     web_search: WebSearch | None = None
     # Shown to the model before the user text.
-    images: tuple[Image, ...] = ()
+    attachments: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)

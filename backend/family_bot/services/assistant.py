@@ -143,7 +143,7 @@ class Assistant:
         asked = [message_line(message, zone, with_id=True)]
         replied = self._saved_reply_target(message)
         if replied is not None:
-            # The saved row has what was read in a picture; Telegram gives only the caption.
+            # The saved row has what was read in a file; Telegram gives only the caption.
             asked.append(f"It replies to this message: {message_line(replied, zone)}")
         elif replying_to:
             asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")

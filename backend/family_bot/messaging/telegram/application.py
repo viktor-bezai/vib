@@ -16,7 +16,7 @@ from family_bot.services import (
     Assistant,
     BurstAnalyzer,
     ConfirmationWriter,
-    ImageReader,
+    FileReader,
     JokeTeller,
     MessageCollector,
     MorningBrief,
@@ -50,8 +50,8 @@ class FamilyBot:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
-        images = ImageReader(router=router, files=messenger)
-        self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, image_reader=images)
+        files = FileReader(router=router, files=messenger)
+        self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, file_reader=files)
         confirmations = ConfirmationWriter(
             router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -83,11 +83,14 @@ class FamilyBot:
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
-            features=(analyzer, jokes, reminders, brief, images),
+            features=(analyzer, jokes, reminders, brief, files),
         )
         # Which update types arrive is set once, in ALLOWED_UPDATES.
         application.add_handler(
-            MessageHandler(filters.TEXT | filters.CAPTION | filters.PHOTO | filters.Document.IMAGE, self._on_message)
+            MessageHandler(
+                filters.TEXT | filters.CAPTION | filters.PHOTO | filters.Document.IMAGE | filters.Document.PDF,
+                self._on_message,
+            )
         )
 
         async def analyze(context: ContextTypes.DEFAULT_TYPE) -> None:
