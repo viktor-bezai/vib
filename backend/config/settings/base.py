@@ -174,8 +174,9 @@ AI_ROUTES = {
     "read_file": {"model": "claude-haiku-5-5", "effort": "medium", "budget_usd": "1"},
     # The morning brief, once a day, with web search for its items (weather, news): about $0.08 a brief.
     "write_brief": {"model": "claude-opus-5-5", "effort": "low", "budget_usd": "3"},
-    # Voice and round video messages, heard once on arrival: $0.0045 a minute, so $1 is about 220 minutes.
-    "transcribe": {"model": "gpt-transcribe", "budget_usd": "1"},
+    # Voice and round video messages, heard once on arrival: $0.0045 a minute, so $5 is about 1,100 minutes.
+    # The OpenAI project's hard limit is $5 too (Viktor, 2026-12-14).
+    "transcribe": {"model": "gpt-transcribe", "budget_usd": "5"},
 }
 # What `python manage.py run_evals` may spend in a month. Billed as its own task, so tests never use the bot's budgets.
 FAMILY_BOT_EVAL_BUDGET_USD = "5"

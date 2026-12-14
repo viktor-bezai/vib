@@ -81,7 +81,7 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   wording $2, confirmations $1, pictures $1, the morning brief $3 a month (`AI_ROUTES[...].budget_usd`),
   so no other task can stop plan saving. Together $25, the Console workspace limit. The reminder,
   confirmation and brief money came from the analyzer, which spends under $2 on Haiku. Viktor
-  checks real spend in a week or two. Voice messages have their own $1 on OpenAI (Viktor, 2026-12-14),
+  checks real spend in a week or two. Voice messages have their own $5 on OpenAI (Viktor, 2026-12-14),
   outside the Anthropic $25.
 - **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: dry and sarcastic by
   default in everything it writes (answers, reminders, confirmations, jokes), not afraid that someone
@@ -271,10 +271,10 @@ Telegram group --long polling--> vib-bot container (one process)
       month's spend). Eval cases: a school letter PDF becomes plans, and a question about it.
 - [x] **Viktor:** the OpenAI key for voice messages: project `vib-family-bot` in the org EnvolPrep uses,
       service account key `vib-bot-prod` (never expires), hard limit $5 a month, in local `.env` (2026-12-14).
-- [ ] **Viktor:** put the same key in the GitHub secret `OPENAI_API_KEY` before the release: the bot does
-      not start without it. Then send the dev bot a few real voice messages.
+- [x] The same key is in the GitHub secret `OPENAI_API_KEY` (2026-12-14).
+- [ ] **Viktor:** send the dev bot a few real voice messages before the release, to hear the Russian.
 - [x] **Build:** the bot hears voice messages and round video messages. `FileReader` sends them to
-      `gpt-transcribe` (OpenAI, `transcribe` route, $0.0045 a minute, $1 a month, about 220 minutes) behind the
+      `gpt-transcribe` (OpenAI, `transcribe` route, $0.0045 a minute, $5 a month, about 1,100 minutes) behind the
       `SpeechModel` port, and keeps only the words in `ChatMessage.file_text`, like a PDF's text (12,000
       characters). Chosen 2026-12-14 over Groq Whisper (free, but weaker in Russian) because it costs under
       $1; ElevenLabs is ruled out. The org shares inputs and outputs with OpenAI for all projects, and
@@ -329,7 +329,7 @@ Telegram group --long polling--> vib-bot container (one process)
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
 - [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($11 / $3 /
-      $4 / $2 / $1 / $1 / $3, and $1 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+      $4 / $2 / $1 / $1 / $3, and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)
