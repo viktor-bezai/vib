@@ -280,8 +280,9 @@ Telegram group --long polling--> vib-bot container (one process)
       `SpeechModel` port, and keeps only the words in `ChatMessage.file_text`, like a PDF's text (12,000
       characters). Chosen 2026-12-14 over Groq Whisper (free, but weaker in Russian) because it costs under
       $1; ElevenLabs is ruled out. Without data sharing, OpenAI does not train on or keep transcription
-      audio (its "Your data" page). A recording over 30 minutes is kept unheard. A voice message that says "бот, ..." gets an
-      instant answer like a typed one. Eval case: a plan said in a voice message.
+      audio (its "Your data" page). A recording over 15 minutes (more than the 12,000 characters hold)
+      is kept unheard. A voice message that says "бот, ..." gets an instant answer like a typed one.
+      Eval case: a plan said in a voice message.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
       2026-12-12); it is now a new reminder, and a day with no time is 9:00.
 - [x] **Fix:** three school "spirit days" from a picture were lost (prod, 2026-12-12): the family asked

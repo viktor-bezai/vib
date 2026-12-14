@@ -19,6 +19,13 @@ class FileKind(StrEnum):
     PDF = "pdf"
     VOICE = "voice"
 
+    @property
+    def label(self) -> str:
+        return _KIND_LABELS[self]
+
+
+_KIND_LABELS = {FileKind.PICTURE: "Picture", FileKind.PDF: "PDF", FileKind.VOICE: "Voice message"}
+
 
 @dataclass(frozen=True)
 class IncomingFile:

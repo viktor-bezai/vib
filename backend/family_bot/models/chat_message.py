@@ -18,9 +18,7 @@ class ChatMessage(models.Model):
     # A picture's, PDF's or voice message's Telegram id and what the AI read or heard in it on arrival.
     # The file itself is never stored.
     file_id = models.CharField(max_length=255, blank=True)
-    file_kind = models.CharField(
-        max_length=16, blank=True, choices=[(kind.value, kind.value.title()) for kind in FileKind]
-    )
+    file_kind = models.CharField(max_length=16, blank=True, choices=[(kind.value, kind.label) for kind in FileKind])
     file_text = models.TextField(blank=True, help_text="Empty with a file id: the file could not be read.")
     sent_at = models.DateTimeField(help_text="The message's own time: 'tomorrow' is read from it.")
     edited_at = models.DateTimeField(null=True, blank=True)

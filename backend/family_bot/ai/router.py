@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import TypeVar
+from typing import Protocol, TypeVar
 
 from django.utils import timezone
 
@@ -24,7 +24,18 @@ from family_bot.models import AIUsage
 
 logger = logging.getLogger(__name__)
 
-ResultT = TypeVar("ResultT", StructuredResult, TranscriptionResult)
+
+class _Billable(Protocol):
+    """What the router needs from any call's result to record its cost."""
+
+    @property
+    def usage(self) -> TokenUsage: ...
+
+    @property
+    def model_id(self) -> str: ...
+
+
+ResultT = TypeVar("ResultT", bound=_Billable)
 
 
 class ModelRouter:

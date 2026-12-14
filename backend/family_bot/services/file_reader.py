@@ -33,8 +33,8 @@ _LIMITS = {
 # Russian text is close to a token a character, and a cut answer is no answer, so tokens have room.
 _MAX_TOKENS = {FileKind.PICTURE: 4_000, FileKind.PDF: 16_000}
 _DESCRIPTIONS = {FileKind.PICTURE: "A picture.", FileKind.PDF: "A PDF file."}
-# A longer recording is a talk, not a message to the family; it would cost about $0.14 to hear.
-_MAX_RECORDING_SECONDS = 30 * 60
+# What fits in the kept text (12,000 characters): a longer one would be paid for in full and kept half heard.
+_MAX_RECORDING_SECONDS = 15 * 60
 
 
 class FileReader:

@@ -142,8 +142,8 @@ class FileTests(TestCase):
         self.assertEqual(AIUsage.objects.get(task=Task.TRANSCRIBE).cost_usd, Decimal("0.009"))
         self.assertEqual(self.model.calls, 0)
 
-    def test_a_recording_over_half_an_hour_is_kept_unheard_without_a_download(self) -> None:
-        file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=900_000, duration_seconds=31 * 60)
+    def test_a_recording_longer_than_the_kept_text_is_kept_unheard_without_a_download(self) -> None:
+        file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=500_000, duration_seconds=16 * 60)
 
         saved = self.collector.record(_message("", file=file))
 
