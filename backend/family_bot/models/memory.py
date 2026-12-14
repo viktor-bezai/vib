@@ -37,10 +37,10 @@ class Memory(models.Model):
     source_message = models.ForeignKey(
         ChatMessage, null=True, blank=True, on_delete=models.SET_NULL, related_name="memories"
     )
-    # The family's own words and what a picture in that message showed, kept after the chat is deleted:
+    # The family's own words and what was read in a file (a picture or a PDF) in that message, kept after the chat is deleted:
     # `text` is the AI's short version and can lose a link or a number.
     source_text = models.TextField(blank=True)
-    source_image_text = models.TextField(blank=True)
+    source_file_text = models.TextField(blank=True)
     archived_at = models.DateTimeField(null=True, blank=True, help_text="Set when forgotten or replaced.")
     replaced_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replaced")
     created_at = models.DateTimeField(auto_now_add=True)

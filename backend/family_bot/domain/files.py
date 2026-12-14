@@ -1,0 +1,40 @@
+from dataclasses import dataclass
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+PDF_MEDIA_TYPE = "application/pdf"
+# Telegram photos always arrive as JPEG; other files are read only in these types.
+_PICTURE_MEDIA_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
+READABLE_MEDIA_TYPES = _PICTURE_MEDIA_TYPES | {PDF_MEDIA_TYPE}
+
+
+class FileKind(StrEnum):
+    """What the bot can read in a file. Each kind has its own limits (services/file_reader.py)."""
+
+    PICTURE = "picture"
+    PDF = "pdf"
+
+
+@dataclass(frozen=True)
+class IncomingFile:
+    """A file in a message the bot can read: a photo, an image sent as a file, or a PDF."""
+
+    file_id: str
+    media_type: str
+    size_bytes: int | None
+
+    @property
+    def kind(self) -> FileKind:
+        return FileKind.PDF if self.media_type == PDF_MEDIA_TYPE else FileKind.PICTURE
+
+
+class FileReading(BaseModel):
+    """What the model read in a file."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str = Field(
+        description="Everything useful in the file as plain text: all its text, dates, times, names, places "
+        "and amounts, every row of a table; for a photo without text, what it shows in one or two sentences."
+    )

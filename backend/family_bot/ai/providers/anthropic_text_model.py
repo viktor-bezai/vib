@@ -9,6 +9,7 @@ from anthropic.types import ContentBlock, ContentBlockParam, Message, MessagePar
 
 from family_bot.ai.ports import (
     AIError,
+    Attachment,
     InvalidOutput,
     OutOfFunds,
     OutputT,
@@ -18,6 +19,7 @@ from family_bot.ai.ports import (
     TokenUsage,
     WebSearch,
 )
+from family_bot.domain.files import PDF_MEDIA_TYPE
 
 # Spend-limit errors subclass RateLimitError, so they are matched first: they mean "stop", not "retry".
 _OUT_OF_FUNDS = (
@@ -109,20 +111,19 @@ class AnthropicTextModel:
 
 
 def _user_content(request: StructuredRequest[OutputT]) -> str | list[ContentBlockParam]:
-    if not request.images:
+    if not request.attachments:
         return request.user
-    images: list[ContentBlockParam] = [
-        {
-            "type": "image",
-            "source": {
-                "type": "base64",
-                "media_type": image.media_type,
-                "data": base64.standard_b64encode(image.data).decode("ascii"),
-            },
-        }
-        for image in request.images
+    return [
+        *(_attachment_block(attachment) for attachment in request.attachments),
+        {"type": "text", "text": request.user},
     ]
-    return [*images, {"type": "text", "text": request.user}]
+
+
+def _attachment_block(attachment: Attachment) -> ContentBlockParam:
+    data = base64.standard_b64encode(attachment.data).decode("ascii")
+    if attachment.media_type == PDF_MEDIA_TYPE:
+        return {"type": "document", "source": {"type": "base64", "media_type": PDF_MEDIA_TYPE, "data": data}}
+    return {"type": "image", "source": {"type": "base64", "media_type": attachment.media_type, "data": data}}
 
 
 def _tools(web_search: WebSearch | None) -> list[ToolUnionParam]:

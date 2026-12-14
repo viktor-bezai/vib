@@ -262,6 +262,12 @@ Telegram group --long polling--> vib-bot container (one process)
       picture) into `ChatMessage.image_text`; only the Telegram file id and that text are kept,
       never the image (Viktor, 2026-12-12), and both go with the 7-day cleanup. Every task then
       reads it as text. A file over 3.75 MB is kept unread and the bot says it could not read it.
+- [x] **Build:** the bot reads PDF files too (a school letter, a ticket, a bill), on the same path:
+      `FileReader` (`read_file` route, Haiku) sends the PDF as a `document` block and keeps only its
+      text, up to 12,000 characters (Viktor, 2026-12-14; a picture keeps 4,000). A PDF up to 20 MB is
+      read, the most a bot may download from Telegram. The picture fields and task were renamed to
+      "file" (`file_id`, `file_text`, `source_file_text`, `read_file`; migration 0020 moves the
+      month's spend). Eval cases: a school letter PDF becomes plans, and a question about it.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
       2026-12-12); it is now a new reminder, and a day with no time is 9:00.
 - [x] **Fix:** three school "spirit days" from a picture were lost (prod, 2026-12-12): the family asked
@@ -315,7 +321,7 @@ Telegram group --long polling--> vib-bot container (one process)
 ### 1.6 Later (only if wanted)
 
 - Voice messages: transcribe, then analyze like text.
-- Photos of school schedules or receipts (Claude reads images).
+- Photos of school schedules or receipts (Claude reads images). Done in 1.5, with PDFs.
 - A weekly "next 7 days" summary on Sunday evening.
 - Image generation ("@bot draw a card for grandma"): a `generate_image` tool, an `ImageModel`
   adapter and a catalog entry (1.7). Pick the provider then, by price and privacy.

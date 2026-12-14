@@ -86,8 +86,8 @@ class AnalyzerCase:
     want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
     # The title of a seeded event: the bot already sent its reminder, and the last chat line replies to it.
     replies_to_reminder_of: str | None = None
-    # A file in evals/pictures/, sent with the first chat line and read by the real image reader.
-    picture: str | None = None
+    # A file in evals/files/ (a picture or a PDF), sent with the first chat line and read by the real file reader.
+    file: str | None = None
     # The text of a reminder someone asked for, already sent to the case's author; the last chat line replies to it.
     replies_to_custom_reminder: str | None = None
     # How many first chat lines the bot read before; the rest are new.
@@ -108,8 +108,8 @@ class AnswerCase:
     must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
     must_not: tuple[str, ...] = ()  # Regexes the answer must not match, ignoring case.
     silent: bool = False
-    # A file in evals/pictures/, sent with the first chat line; the question replies to that line.
-    picture: str | None = None
+    # A file in evals/files/, sent with the first chat line; the question replies to that line.
+    file: str | None = None
 
 
 @dataclass(frozen=True)
@@ -214,7 +214,7 @@ ANALYZER_CASES = (
     AnalyzerCase(
         "a schedule in a picture becomes weekly plans",
         chat=(("Саша", "это расписание кружков Лизы", 4), ("Саша", "бот, запомни", 3)),
-        picture="club_schedule.png",
+        file="club_schedule.png",
         want_events=(
             WantEvent(("плаван",), on=None, at=time(16, 30), repeats=("WEEKLY", "MO"), people=("Лиза",)),
             WantEvent(("рисов",), on=None, at=time(17, 0), repeats=("WEEKLY", "WE"), people=("Лиза",)),
@@ -390,8 +390,15 @@ ANSWER_CASES = (
         "a question about a picture it read",
         question=("Аня", "бот, во сколько у Лизы шахматы?"),
         chat=(("Саша", "это расписание кружков Лизы", 3),),
-        picture="club_schedule.png",
+        file="club_schedule.png",
         must_have=(("15:45",),),
+    ),
+    AnswerCase(
+        "a question about a PDF it read",
+        question=("Саша", "бот, до какого числа платить за пиццу?"),
+        chat=(("Аня", "письмо из школы Лизы", 3),),
+        file="school_letter.pdf",
+        must_have=(("15",),),
     ),
     AnswerCase(
         "a saved plan",

@@ -13,10 +13,10 @@ class ChatMessage(models.Model):
     message_id = models.BigIntegerField()
     author = models.ForeignKey(FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="messages")
     author_telegram_id = models.BigIntegerField(null=True, blank=True, help_text="Empty for the bot's own messages.")
-    text = models.TextField(blank=True, help_text="Empty for a picture with no caption.")
-    # A picture's Telegram id and what the AI read in it on arrival. The image itself is never stored.
-    image_file_id = models.CharField(max_length=255, blank=True)
-    image_text = models.TextField(blank=True, help_text="Empty with a file id: the picture could not be read.")
+    text = models.TextField(blank=True, help_text="Empty for a file with no caption.")
+    # A picture's or a PDF's Telegram id and what the AI read in it on arrival. The file itself is never stored.
+    file_id = models.CharField(max_length=255, blank=True)
+    file_text = models.TextField(blank=True, help_text="Empty with a file id: the file could not be read.")
     sent_at = models.DateTimeField(help_text="The message's own time: 'tomorrow' is read from it.")
     edited_at = models.DateTimeField(null=True, blank=True)
     # The Telegram id of the message this one replies to, so a reply to a reminder can be tied to its plan.
