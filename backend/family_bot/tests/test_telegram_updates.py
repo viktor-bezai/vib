@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from django.test import SimpleTestCase
 
-from telegram import Chat, Document, Message, MessageEntity, PhotoSize, User, VideoNote, Voice
+from telegram import Chat, Contact, Document, Message, MessageEntity, PhotoSize, User, VideoNote, Voice
 
 from family_bot.domain import FileKind
 from family_bot.messaging.telegram.updates import to_incoming
@@ -91,6 +91,16 @@ class FileTests(SimpleTestCase):
         for message, seconds in ((voice, 14), (note, 9)):
             file = to_incoming(message, BOT).file
             self.assertEqual((file.kind, file.duration_seconds), (FileKind.VOICE, seconds))
+
+
+class ContactTests(SimpleTestCase):
+    def test_a_shared_contact_and_a_reply_to_it_carry_its_name_and_number(self) -> None:
+        card = Contact(phone_number="+1 519 555 0199", first_name="Coach", last_name="Olga")
+        shared = Message(message_id=4, date=SENT, chat=GROUP, from_user=DAD, contact=card)
+        reply = _message("бот, это номер тренера, запомни", reply_to_message=shared)
+
+        self.assertEqual(to_incoming(shared, BOT).text, "Contact: Coach Olga, +1 519 555 0199")
+        self.assertEqual(to_incoming(reply, BOT).replying_to_text, "Contact: Coach Olga, +1 519 555 0199")
 
 
 class VoiceCallTests(SimpleTestCase):
