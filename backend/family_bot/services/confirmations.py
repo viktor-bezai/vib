@@ -50,7 +50,7 @@ class ConfirmationWriter:
         line = self._ask(reply, answering, said)
         if line is not None and line.text is None:
             if said is not None and keeps_facts(reply.facts, reply.keep, said.text):
-                logger.info("No confirmation for message %s: the answer already said it", answering.message_id)
+                logger.info("No confirmation for message %s: the answer already said it", said.reply_to_message_id)
                 return None
             logger.warning("Confirmation goes out plain: the AI stayed silent, but no answer said every fact")
             line = None
