@@ -310,7 +310,15 @@ def _confirmations(
     case: ConfirmationCase, router: ModelRouter, messenger: RecordingMessenger, members: dict[str, FamilyMember]
 ) -> list[str]:
     asked = _chat((case.asked + (0,),), members)[0]
+    if case.answered:
+        ChatMessage.objects.record_bot_message(
+            CHAT, asked.message_id + 1, case.answered, NOW, reply_to=asked.message_id
+        )
     text = ConfirmationWriter(router, CHAT, ZONE, clock=lambda: NOW).write(Reply(case.facts), asked)
+    if case.silent:
+        return [] if text is None else [f"repeats the answer: {text}"]
+    if text is None:
+        return ["stayed silent, but the answer did not say every fact"]
     messenger.sent.append(text)
     problems = ["the plain facts went out: the voiced line failed or lost a time"] if text == case.facts else []
     problems += [f"none of {group}" for group in case.must_have if not _has(text, group)]

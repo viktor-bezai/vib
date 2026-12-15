@@ -154,6 +154,8 @@ class ConfirmationCase:
     facts: str
     seeds: Seeds = Seeds()
     must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
+    answered: str | None = None  # What the bot already replied to `asked`, before it was saved.
+    silent: bool = False  # That reply said every fact, so nothing more goes out.
 
 
 DENTIST = SeedEvent("Стоматолог", TOMORROW, time(17, 0), people=("Лиза",))
@@ -580,6 +582,20 @@ CONFIRMATION_CASES = (
         asked=("Саша", "бот, после 22:00 в чат не пиши"),
         facts="Запомнил правило: Не писать в чат после 22:00",
         must_have=(("22:00",),),
+    ),
+    ConfirmationCase(
+        "a rule the answer already said gets no second reply",
+        asked=("Саша", "бот, можешь сразу запоминать, когда я скидываю ссылки или где лежат доступы?"),
+        answered="Саша, могу. Ссылки, папки и где что лежит буду запоминать сразу, без лишнего «запомни».",
+        facts="Запомнил правило: Сразу запоминать ссылки, папки и где лежат доступы",
+        silent=True,
+    ),
+    ConfirmationCase(
+        "a reminder the answer only joked about is confirmed with its time",
+        asked=("Саша", "бот, икры на сайте нет, напомни завтра в 9 ещё раз глянуть"),
+        answered="Саша, икра пока в бегах. Охота продолжается.",
+        facts="Напомню завтра в 09:00: глянуть икру на сайте. Для: Саша",
+        must_have=(("завтра в 09:00",), ("икр",)),
     ),
 )
 

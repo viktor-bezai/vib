@@ -10,7 +10,10 @@ class ConfirmationText(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    text: str = Field(description="One short line in Russian that says the facts in your voice.")
+    text: str | None = Field(
+        description="One short line in Russian that says the facts in your voice. "
+        "Null only when your answer that was already sent says every fact."
+    )
 
 
 def keeps_facts(facts: str, keep: tuple[str, ...], text: str) -> bool:

@@ -85,6 +85,8 @@ class AssistantTests(TestCase):
         self.assistant.answer(self.question)
         self.question.refresh_from_db()
         self.assertIsNotNone(self.question.answered_at)
+        # Kept as the answer to this question, so the save confirmation later does not repeat it.
+        self.assertEqual(ChatMessage.objects.bot_answer_to(CHAT, 7).text, "В пятницу в 17:00.")
 
     def test_a_reply_shows_the_ai_what_it_replies_to(self) -> None:
         self.assistant.answer(self.question, replying_to="Репетиция в пятницу в 17:00")

@@ -430,6 +430,43 @@ class BurstAnalyzerTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [(CHAT, "Напомню сегодня в 20:30: купить чеснок. Для: Саша", 7)])
 
+    def test_no_second_reply_when_the_answer_already_said_the_rule(self) -> None:
+        self._message(4, "бот, запоминай сразу ссылки и где лежат доступы")
+        ChatMessage.objects.record_bot_message(
+            CHAT, 5, "Могу. Ссылки и доступы буду запоминать сразу.", NOW, reply_to=4
+        )
+        self._answer(
+            Remember(
+                type="remember",
+                topic="семья",
+                message_id=4,
+                kind="rule",
+                text="Сразу запоминать ссылки и где лежат доступы",
+                about=None,
+                day=None,
+                replaces_memory_id=None,
+            )
+        )
+        self.voice.fail_with = None
+        self.voice.answer = ConfirmationText(text=None)
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.reactions, [(CHAT, 4, "✍")])
+        self.assertEqual(self.messenger.sent, [])
+        self.assertIn("Могу. Ссылки и доступы буду запоминать сразу.", self.voice.requests[0].user)
+
+    def test_a_reminder_is_still_confirmed_when_the_answer_did_not_say_its_time(self) -> None:
+        self._message(7, "бот, напомни мне через 30 минут купить чеснок")
+        ChatMessage.objects.record_bot_message(CHAT, 8, "Напомню, не переживай.", NOW, reply_to=7)
+        self._answer(self._garlic_reminder())
+        self.voice.fail_with = None
+        self.voice.answer = ConfirmationText(text=None)
+
+        self._analyzer().analyze_next_burst()
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "Напомню сегодня в 20:30: купить чеснок. Для: Саша", 7)])
+
     def test_rules_are_listed_once_whether_or_not_the_assistant_answered(self) -> None:
         Memory.objects.create(kind=Memory.Kind.RULE, text="Не писать после 22:00")
         answered = self._message(5, "@bot какие у нас правила?", age=timedelta(minutes=4))
