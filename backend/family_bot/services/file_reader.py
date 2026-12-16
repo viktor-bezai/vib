@@ -98,7 +98,6 @@ class FileReader:
         # The file comes from anyone, and the parser may fail in ways we cannot list: it must never lose the message.
         except Exception as error:
             logger.warning("Calendar invite not read: %s", type(error).__name__)
-            logger.warning("Calendar invite not read: %s", type(error).__name__)
             return ""
 
     def _listen(self, file: IncomingFile, recording: Attachment) -> str:
