@@ -228,7 +228,7 @@ Telegram group --long polling--> vib-bot container (one process)
 
 ### 1.5 Phase 1 (MVP)
 
-- [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
+- [x] **Viktor:** tell the family, Polina too, that the bot reads the chat.
 - [x] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
       `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
 - [x] **Build:** the eval set: `python manage.py run_evals [--model M] [--effort E] [--only S]`,
