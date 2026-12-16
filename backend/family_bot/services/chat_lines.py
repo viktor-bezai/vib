@@ -50,9 +50,12 @@ def message_line(message: ChatMessage, zone: ZoneInfo, with_id: bool = False) ->
         author = "you (the bot)"
     else:
         author = message.author.display_name if message.author else "someone outside the family list"
+    # The author only shared it: "I" and "we" in a forward are whoever wrote it.
+    forwarded = f", forwarded from {message.forwarded_from}" if message.forwarded_from else ""
     edited = ", edited" if message.edited_at else ""
     message_id = f"message {message.message_id}, " if with_id else ""
-    return f"[{message_id}{local_time(message.sent_at, zone)}, {author}{edited}] {message.text}{_file(message)}"
+    head = f"{message_id}{local_time(message.sent_at, zone)}, {author}{forwarded}{edited}"
+    return f"[{head}] {message.text}{_file(message)}"
 
 
 _FILE_NAMES = {
@@ -60,6 +63,7 @@ _FILE_NAMES = {
     FileKind.PDF: "a PDF",
     # The author's own words, said instead of typed.
     FileKind.VOICE: "a voice message",
+    FileKind.CALENDAR: "a calendar invite",
 }
 
 

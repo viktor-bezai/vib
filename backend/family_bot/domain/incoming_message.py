@@ -24,6 +24,8 @@ class IncomingMessage:
     # Its id is saved: a reply to one of the bot's reminders changes that plan's reminders.
     replying_to_message_id: int | None = None
     file: IncomingFile | None = None
+    # Who wrote a forwarded message ("Westdale PS", "Dr. Lee's office"); the author only shared it.
+    forwarded_from: str | None = None
 
     @property
     def wants_answer(self) -> bool:
@@ -35,4 +37,5 @@ class IncomingMessage:
         heard, so it cannot be part of `addressed_to_bot`.
         """
         is_voice = self.file is not None and self.file.kind is FileKind.VOICE
-        return is_voice and self.edited_at is None and calls_by_name(heard, call_names)
+        is_own = self.forwarded_from is None
+        return is_voice and is_own and self.edited_at is None and calls_by_name(heard, call_names)

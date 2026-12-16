@@ -9,6 +9,7 @@ from telegram.ext import Application, ContextTypes, MessageHandler, filters
 from family_bot import heartbeat
 from family_bot.ai.factory import build_router
 from family_bot.config import BotConfig
+from family_bot.domain.files import CALENDAR_MEDIA_TYPE
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.messaging.telegram.sync_bridge import call_sync
 from family_bot.messaging.telegram.updates import to_incoming
@@ -51,7 +52,7 @@ class FamilyBot:
         application = Application.builder().token(self._config.telegram_bot_token).build()
         router = build_router(self._config)
         messenger = TelegramMessenger(application.bot)
-        files = FileReader(router=router, files=messenger)
+        files = FileReader(router=router, files=messenger, zone=self._config.timezone)
         self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, file_reader=files)
         confirmations = ConfirmationWriter(
             router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
@@ -101,9 +102,13 @@ class FamilyBot:
                 | filters.PHOTO
                 | filters.Document.IMAGE
                 | filters.Document.PDF
+                | filters.Document.MimeType(CALENDAR_MEDIA_TYPE)
+                | filters.Document.FileExtension("ics")
                 | filters.VOICE
                 | filters.VIDEO_NOTE
-                | filters.CONTACT,
+                | filters.CONTACT
+                | filters.LOCATION
+                | filters.VENUE,
                 self._on_message,
             )
         )

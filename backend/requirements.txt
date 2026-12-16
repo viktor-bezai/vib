@@ -56,6 +56,8 @@ httpx2==2.18.1
     # via
     #   anthropic
     #   openai
+icalendar==7.3.3
+    # via -r requirements.in
 idna==3.22
     # via
     #   anyio
@@ -85,7 +87,9 @@ pydantic==2.14.4
 pydantic-core==2.50.5
     # via pydantic
 python-dateutil==4.0.0
-    # via -r requirements.in
+    # via
+    #   -r requirements.in
+    #   icalendar
 python-dotenv==1.2.4
     # via -r requirements.in
 python-telegram-bot==22.8
@@ -122,7 +126,9 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
     # via pydantic
 tzdata==2026.6
-    # via python-dateutil
+    # via
+    #   icalendar
+    #   python-dateutil
 tzlocal==5.4.5
     # via apscheduler
 uritemplate==4.1.1

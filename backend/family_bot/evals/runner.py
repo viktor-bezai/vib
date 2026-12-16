@@ -45,7 +45,7 @@ CHAT = -100_000_000_001
 # Cases run only in a database with this name ending: they wipe the family tables (see run_evals).
 EVAL_DB_SUFFIX = "_evals"
 _FILES = Path(__file__).parent / "files"
-_MEDIA_TYPES = {".png": "image/png", ".pdf": "application/pdf", ".ogg": "audio/ogg"}
+_MEDIA_TYPES = {".png": "image/png", ".pdf": "application/pdf", ".ogg": "audio/ogg", ".ics": "text/calendar"}
 # Any joke is allowed by the limits, so the case tests only the model's judgment.
 _ANY_TIME = JokePolicy(max_per_day=100, min_gap_hours=0, min_messages=1, min_authors=1)
 
@@ -159,7 +159,7 @@ def _chat(lines: tuple[Line, ...], members: dict[str, FamilyMember], first_id: i
 def _send_file(name: str, message: ChatMessage, router: ModelRouter) -> None:
     """Reads the file with the real reader, as the collector does when it arrives."""
     file = IncomingFile(name, _MEDIA_TYPES[Path(name).suffix], None)
-    text = FileReader(router, EvalFiles()).read(file, message.text)
+    text = FileReader(router, EvalFiles(), ZONE).read(file, message.text)
     ChatMessage.objects.filter(pk=message.pk).update(file_id=name, file_kind=file.kind.value, file_text=text)
 
 
@@ -172,6 +172,8 @@ def _analyzer(
     lines = _chat(case.chat, members)
     if case.file is not None:
         _send_file(case.file, lines[0], router)
+    if case.forwarded_from is not None:
+        ChatMessage.objects.filter(pk=lines[0].pk).update(forwarded_from=case.forwarded_from)
     ChatMessage.objects.filter(pk__in=[line.pk for line in lines[: case.handled]]).update(analyzed_at=NOW)
     ChatMessage.objects.filter(pk__in=[lines[i].pk for i in case.tried_before]).update(not_done_at=NOW)
     if case.replies_to_reminder_of is not None:
@@ -248,7 +250,7 @@ def _answers(
         JokeTeller(router, messenger, CHAT, ZONE, _ANY_TIME),
         ReminderSender(router, messenger, CHAT, ZONE, MorningBrief(router, CHAT, ZONE)),
         MorningBrief(router, CHAT, ZONE),
-        FileReader(router, EvalFiles()),
+        FileReader(router, EvalFiles(), ZONE),
     )
     assistant = Assistant(router, messenger, CHAT, ZONE, features=features, clock=lambda: NOW)
     assistant.answer(question, case.replying_to)
