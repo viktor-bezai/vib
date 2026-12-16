@@ -84,6 +84,10 @@ httpx2==2.18.1
     #   -c requirements.txt
     #   anthropic
     #   openai
+icalendar==7.3.3
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
 idna==3.22
     # via
     #   -c requirements.txt
@@ -133,6 +137,7 @@ python-dateutil==4.0.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
+    #   icalendar
 python-dotenv==1.2.4
     # via
     #   -c requirements.txt
@@ -188,6 +193,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
     # via
     #   -c requirements.txt
+    #   icalendar
     #   python-dateutil
 tzlocal==5.4.5
     # via

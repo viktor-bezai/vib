@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.test import TestCase
 
@@ -9,10 +10,38 @@ from family_bot.domain import IncomingFile, IncomingMessage
 from family_bot.domain.files import FileReading
 from family_bot.models import AIUsage, ChatMessage, FamilyMember
 from family_bot.services import FileReader, MessageCollector
+from family_bot.services.chat_lines import message_line
 from family_bot.tests.fakes import FakeFiles, FakeSpeechModel, FakeTextModel
 
 FAMILY_CHAT = -1001
 SENT = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
+ZONE = ZoneInfo("America/Toronto")
+# A school's invite: a weekly class in UTC, a two-day closure, and a cancelled meeting.
+SCHOOL_INVITE = b"""BEGIN:VCALENDAR\r
+VERSION:2.0\r
+X-WR-CALNAME:Westdale PS\r
+BEGIN:VEVENT\r
+UID:1\r
+SUMMARY:Swim class\r
+DTSTART:20261216T220000Z\r
+DTEND:20261216T230000Z\r
+RRULE:FREQ=WEEKLY;BYDAY=WE\r
+LOCATION:Canada Games Pool\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+UID:2\r
+SUMMARY:School closed\r
+DTSTART;VALUE=DATE:20261221\r
+DTEND;VALUE=DATE:20261223\r
+END:VEVENT\r
+BEGIN:VEVENT\r
+UID:3\r
+SUMMARY:Parent meeting\r
+DTSTART;TZID=America/Toronto:20261217T180000\r
+STATUS:CANCELLED\r
+END:VEVENT\r
+END:VCALENDAR\r
+"""
 
 
 def _message(text: str = "Полина, завтра репетиция", chat_id: int = FAMILY_CHAT, **changes) -> IncomingMessage:
@@ -62,9 +91,16 @@ class MessageCollectorTests(TestCase):
         self.assertEqual(saved.author, kid)
         self.assertEqual(kid.telegram_user_id, 42)
 
+    def test_a_forward_shows_the_ai_who_wrote_it(self) -> None:
+        FamilyMember.objects.create(telegram_username="kid_example", telegram_user_id=42, display_name="Дочь")
+
+        saved = self.collector.record(_message("Завтра жду всех в 9:00", forwarded_from="Westdale PS"))
+
+        self.assertIn("Дочь, forwarded from Westdale PS] Завтра жду всех в 9:00", message_line(saved, ZONE))
+
 
 class FileTests(TestCase):
-    """A picture, a PDF or a voice message is read once, on arrival; what was read is what the rest of the bot sees."""
+    """A picture, a PDF, a calendar invite or a voice message is read once, on arrival; what was read is what the rest of the bot sees."""
 
     def setUp(self) -> None:
         self.model = FakeTextModel(FileReading(text="Пн 16:30 плавание"), TokenUsage(1600, 200))
@@ -76,7 +112,7 @@ class FileTests(TestCase):
             speech_models={Task.TRANSCRIBE: self.speech},
         )
         self.files = FakeFiles()
-        reader = FileReader(router=router, files=self.files)
+        reader = FileReader(router=router, files=self.files, zone=ZONE)
         self.collector = MessageCollector(family_chat_id=FAMILY_CHAT, file_reader=reader, clock=lambda: SENT)
 
     def _picture(self, file_id: str = "file_1", caption: str = "расписание", **changes) -> IncomingMessage:
@@ -129,6 +165,31 @@ class FileTests(TestCase):
 
         self.assertEqual(len(saved.file_text), 12_000)
         self.assertEqual(self.model.requests[0].attachments[0].media_type, "application/pdf")
+
+    def test_a_calendar_invite_is_read_in_code_in_the_familys_time(self) -> None:
+        self.files.data = SCHOOL_INVITE
+        file = IncomingFile(file_id="ics_1", media_type="text/calendar", size_bytes=len(SCHOOL_INVITE))
+
+        saved = self.collector.record(_message("", file=file))
+
+        self.assertEqual(
+            saved.file_text.splitlines(),
+            [
+                "Calendar invite (Westdale PS):",
+                "- 2026-12-16 Wed 17:00-18:00: Swim class, at Canada Games Pool, repeats FREQ=WEEKLY;BYDAY=WE",
+                "- 2026-12-21 Mon to 2026-12-22 Tue (all day): School closed",
+                "- CANCELLED: 2026-12-17 Thu 18:00: Parent meeting",
+            ],
+        )
+        self.assertEqual((saved.file_kind, self.model.calls), ("calendar", 0))
+
+    def test_a_broken_calendar_invite_is_kept_unread(self) -> None:
+        self.files.data = b"not a calendar"
+        file = IncomingFile(file_id="ics_1", media_type="text/calendar", size_bytes=14)
+
+        saved = self.collector.record(_message("", file=file))
+
+        self.assertEqual((saved.file_id, saved.file_text), ("ics_1", ""))
 
     def test_a_voice_message_is_heard_and_billed_by_the_minute(self) -> None:
         file = IncomingFile(file_id="voice_1", media_type="audio/ogg", size_bytes=40_000, duration_seconds=120)

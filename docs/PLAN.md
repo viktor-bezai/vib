@@ -288,6 +288,12 @@ Telegram group --long polling--> vib-bot container (one process)
       the family's voice messages. A recording over 15 minutes (more than the 12,000 characters hold)
       is kept unheard. A voice message that says "бот, ..." gets an instant answer like a typed one.
       Eval case: a plan said in a voice message.
+- [x] **Build:** forwards, places and calendar invites (Viktor, 2026-12-15). A forward keeps who wrote it
+      (`ChatMessage.forwarded_from`), shown to the AI as "forwarded from X": "я" in it is X, never the
+      member who shared it, and a "бот" or tag in it never calls the bot. A shared place or point becomes
+      text with a map link, like a contact; a live location is skipped (it is resent every few seconds).
+      An `.ics` invite is a file kind read in code by `icalendar`, no AI, times in the family's zone.
+      Eval cases: an invite becomes plans; a forwarded "я приеду" is about whoever wrote it.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
       2026-12-12); it is now a new reminder, and a day with no time is 9:00.
 - [x] **Fix:** three school "spirit days" from a picture were lost (prod, 2026-12-12): the family asked

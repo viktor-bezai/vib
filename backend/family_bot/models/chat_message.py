@@ -15,6 +15,9 @@ class ChatMessage(models.Model):
     author = models.ForeignKey(FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="messages")
     author_telegram_id = models.BigIntegerField(null=True, blank=True, help_text="Empty for the bot's own messages.")
     text = models.TextField(blank=True, help_text="Empty for a file with no caption.")
+    forwarded_from = models.CharField(
+        max_length=255, blank=True, help_text="Who wrote a forwarded message; the author only shared it."
+    )
     # A picture's, PDF's or voice message's Telegram id and what the AI read or heard in it on arrival.
     # The file itself is never stored.
     file_id = models.CharField(max_length=255, blank=True)
