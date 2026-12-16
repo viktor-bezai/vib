@@ -11,7 +11,7 @@ from family_bot.services.retention import is_expired
 
 
 class MessageCollector:
-    """Saves family chat messages for the analyzer, a picture, a PDF or a voice message as the text read in it.
+    """Saves family chat messages for the analyzer, a file (a picture, a PDF, an invite, a voice message) as its text.
 
     Every other chat is ignored: no row, no AI call. Without a file reader, files are kept unread.
     """
@@ -65,6 +65,7 @@ class MessageCollector:
                 author=self._author(message),
                 author_telegram_id=message.author_id,
                 text=message.text,
+                forwarded_from=message.forwarded_from or "",
                 sent_at=message.sent_at,
                 edited_at=message.edited_at,
                 reply_to_message_id=message.replying_to_message_id,

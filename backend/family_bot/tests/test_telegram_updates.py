@@ -2,7 +2,21 @@ from datetime import UTC, datetime
 
 from django.test import SimpleTestCase
 
-from telegram import Chat, Contact, Document, Message, MessageEntity, PhotoSize, User, VideoNote, Voice
+from telegram import (
+    Chat,
+    Contact,
+    Document,
+    Location,
+    Message,
+    MessageEntity,
+    MessageOriginChat,
+    MessageOriginUser,
+    PhotoSize,
+    User,
+    Venue,
+    VideoNote,
+    Voice,
+)
 
 from family_bot.domain import FileKind
 from family_bot.messaging.telegram.updates import to_incoming
@@ -78,6 +92,14 @@ class FileTests(SimpleTestCase):
 
         self.assertEqual(to_incoming(message, BOT).file.media_type, "application/pdf")
 
+    def test_a_calendar_invite_is_a_file_to_read_even_sent_as_a_plain_file(self) -> None:
+        for mime_type in ("text/calendar", "application/octet-stream"):
+            invite = Document(file_id="ics_1", file_unique_id="u", file_name="Pizza day.ICS", mime_type=mime_type)
+
+            file = to_incoming(_message("", document=invite), BOT).file
+
+            self.assertEqual((file.kind, file.media_type), (FileKind.CALENDAR, "text/calendar"))
+
     def test_a_file_the_ai_cannot_read_is_left_out(self) -> None:
         archive = Document("doc", "d", mime_type="application/zip")
         message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, document=archive, caption="фото")
@@ -101,6 +123,59 @@ class ContactTests(SimpleTestCase):
 
         self.assertEqual(to_incoming(shared, BOT).text, "Contact: Coach Olga, +1 519 555 0199")
         self.assertEqual(to_incoming(reply, BOT).replying_to_text, "Contact: Coach Olga, +1 519 555 0199")
+
+
+class PlaceTests(SimpleTestCase):
+    def test_a_shared_place_or_point_carries_its_address_and_map_link(self) -> None:
+        point = Location(longitude=-81.249661, latitude=42.983262)
+        venue = Venue(location=point, title="Canada Games Pool", address="1 Pool Rd, London")
+        shared_venue = Message(message_id=4, date=SENT, chat=GROUP, from_user=DAD, venue=venue, location=point)
+        shared_point = Message(message_id=6, date=SENT, chat=GROUP, from_user=DAD, location=point)
+
+        self.assertEqual(
+            to_incoming(shared_venue, BOT).text,
+            "Place: Canada Games Pool, 1 Pool Rd, London (https://maps.google.com/?q=42.98326,-81.24966)",
+        )
+        self.assertEqual(
+            to_incoming(shared_point, BOT).text,
+            "Location: 42.98326, -81.24966 (https://maps.google.com/?q=42.98326,-81.24966)",
+        )
+
+    def test_a_live_location_is_left_out(self) -> None:
+        moving = Location(longitude=-81.2, latitude=42.9, live_period=900)
+
+        self.assertIsNone(
+            to_incoming(Message(message_id=4, date=SENT, chat=GROUP, from_user=DAD, location=moving), BOT)
+        )
+
+
+class ForwardTests(SimpleTestCase):
+    """A forward holds someone else's words: whoever wrote them is kept, and they never call the bot."""
+
+    def test_a_forward_names_who_wrote_it(self) -> None:
+        school = Chat(id=-2002, type=Chat.GROUP, title="Westdale PS parents")
+        from_group = _message("Завтра жду всех в 9:00", forward_origin=MessageOriginChat(SENT, school, "Ms. Lee"))
+        teacher = User(id=7, first_name="Anna", last_name="Lee", is_bot=False)
+        from_person = _message("Завтра жду всех в 9:00", forward_origin=MessageOriginUser(SENT, teacher))
+
+        self.assertEqual(to_incoming(from_group, BOT).forwarded_from, "Ms. Lee in Westdale PS parents")
+        self.assertEqual(to_incoming(from_person, BOT).forwarded_from, "Anna Lee")
+        self.assertIsNone(to_incoming(_message("Завтра в 9:00"), BOT).forwarded_from)
+
+    def test_the_bots_name_or_tag_in_a_forward_does_not_call_it(self) -> None:
+        origin = MessageOriginUser(SENT, DAD)
+        by_name = _message("бот, напомни про пижамы", forward_origin=origin)
+        tagged = _message(
+            "@family_helper_bot привет",
+            forward_origin=origin,
+            entities=[MessageEntity(MessageEntity.MENTION, offset=0, length=18)],
+        )
+
+        voice = Message(5, SENT, GROUP, from_user=DAD, voice=Voice("v", "v", duration=4), forward_origin=origin)
+
+        self.assertFalse(to_incoming(by_name, BOT, frozenset({"бот"})).addressed_to_bot)
+        self.assertFalse(to_incoming(tagged, BOT).addressed_to_bot)
+        self.assertFalse(to_incoming(voice, BOT).calls_by_voice("Бот, напомни про пижамы", frozenset({"бот"})))
 
 
 class VoiceCallTests(SimpleTestCase):

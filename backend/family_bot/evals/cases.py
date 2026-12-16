@@ -86,9 +86,11 @@ class AnalyzerCase:
     want_reply_has: tuple[str, ...] = ()  # Words some reply must contain.
     # The title of a seeded event: the bot already sent its reminder, and the last chat line replies to it.
     replies_to_reminder_of: str | None = None
-    # A file in evals/files/ (a picture, a PDF or a voice message), sent with the first chat line and read by the
+    # A file in evals/files/ (a picture, a PDF, a calendar invite or a voice message), sent with the first chat line and read by the
     # real file reader.
     file: str | None = None
+    # Who wrote the first chat line: its author only forwarded it.
+    forwarded_from: str | None = None
     # The text of a reminder someone asked for, already sent to the case's author; the last chat line replies to it.
     replies_to_custom_reminder: str | None = None
     # How many first chat lines the bot read before; the rest are new.
@@ -223,6 +225,22 @@ ANALYZER_CASES = (
             WantEvent(("рисов",), on=None, at=time(17, 0), repeats=("WEEKLY", "WE"), people=("Лиза",)),
             WantEvent(("шахмат",), on=None, at=time(15, 45), repeats=("WEEKLY", "FR"), people=("Лиза",)),
         ),
+    ),
+    AnalyzerCase(
+        "a calendar invite becomes plans",
+        chat=(("Аня", "", 4), ("Аня", "бот, это из школы Лизы, сохрани", 3)),
+        file="school_invite.ics",
+        want_events=(
+            WantEvent(("pizza", "пицц"), on=date(2026, 12, 16), people=("Лиза",)),
+            WantEvent(("swim", "плаван"), on=None, at=time(16, 30), repeats=("WEEKLY", "TU"), people=("Лиза",)),
+        ),
+    ),
+    AnalyzerCase(
+        # "Я" in a forward is whoever wrote it, never the family member who shared it.
+        "a forwarded plan is about whoever wrote it",
+        chat=(("Аня", "Я приеду к вам завтра в 18:00, испеку пирог", 3),),
+        forwarded_from="Бабушка Валя",
+        want_events=(WantEvent(("бабушк", "валя"), TOMORROW, time(18, 0), people=None),),
     ),
     AnalyzerCase(
         # Said by macOS's Russian voice: "Аня, завтра в шесть вечера у Лизы концерт в школе, не забудь."

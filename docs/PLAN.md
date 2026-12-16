@@ -228,7 +228,7 @@ Telegram group --long polling--> vib-bot container (one process)
 
 ### 1.5 Phase 1 (MVP)
 
-- [ ] **Viktor:** tell the family, Polina too, that the bot reads the chat.
+- [x] **Viktor:** tell the family, Polina too, that the bot reads the chat.
 - [x] **Viktor:** create the dev bot in @BotFather and put `DEV_TELEGRAM_BOT_TOKEN` and
       `DEV_FAMILY_CHAT_ID` (your Telegram user id) in `.env`. The prod token can leave `.env`.
 - [x] **Build:** the eval set: `python manage.py run_evals [--model M] [--effort E] [--only S]`,
@@ -272,8 +272,8 @@ Telegram group --long polling--> vib-bot container (one process)
 - [x] **Viktor:** the OpenAI key for voice messages: project `vib-family-bot` in the org EnvolPrep uses,
       service account key `vib-bot-prod` (never expires), hard limit $5 a month, in local `.env` (2026-12-14).
 - [x] The same key is in the GitHub secret `OPENAI_API_KEY` (2026-12-14).
-- [ ] **Viktor:** after the release, try voice messages in the family chat (Viktor tests in prod, not
-      locally, 2026-12-14): a plan said aloud, a round video message, and one that starts with "бот, ...".
+- [x] **Viktor:** after the release, try voice messages in the family chat (Viktor tests in prod, not
+      locally, 2026-12-14): a plan said aloud, a round video message, and one that starts with "бот, ...". Works (2026-12-15).
 - [x] **Build:** after each release the bot tells the family what it learned (Viktor, 2026-12-14). On start,
       `WhatsNew` compares all the features' `capabilities` with `AnnouncedCapability` and writes one short
       message about the new ones (`announce` route, Opus `low`, $1 a month); a line that only rewords an old
@@ -288,6 +288,12 @@ Telegram group --long polling--> vib-bot container (one process)
       the family's voice messages. A recording over 15 minutes (more than the 12,000 characters hold)
       is kept unheard. A voice message that says "бот, ..." gets an instant answer like a typed one.
       Eval case: a plan said in a voice message.
+- [x] **Build:** forwards, places and calendar invites (Viktor, 2026-12-15). A forward keeps who wrote it
+      (`ChatMessage.forwarded_from`), shown to the AI as "forwarded from X": "я" in it is X, never the
+      member who shared it, and a "бот" or tag in it never calls the bot. A shared place or point becomes
+      text with a map link, like a contact; a live location is skipped (it is resent every few seconds).
+      An `.ics` invite is a file kind read in code by `icalendar`, no AI, times in the family's zone.
+      Eval cases: an invite becomes plans; a forwarded "я приеду" is about whoever wrote it.
 - [x] **Fix:** "планы поменялись, завтра напомни" in reply to a sent reminder made nothing (prod,
       2026-12-12); it is now a new reminder, and a day with no time is 9:00.
 - [x] **Fix:** three school "spirit days" from a picture were lost (prod, 2026-12-12): the family asked
@@ -324,17 +330,13 @@ Telegram group --long polling--> vib-bot container (one process)
       jokes, assistant) declares `capabilities`, `FamilyBot.build` passes the wired features to the
       `Assistant`, and the answer prompt says "anything else: say you cannot do it yet". A new
       feature adds its line; never write a list of abilities into a prompt.
-- [ ] **Check (after the eval set):** the system prompt and schema are ~5.7k tokens and are cached,
-      but bursts are often more than 5 minutes apart, so most calls pay the cache write (1.25x)
-      instead of a read. Compare `AIUsage` cache columns after a week; drop `cache_control` if
-      writes win.
 - [ ] **Check (2027-11-30):** the `vib-bot-prod` API key (workspace `family-bot`) expires
       2027-12-12. Create a new one, put it in the GitHub secret, deploy, then delete the old key.
 - [ ] **Check (two weeks after launch):** the spend in the Console, and the reminders in the admin:
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($11 / $3 /
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against the budgets ($11 / $3 /
       $4 / $2 / $1 / $1 / $3, and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
