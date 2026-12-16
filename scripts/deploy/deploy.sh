@@ -175,10 +175,17 @@ nginx_files() {
 install_nginx_config() {
     local source target
     mkdir -p "$NGINX_SNIPPETS_DIR"
-    # Keep the working config, so a rejected one never stays on disk for the next reload or reboot.
+    # Back up every file before changing any, so a failure at any point can put all of them back.
     while read -r source target; do
-        if [[ -f $target ]]; then cp -f "$target" "$target.bak"; fi
-        cp "$source" "$target"
+        if [[ -f $target ]] && ! cp -f "$target" "$target.bak"; then
+            die "Could not back up $target. The nginx config is unchanged."
+        fi
+    done < <(nginx_files)
+    while read -r source target; do
+        if ! cp "$source" "$target"; then
+            restore_nginx_config
+            die "Could not install $target. The previous nginx config is back."
+        fi
     done < <(nginx_files)
     ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/viktorbezai.com
     # The page nginx shows while the maintenance flag is up or the app does not answer.
