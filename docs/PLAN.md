@@ -272,8 +272,8 @@ Telegram group --long polling--> vib-bot container (one process)
 - [x] **Viktor:** the OpenAI key for voice messages: project `vib-family-bot` in the org EnvolPrep uses,
       service account key `vib-bot-prod` (never expires), hard limit $5 a month, in local `.env` (2026-12-14).
 - [x] The same key is in the GitHub secret `OPENAI_API_KEY` (2026-12-14).
-- [ ] **Viktor:** after the release, try voice messages in the family chat (Viktor tests in prod, not
-      locally, 2026-12-14): a plan said aloud, a round video message, and one that starts with "бот, ...".
+- [x] **Viktor:** after the release, try voice messages in the family chat (Viktor tests in prod, not
+      locally, 2026-12-14): a plan said aloud, a round video message, and one that starts with "бот, ...". Works (2026-12-15).
 - [x] **Build:** after each release the bot tells the family what it learned (Viktor, 2026-12-14). On start,
       `WhatsNew` compares all the features' `capabilities` with `AnnouncedCapability` and writes one short
       message about the new ones (`announce` route, Opus `low`, $1 a month); a line that only rewords an old
