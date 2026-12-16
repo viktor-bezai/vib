@@ -1,8 +1,20 @@
+# Origin lockdown: the site answers only Cloudflare and this host, so no one can skip Cloudflare's
+# shield or its Access rule on /admin/ (docs/runbooks/admin-access.md). It tests the TCP peer
+# ($realip_remote_addr), which stays right even if set_real_ip_from is added later. Cert renewals need
+# no exception: certbot's nginx plugin puts its challenge rewrite above the guard.
+geo $realip_remote_addr $vib_origin_allowed {
+    default   0;
+    127.0.0.1 1;
+    ::1       1;
+    include snippets/vib-cloudflare-geo.conf;
+}
+
 # All plain HTTP, every hostname we answer for, straight to the canonical origin.
 server {
     listen 80;
     server_name viktorbezai.com www.viktorbezai.com
                 viktorbezai.online www.viktorbezai.online;
+    include snippets/vib-origin-guard.conf;
     return 301 https://viktorbezai.com$request_uri;
 }
 
@@ -16,6 +28,7 @@ server {
 server {
     listen 443 ssl http2;
     server_name viktorbezai.online www.viktorbezai.online;
+    include snippets/vib-origin-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/viktorbezai.online/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/viktorbezai.online/privkey.pem;
@@ -27,6 +40,7 @@ server {
 server {
     listen 443 ssl http2;
     server_name www.viktorbezai.com;
+    include snippets/vib-origin-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/viktorbezai.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/viktorbezai.com/privkey.pem;
@@ -38,6 +52,7 @@ server {
 server {
     listen 443 ssl http2;
     server_name viktorbezai.com;
+    include snippets/vib-origin-guard.conf;
 
     ssl_certificate /etc/letsencrypt/live/viktorbezai.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/viktorbezai.com/privkey.pem;

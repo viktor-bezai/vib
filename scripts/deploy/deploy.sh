@@ -17,6 +17,7 @@ readonly SCRIPT_DIR
 source "$SCRIPT_DIR/lib.sh"
 
 readonly NGINX_SITE=/etc/nginx/sites-available/viktorbezai.com
+readonly NGINX_SNIPPETS_DIR=/etc/nginx/snippets
 # The app settings that go into .env. VIB_RELEASE and the rollback names are added on top.
 readonly ENV_VARIABLES=(
     SECRET_KEY
@@ -161,19 +162,47 @@ nginx_config_ok() {
     fi
 }
 
+# Each nginx file of this site and where it goes, one "source target" pair per line. The snippets
+# folder is shared with the other sites on the droplet, so ours all start with vib-.
+nginx_files() {
+    local snippet
+    printf '%s\n' "server-configs/nginx/viktorbezai.com $NGINX_SITE"
+    for snippet in server-configs/nginx/snippets/vib-*.conf; do
+        printf '%s\n' "$snippet $NGINX_SNIPPETS_DIR/${snippet##*/}"
+    done
+}
+
 install_nginx_config() {
+    local source target
+    mkdir -p "$NGINX_SNIPPETS_DIR"
     # Keep the working config, so a rejected one never stays on disk for the next reload or reboot.
-    if [[ -f $NGINX_SITE ]]; then cp -f "$NGINX_SITE" "$NGINX_SITE.bak"; fi
-    cp server-configs/nginx/viktorbezai.com "$NGINX_SITE"
+    while read -r source target; do
+        if [[ -f $target ]]; then cp -f "$target" "$target.bak"; fi
+        cp "$source" "$target"
+    done < <(nginx_files)
     ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/viktorbezai.com
     # The page nginx shows while the maintenance flag is up or the app does not answer.
     cp server-configs/maintenance.html /var/www/maintenance-vib.html
     if ! nginx_config_ok; then
-        if [[ -f $NGINX_SITE.bak ]]; then mv -f "$NGINX_SITE.bak" "$NGINX_SITE"; else rm -f "$NGINX_SITE"; fi
+        restore_nginx_config
         die "nginx rejected the new config, or it would drop a vhost. The previous config is back."
     fi
-    rm -f "$NGINX_SITE.bak"
+    while read -r source target; do
+        rm -f "$target.bak"
+    done < <(nginx_files)
     systemctl reload nginx
+}
+
+restore_nginx_config() {
+    local source target
+    while read -r source target; do
+        if [[ -f $target.bak ]]; then
+            mv -f "$target.bak" "$target"
+        else
+            # New in this release, so the previous config never had it.
+            rm -f "$target"
+        fi
+    done < <(nginx_files)
 }
 
 # Values are single-quoted, so Compose v2 reads them literally, with no $ expansion.
