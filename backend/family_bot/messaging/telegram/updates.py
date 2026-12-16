@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from telegram import Message, MessageEntity, User
+from telegram import Contact, Message, MessageEntity, User
 from telegram.constants import ChatType
 
 from family_bot.domain import IncomingFile, IncomingMessage
@@ -10,7 +10,7 @@ from family_bot.domain.files import READABLE_MEDIA_TYPES, RECORDING_MEDIA_TYPES,
 
 def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozenset()) -> IncomingMessage | None:
     """Our view of a Telegram message, or None when there is nothing to read (a sticker, a zip)."""
-    text = message.text or message.caption or ""
+    text = _text(message)
     file = _file(message)
     if (not text and file is None) or message.from_user is None:
         return None
@@ -27,6 +27,18 @@ def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozen
         replying_to_message_id=message.reply_to_message.message_id if message.reply_to_message else None,
         file=file,
     )
+
+
+def _text(message: Message) -> str:
+    # A shared contact has no text, so its name and number become the text the AI reads.
+    if message.contact is not None:
+        return _contact_text(message.contact)
+    return message.text or message.caption or ""
+
+
+def _contact_text(contact: Contact) -> str:
+    name = " ".join(part for part in (contact.first_name, contact.last_name) if part)
+    return f"Contact: {name}, {contact.phone_number}"
 
 
 def _file(message: Message) -> IncomingFile | None:
@@ -58,7 +70,7 @@ def _seconds(duration: int | timedelta) -> int:
 
 def _replied_text(message: Message) -> str | None:
     replied = message.reply_to_message
-    return (replied.text or replied.caption) if replied is not None else None
+    return (_text(replied) or None) if replied is not None else None
 
 
 def _addressed_to(message: Message, bot: User) -> bool:

@@ -23,11 +23,23 @@ class ChatMessageManager(models.Manager):
             analyzed_at=None, analysis_attempts=0
         )
 
-    def record_bot_message(self, chat_id: int, message_id: int, text: str, sent_at: datetime) -> models.Model:
+    def record_bot_message(
+        self, chat_id: int, message_id: int, text: str, sent_at: datetime, reply_to: int | None = None
+    ) -> models.Model:
         """Keeps what the bot said, already read: the analyzer must never act on the bot's own words."""
         return self.create(
-            chat_id=chat_id, message_id=message_id, text=text, sent_at=sent_at, analyzed_at=sent_at, from_bot=True
+            chat_id=chat_id,
+            message_id=message_id,
+            text=text,
+            sent_at=sent_at,
+            analyzed_at=sent_at,
+            from_bot=True,
+            reply_to_message_id=reply_to,
         )
+
+    def bot_answer_to(self, chat_id: int, message_id: int) -> models.Model | None:
+        """What the bot already said in reply to the message, so a later reply does not repeat it."""
+        return self.filter(chat_id=chat_id, from_bot=True, reply_to_message_id=message_id).order_by("-sent_at").first()
 
     def last_activity(self, chat_id: int) -> datetime | None:
         """When the family last wrote or edited a message. The bot's own answers do not count: talking to the bot

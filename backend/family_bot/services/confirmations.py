@@ -25,6 +25,9 @@ _MAX_LENGTH = 500
 class ConfirmationWriter:
     """Says what an action saved in the bot's voice. The facts come from code, so the AI only adds the tone;
     when the AI fails or changes a time, the plain facts go out instead.
+
+    When the bot already answered the same message, the AI sees that answer and may stay silent, but only when
+    the answer itself holds every time and key word of the facts: a plan never goes unconfirmed.
     """
 
     def __init__(
@@ -41,35 +44,48 @@ class ConfirmationWriter:
         self._memory_context = memory_context or AllMemories()
         self._clock = clock
 
-    def write(self, reply: Reply, answering: ChatMessage | None) -> str:
-        text = self._voiced(reply, answering) or reply.facts
+    def write(self, reply: Reply, answering: ChatMessage | None) -> str | None:
+        """The confirmation to send, or None when the bot's answer to the same message already said it all."""
+        said = ChatMessage.objects.bot_answer_to(self._chat_id, answering.message_id) if answering else None
+        line = self._ask(reply, answering, said)
+        if line is not None and line.text is None:
+            if said is not None and keeps_facts(reply.facts, reply.keep, said.text):
+                logger.info("No confirmation for message %s: the answer already said it", said.reply_to_message_id)
+                return None
+            logger.warning("Confirmation goes out plain: the AI stayed silent, but no answer said every fact")
+            line = None
+        text = (self._checked(line.text, reply) if line else None) or reply.facts
         return f"{text}\n{reply.exact}" if reply.exact else text
 
-    def _voiced(self, reply: Reply, answering: ChatMessage | None) -> str | None:
-        now = self._clock()
+    def _ask(self, reply: Reply, answering: ChatMessage | None, said: ChatMessage | None) -> ConfirmationText | None:
         request = StructuredRequest(
             system=with_voice(_PROMPT),
-            user=self._render(reply, answering, now),
+            user=self._render(reply, answering, said, self._clock()),
             schema=ConfirmationText,
             max_tokens=_MAX_TOKENS,
         )
         try:
-            text = self._router.generate_structured(Task.CONFIRM, request).value.text.strip()
+            return self._router.generate_structured(Task.CONFIRM, request).value
         except AIError as error:
             logger.warning("Confirmation goes out plain, the AI call failed: %s", type(error).__name__)
             return None
+
+    def _checked(self, text: str, reply: Reply) -> str | None:
+        text = text.strip()
         if not text or len(text) > _MAX_LENGTH or not keeps_facts(reply.facts, reply.keep, text):
             logger.warning("Confirmation goes out plain: the AI line was empty, too long or lost a day or time")
             return None
         return text
 
-    def _render(self, reply: Reply, answering: ChatMessage | None, now: datetime) -> str:
+    def _render(self, reply: Reply, answering: ChatMessage | None, said: ChatMessage | None, now: datetime) -> str:
         asked = [message_line(answering, self._zone)] if answering else []
+        answered = [message_line(said, self._zone)] if said else []
         facts = [reply.facts] + (["A list goes under your line, as is."] if reply.exact else [])
         return "\n\n".join(
             [
                 *FamilyState.load(self._chat_id, now, self._zone, self._memory_context).sections(),
                 section("The message you answer", asked),
+                section("Your answer to it, already sent", answered),
                 section("The facts to say", facts),
             ]
         )
