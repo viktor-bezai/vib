@@ -95,7 +95,9 @@ class FileReader:
     def _open_calendar(self, data: bytes) -> str:
         try:
             return calendar_text(data, self._zone)
-        except ValueError as error:
+        # The file comes from anyone, and the parser may fail in ways we cannot list: it must never lose the message.
+        except Exception as error:
+            logger.warning("Calendar invite not read: %s", type(error).__name__)
             logger.warning("Calendar invite not read: %s", type(error).__name__)
             return ""
 
