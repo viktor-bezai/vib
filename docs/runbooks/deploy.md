@@ -18,7 +18,8 @@ A push to `master` (a merged `preview` -> `master` PR) runs **Actions -> Deploy 
    job or a dropped connection cannot stop it halfway. `deploy.sh` then:
    - pulls both images with the job's own short-lived token, in a throwaway Docker config, then
      logs out. If the pull fails, the site is untouched.
-   - installs the nginx config (kept only if `nginx -t` passes with no duplicate `server_name`)
+   - installs the nginx config and its `vib-*` snippets (kept only if `nginx -t` passes with no
+     duplicate `server_name`)
      and writes `.env` from the secrets.
    - runs `migrate` once, in a one-off container, while the old release still serves. Its output
      goes to `.deploy/migrate-<sha>.log` on the server, not the public log.
