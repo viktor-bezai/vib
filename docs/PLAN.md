@@ -324,17 +324,13 @@ Telegram group --long polling--> vib-bot container (one process)
       jokes, assistant) declares `capabilities`, `FamilyBot.build` passes the wired features to the
       `Assistant`, and the answer prompt says "anything else: say you cannot do it yet". A new
       feature adds its line; never write a list of abilities into a prompt.
-- [ ] **Check (after the eval set):** the system prompt and schema are ~5.7k tokens and are cached,
-      but bursts are often more than 5 minutes apart, so most calls pay the cache write (1.25x)
-      instead of a read. Compare `AIUsage` cache columns after a week; drop `cache_control` if
-      writes win.
 - [ ] **Check (2027-11-30):** the `vib-bot-prod` API key (workspace `family-bot`) expires
       2027-12-12. Create a new one, put it in the GitHub secret, deploy, then delete the old key.
 - [ ] **Check (two weeks after launch):** the spend in the Console, and the reminders in the admin:
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` against the budgets ($11 / $3 /
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against the budgets ($11 / $3 /
       $4 / $2 / $1 / $1 / $3, and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
