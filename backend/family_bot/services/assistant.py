@@ -102,7 +102,7 @@ class Assistant:
         try:
             with transaction.atomic():
                 ChatMessage.objects.filter(pk=message.pk).update(answered_at=now)
-                ChatMessage.objects.record_bot_message(self._chat_id, sent_id, text, now)
+                ChatMessage.objects.record_bot_message(self._chat_id, sent_id, text, now, reply_to=message.message_id)
         except DatabaseError:
             # The answer is out; the cost is a possible second reply from the burst, so say it loudly.
             logger.exception("Answer to message %s sent but not saved", message.message_id)

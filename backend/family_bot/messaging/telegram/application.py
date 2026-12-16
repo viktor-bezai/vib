@@ -102,7 +102,8 @@ class FamilyBot:
                 | filters.Document.IMAGE
                 | filters.Document.PDF
                 | filters.VOICE
-                | filters.VIDEO_NOTE,
+                | filters.VIDEO_NOTE
+                | filters.CONTACT,
                 self._on_message,
             )
         )

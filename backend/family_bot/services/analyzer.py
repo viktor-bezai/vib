@@ -241,7 +241,8 @@ class BurstAnalyzer:
         for outcome in outcomes:
             if outcome.reply:
                 text = self._confirmations.write(outcome.reply, answered.get(outcome.reply_to))
-                self._deliver(self._messenger.send, self._chat_id, text, outcome.reply_to)
+                if text is not None:
+                    self._deliver(self._messenger.send, self._chat_id, text, outcome.reply_to)
 
     def _say(self, notice: Callable[[Sequence[Action]], str], actions: Sequence[Action]) -> None:
         """A plain text, not the AI's: the family must see what was or was not saved, even when the AI fails."""
