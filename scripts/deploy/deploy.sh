@@ -175,8 +175,12 @@ nginx_files() {
 install_nginx_config() {
     local source target
     mkdir -p "$NGINX_SNIPPETS_DIR"
+    # Neither step depends on the new config, so both run before any nginx file changes.
+    ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/viktorbezai.com
+    # The page nginx shows while the maintenance flag is up or the app does not answer.
+    cp server-configs/maintenance.html /var/www/maintenance-vib.html
     # Back up every file before changing any, so a failure at any point can put all of them back.
-    while read -r source target; do
+    while read -r _ target; do
         if [[ -f $target ]] && ! cp -f "$target" "$target.bak"; then
             die "Could not back up $target. The nginx config is unchanged."
         fi
@@ -187,22 +191,19 @@ install_nginx_config() {
             die "Could not install $target. The previous nginx config is back."
         fi
     done < <(nginx_files)
-    ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/viktorbezai.com
-    # The page nginx shows while the maintenance flag is up or the app does not answer.
-    cp server-configs/maintenance.html /var/www/maintenance-vib.html
     if ! nginx_config_ok; then
         restore_nginx_config
         die "nginx rejected the new config, or it would drop a vhost. The previous config is back."
     fi
-    while read -r source target; do
+    while read -r _ target; do
         rm -f "$target.bak"
     done < <(nginx_files)
     systemctl reload nginx
 }
 
 restore_nginx_config() {
-    local source target
-    while read -r source target; do
+    local target
+    while read -r _ target; do
         if [[ -f $target.bak ]]; then
             mv -f "$target.bak" "$target"
         else
