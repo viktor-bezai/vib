@@ -54,9 +54,11 @@ class MediaKeeperTests(TestCase):
 
         self.assertEqual(MediaItem.objects.get().storage_key, "2026/12/2026-12-31_22-30_7.jpg")
 
-    def test_a_pdf_or_a_voice_message_is_not_kept(self) -> None:
+    def test_only_photos_and_videos_are_kept(self) -> None:
         self._send(IncomingFile(file_id="pdf_1", media_type="application/pdf", size_bytes=1000))
         self._send(IncomingFile("voice_1", "audio/ogg", 1000, duration_seconds=5), message_id=8)
+        # A "video" whose app calls it a web page would open as one from its link.
+        self._send(IncomingFile("odd_1", "text/html", 1000, is_video=True), message_id=9)
 
         self.assertFalse(MediaItem.objects.exists())
 

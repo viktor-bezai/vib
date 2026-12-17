@@ -71,7 +71,8 @@ class IncomingFile:
         """What the family keeps of this file, or None: a PDF, an invite and a voice message are not memories."""
         if self.kind is FileKind.PICTURE:
             return MediaKind.PHOTO
-        if self.kind is FileKind.VIDEO:
+        # The type is the sender's app's word for it: only a real video type is kept as one.
+        if self.kind is FileKind.VIDEO and self.media_type.startswith("video/"):
             return MediaKind.VIDEO
         if self.kind is FileKind.VOICE and self.media_type == VIDEO_NOTE_MEDIA_TYPE:
             return MediaKind.ROUND_VIDEO
