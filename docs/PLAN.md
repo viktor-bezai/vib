@@ -350,18 +350,43 @@ Telegram group --long polling--> vib-bot container (one process)
 - **Photo and video memories** (Viktor's idea, 2026-12-12). The bot keeps the family's photos and
   videos and brings them back as memories:
   - "On this day": sometimes in the morning, "Год назад:" with the photo and a short line or a joke.
+    Half a year counts too (Viktor, 2026-12-17), so the first come in June 2027. A copy goes right
+    after the brief, as a reply to it; the brief's writer picks one or, most days, none.
   - On request: "@bot покажи фото с дня рождения Лизы" sends the matching photos.
-  - In the moment: a photo that fits the conversation, under the same limits as jokes.
-  - **Storage, step 1:** keep Telegram's `file_id` (the bot can send a file again by id, for free),
-    the date, the sender and a short AI description. Weak point: the ids stop working if the bot's
-    token is ever replaced. **Step 2, when it has proved itself:** our own copy in a private
-    DigitalOcean Spaces bucket ($5 a month for 250 GB), never public, opened only by short signed
-    links.
+  - In the moment: a photo that fits the conversation, under the same limits as jokes. The joke
+    writer sees up to five kept ones that match the words (older than a week, not brought up this
+    week) and may send one as a copy with the joke as its caption: the bot speaks first, so the
+    photo shows in full (Viktor, 2026-12-17).
+  - **Storage, both from day one** (Viktor, 2026-12-17): keep Telegram's `file_id` (the bot sends a
+    file again by id, for free and fast) and our own copy in the private DigitalOcean Spaces bucket
+    `vib-family-media` (TOR1, next to the droplet). The account already pays the $5 Spaces plan
+    (250 GB, shared by all buckets) for EnvolPrep, so the bucket adds nothing until we pass that.
+    The copy keeps photos safe if the bot's token is ever replaced, which breaks every `file_id`.
+    The row keeps the bucket key, `file_id`, date, sender and AI description.
+  - **Bucket rules:** never public, opened only by short signed links. Its own access key, limited
+    to this bucket, so an EnvolPrep key cannot read family photos. Code talks to a `MediaStore`
+    Protocol with one Spaces adapter (boto3); the SDK stays in the adapter. Files are named
+    `2026/12/2026-12-11_13-00_<message id>.jpg` in the family's time, so they sort like an album.
+  - **Split** (Viktor, 2026-12-17): 1) keep every photo and video, with the admin (#280);
+    2) "@бот покажи фото ..." finds matching ones, and a reply "бот, это ..." to a photo leaves a
+    note on it (built, Postgres full-text search in Russian, one search per question). It points
+    to them in the chat (a reply on one photo, links to several); copies only on a direct ask
+    ("пришли копию", "из хранилища") or when the original was deleted (Viktor, 2026-12-17);
+    the search scans every kept item, fine for a family; past about 10,000, store a
+    `SearchVectorField` with a GIN index; 3) "On this day" in
+    the brief; 4) a photo that fits the moment (3 and 4 built, with deleting by asking).
+  - **Kept once:** a forwarded copy of a kept photo has a new `file_id` but the same
+    `file_unique_id`, which is stored and unique per chat. Telegram never sends a bot its own
+    messages, so its own copies never come back.
+  - **Telegram limits:** a bot downloads files only up to 20 MB, so a longer video keeps only its
+    `file_id` and preview frame (a self-hosted Bot API server lifts this to 2 GB; only if needed).
+    Photos arrive compressed (about 2560 px); the original only when sent "as a file".
   - **Descriptions:** written by the AI when a photo arrives, so it can be found later. Describing is
     simple work, so Haiku (about 1/40 of Opus); for a video, only its preview frame.
   - **Kept for good** (Viktor's decision): a photo is never deleted on a "удали" from the daughter;
-    that is a running family joke, and the bot answers it with a joke, the gentle kind. Viktor and
-    Marina can still delete a photo (in the admin, or by asking the bot).
+    that is a running family joke, and the bot answers it with a joke, the gentle kind. Only Viktor
+    can delete a photo (Viktor, 2026-12-17): in the admin (he is its only superuser), or by
+    replying "удали" to it; code checks his Telegram id (`FAMILY_BOT_OWNER_ID`), not the model.
   - After reminders.
 - **Longer chat history** (discussed 2026-12-12). Raw messages stay 7 days: nothing the bot does
   reads further back. First let the analyzer save more of what makes the family itself (running
@@ -414,10 +439,15 @@ family_bot/
 +   assistant.py          Assistant: instant answers to messages addressed to the bot
 +   reminders.py          ReminderSender: due check, send once, AI wording, next repeat
 +   brief.py              MorningBrief: books and writes the brief from the family's memories
++   media_keeper.py       MediaKeeper: keeps every photo and video, copied to the private bucket
++   album.py              Album: finds kept photos and videos, sends them again, keeps notes on them
   messaging/
 +   ports.py              Messenger Protocol: send, react (mention comes with reminders)
 +   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,
                           TelegramMessenger, call_sync (sync services with a fresh DB connection)
++ storage/
++   ports.py              MediaStore Protocol: put, delete, short signed links
++   spaces.py             the DigitalOcean Spaces adapter, the only file that imports boto3
 + config.py          BotConfig: settings read and checked once (AI routes live in settings)
 + management/commands/run_family_bot.py   starts long polling
 ```

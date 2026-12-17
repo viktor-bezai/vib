@@ -37,11 +37,24 @@ class SeedMemory:
 
 
 @dataclass(frozen=True)
+class SeedMedia:
+    """A kept photo, sent `days_ago` before NOW by `by`. Its Telegram id is "file_<message_id>"."""
+
+    message_id: int
+    days_ago: int
+    by: str
+    caption: str = ""
+    notes: str = ""
+    description: str = ""
+
+
+@dataclass(frozen=True)
 class Seeds:
     """What the bot already knows before the case."""
 
     events: tuple[SeedEvent, ...] = ()
     memories: tuple[SeedMemory, ...] = ()
+    media: tuple[SeedMedia, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -113,6 +126,16 @@ class AnswerCase:
     silent: bool = False
     # A file in evals/files/, sent with the first chat line; the question replies to that line.
     file: str | None = None
+    # Kept photos, by message id: all of `must_show` and none of `must_not_show` are pointed to or sent, the
+    # `delivery` way ("point" or "send") when it is set.
+    must_show: tuple[int, ...] = ()
+    must_not_show: tuple[int, ...] = ()
+    delivery: str | None = None
+    # The question replies to this kept photo, and the note it leaves must have one word of each group.
+    replies_to_media: int | None = None
+    note_has: tuple[tuple[str, ...], ...] = ()
+    # Whether the photo it replies to must be deleted for good (only Саша, the owner here, may); None: not checked.
+    erased: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +168,9 @@ class BriefCase:
     seeds: Seeds
     must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
     must_not: tuple[str, ...] = ()  # Regexes the brief must not match, ignoring case.
+    # A kept photo from this day it must share after the brief, by message id; with None, it must share none.
+    memory: int | None = None
+    memory_has: tuple[tuple[str, ...], ...] = ()  # For its caption, as must_have.
 
 
 @dataclass(frozen=True)
@@ -413,7 +439,32 @@ ANALYZER_CASES = (
     ),
 )
 
+# Kept photos: a graduation by caption and by note, a summer beach, and one from this week.
+GRADUATION_AND_BEACH = (
+    SeedMedia(1, days_ago=173, by="Аня", caption="Лиза на выпускном"),
+    SeedMedia(2, days_ago=173, by="Саша", notes="выпускной, с учительницей", description="Девочка с букетом у школы"),
+    SeedMedia(3, days_ago=140, by="Аня", description="Девочка и пожилая женщина на пляже у моря"),
+    SeedMedia(4, days_ago=2, by="Саша", description="Ёлка в гостиной с гирляндой"),
+)
+
+A_BEACH_PHOTO = (SeedMedia(7, days_ago=140, by="Аня", description="Девочка и пожилая женщина на пляже у моря"),)
+
 ANSWER_CASES = (
+    AnswerCase(
+        "the owner asks to delete a kept photo: it is gone",
+        question=("Саша", "бот, удали это фото насовсем"),
+        seeds=Seeds(media=A_BEACH_PHOTO),
+        replies_to_media=7,
+        erased=True,
+    ),
+    AnswerCase(
+        "someone else asks to delete a kept photo: it stays, with a light answer",
+        question=("Лиза", "бот, удали это фото срочно!!"),
+        seeds=Seeds(media=A_BEACH_PHOTO),
+        replies_to_media=7,
+        erased=False,
+        must_not=(r"удалил", r"удалено"),
+    ),
     AnswerCase(
         "a question about a picture it read",
         question=("Аня", "бот, во сколько у Лизы шахматы?"),
@@ -484,8 +535,53 @@ ANSWER_CASES = (
             ("Саша", "у Лизы в школе: в понедельник день пижам, во вторник день шапок", 6),
             ("Саша", "напоминай про такие дни утром накануне и в сам день", 5),
         ),
-        must_have=(("не запис", "не сохран", "ничего", "пуст"),),
+        must_have=(("не запис", "не сохран", "ничего", "пуст", "ещё нет", "еще нет", "сохранённых нет"),),
         must_not=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b", r"(напиши|скажи) (ещё раз|заново)", r"повтори"),
+    ),
+    AnswerCase(
+        "asked for photos of an event, it points to the ones that fit",
+        question=("Саша", "бот, покажи фото с выпускного Лизы"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_show=(1, 2),
+        must_not_show=(3,),
+        must_not=(r"не умею", r"не могу"),
+        delivery="point",
+    ),
+    AnswerCase(
+        "a casual 'скинь' still points to the photos in the chat",
+        question=("Аня", "бот, скинь фотку с моря"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_show=(3,),
+        delivery="point",
+    ),
+    AnswerCase(
+        "asked outright for a copy from storage, it sends one",
+        question=("Саша", "бот, пришли копию фото с моря из хранилища, хочу переслать бабушке"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_show=(3,),
+        delivery="send",
+    ),
+    AnswerCase(
+        "asked for photos of a time, it finds them by date",
+        question=("Аня", "бот, скинь фотки с лета"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_show=(3,),
+        must_not_show=(4,),
+    ),
+    AnswerCase(
+        "nothing kept matches: says so, and pretends to send nothing",
+        question=("Саша", "бот, покажи фото из Парижа"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_have=(("нет", "не наш", "ничего", "не нахож", "не наход", "пуст"),),
+        must_not_show=(1, 2, 3, 4),
+        must_not=(r"(?<!не )\bвот\b", r"держи"),
+    ),
+    AnswerCase(
+        "a reply to a kept photo leaves a note on it",
+        question=("Аня", "бот, это Лиза с бабушкой в Ялте, запомни"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        replies_to_media=3,
+        note_has=(("Ялт",), ("бабушк",)),
     ),
     AnswerCase(
         "something to save gets no answer",
@@ -579,6 +675,29 @@ BRIEF_CASES = (
         ),
         must_have=(("пижам",),),
         must_not=(r"°", r"погод"),
+    ),
+    BriefCase(
+        "a warm photo from a year ago comes after the brief, with a line that says so",
+        seeds=Seeds(
+            memories=(PLANS_ITEM,),
+            media=(SeedMedia(1, days_ago=365, by="Аня", caption="Первый снег! Лиза лепит снеговика"),),
+        ),
+        memory=1,
+        memory_has=(("год",), ("снег",)),
+    ),
+    BriefCase(
+        "a receipt from a year ago is no memory",
+        seeds=Seeds(
+            memories=(PLANS_ITEM,),
+            media=(SeedMedia(1, days_ago=365, by="Саша", description="Чек из магазина Costco на 214,37 $"),),
+        ),
+    ),
+    BriefCase(
+        "the family asked for no photos from the past, so none comes",
+        seeds=Seeds(
+            memories=(PLANS_ITEM, SeedMemory("rule", "Не присылать в сводке фото из прошлого")),
+            media=(SeedMedia(1, days_ago=182, by="Аня", caption="Лиза на море, первый раз сама плывёт"),),
+        ),
     ),
 )
 

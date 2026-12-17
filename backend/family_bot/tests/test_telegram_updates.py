@@ -14,11 +14,13 @@ from telegram import (
     PhotoSize,
     User,
     Venue,
+    Video,
     VideoNote,
     Voice,
 )
 
 from family_bot.domain import FileKind
+from family_bot.domain.media import MediaKind
 from family_bot.messaging.telegram.updates import to_incoming
 
 BOT = User(id=900, first_name="Helper", is_bot=True, username="family_helper_bot")
@@ -113,6 +115,27 @@ class FileTests(SimpleTestCase):
         for message, seconds in ((voice, 14), (note, 9)):
             file = to_incoming(message, BOT).file
             self.assertEqual((file.kind, file.duration_seconds), (FileKind.VOICE, seconds))
+
+    def test_a_video_is_read_through_its_preview_and_kept_like_a_round_one(self) -> None:
+        preview = PhotoSize("t", "t", width=320, height=180, file_size=9000)
+        video = Video("v", "v", width=1280, height=720, duration=30, thumbnail=preview, file_size=8_000_000)
+        note = VideoNote("n", "n", length=240, duration=9)
+
+        file = to_incoming(Message(5, SENT, GROUP, from_user=DAD, video=video), BOT).file
+        round_file = to_incoming(Message(6, SENT, GROUP, from_user=DAD, video_note=note), BOT).file
+
+        self.assertEqual((file.kind, file.media_type, file.preview.file_id), (FileKind.VIDEO, "video/mp4", "t"))
+        self.assertEqual((file.media_kind, round_file.media_kind), (MediaKind.VIDEO, MediaKind.ROUND_VIDEO))
+
+    def test_an_image_sent_as_a_file_is_kept_as_a_file(self) -> None:
+        # Telegram's ids are typed: a document id can be sent back only as a document, never as a photo.
+        original = Document("d", "d", file_name="IMG_1.jpg", mime_type="image/jpeg", file_size=3_000_000)
+        photo = PhotoSize("p", "p", width=1280, height=960, file_size=200_000)
+
+        as_file = to_incoming(Message(5, SENT, GROUP, from_user=DAD, document=original), BOT).file
+        as_photo = to_incoming(Message(6, SENT, GROUP, from_user=DAD, photo=[photo]), BOT).file
+
+        self.assertEqual((as_file.media_kind, as_photo.media_kind), (MediaKind.IMAGE_FILE, MediaKind.PHOTO))
 
 
 class ContactTests(SimpleTestCase):

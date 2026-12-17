@@ -155,6 +155,8 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 # Speech to text only: the key of the OpenAI project vib-family-bot (docs/runbooks/deploy.md).
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
+# Viktor's Telegram user id: only he may delete a kept photo by asking the bot (Viktor, 2026-12-17). Empty: no one.
+FAMILY_BOT_OWNER_ID = os.getenv("FAMILY_BOT_OWNER_ID", "")
 FAMILY_TIMEZONE = "America/Toronto"
 # Local settings turn this on: there the bot may talk only in a private chat, never in a group.
 FAMILY_BOT_PRIVATE_CHAT_ONLY = False
@@ -186,6 +188,12 @@ FAMILY_BOT_EVAL_BUDGET_USD = "5"
 FAMILY_BOT_CALL_NAMES = ["бот", "бабака"]
 # How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
 FAMILY_BOT_JOKES = {"max_per_day": 3, "min_gap_hours": 2, "min_messages": 3, "min_authors": 2}
+# Photos and videos from the family chat, kept for good in a private DigitalOcean Spaces bucket (docs/PLAN.md 1.6).
+# The key is limited to this bucket in DigitalOcean, so it can never read EnvolPrep's.
+FAMILY_MEDIA_BUCKET = "vib-family-media"
+FAMILY_MEDIA_REGION = "tor1"
+SPACES_ACCESS_KEY_ID = os.getenv("SPACES_ACCESS_KEY_ID", "")
+SPACES_SECRET_ACCESS_KEY = os.getenv("SPACES_SECRET_ACCESS_KEY", "")
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
 # (no ADMINS here), so a 500 would leave no trace. Send warnings and errors to stdout for docker logs.

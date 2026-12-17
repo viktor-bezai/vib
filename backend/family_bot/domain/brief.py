@@ -39,6 +39,16 @@ class BriefText(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     text: str = Field(description="The brief, in Russian, ready to send.")
+    memory_photo: int | None = Field(
+        default=None,
+        description='Id of one photo from "Kept photos from this day" to share right after the brief, or null. '
+        "Null on most days: only one worth smiling at, and never when the family asked for no such photos.",
+    )
+    memory_caption: str | None = Field(
+        default=None,
+        description='With a photo: one short line in Russian under it, how long ago and what it was ("Год назад: '
+        '..."); a light joke is fine. Null with no photo.',
+    )
 
 
 def next_brief_at(send_at: time, now: datetime, zone: ZoneInfo, last_sent_on: date | None) -> datetime:

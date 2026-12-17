@@ -1,5 +1,7 @@
 from django.db import models
 
+from family_bot.models.media_item import MediaItem
+
 
 class Joke(models.Model):
     """A joke the bot sent. The joke limits count these. Made from chat, so it is deleted with the chat after 7 days."""
@@ -9,6 +11,8 @@ class Joke(models.Model):
     reply_to_message_id = models.BigIntegerField()
     sent_message_id = models.BigIntegerField()
     sent_at = models.DateTimeField()
+    # The old kept photo it came with, so the same one is not brought up twice in a week.
+    media = models.ForeignKey(MediaItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         db_table = "family_bot_jokes"
