@@ -32,6 +32,8 @@ _MAX_SEARCHES = 3
 # Fixed texts: these situations need no AI, and the AI may be what is missing.
 NO_BUDGET_REPLY = "Не могу ответить: лимит на ответы в этом месяце закончился."
 FAILED_REPLY = "Сейчас не получилось ответить. Попробуй ещё раз чуть позже."
+# When the model set erase_media for someone who may not: its reply may say "deleted", and it is not.
+ERASE_NOT_ALLOWED_REPLY = "Это фото остаётся в семейном архиве."
 ERASE_FAILED_REPLY = "Не получилось удалить из хранилища, фото пока на месте. Попробуй чуть позже."
 # A fixed text goes out once per this gap, so an outage does not fill the chat with the same line.
 NOTICE_GAP = timedelta(hours=6)
@@ -148,11 +150,11 @@ class Assistant:
         if kept is None:
             return text
         try:
-            self._album.erase(kept, message.author_telegram_id)
+            erased = self._album.erase(kept, message.author_telegram_id)
         except StoreFailed as error:
             logger.warning("Kept media of message %s not erased: %s", kept.message_id, error)
             return ERASE_FAILED_REPLY
-        return text
+        return text if erased else ERASE_NOT_ALLOWED_REPLY
 
     def _keep_note(self, message: ChatMessage, answer: AnswerReply) -> None:
         if not answer.media_note or message.reply_to_message_id is None or self._album is None:

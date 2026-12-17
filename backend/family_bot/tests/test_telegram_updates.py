@@ -88,11 +88,6 @@ class FileTests(SimpleTestCase):
 
         self.assertEqual((incoming.text, incoming.file.file_id), ("", "large"))
 
-    def test_a_bots_message_is_never_read_so_the_bots_own_photo_copy_is_not_kept_again(self) -> None:
-        own_copy = Message(5, SENT, GROUP, from_user=BOT, photo=(PhotoSize("copy", "AQAD1", 1280, 850, 200_000),))
-
-        self.assertIsNone(to_incoming(own_copy, BOT))
-
     def test_a_pdf_is_a_file_to_read(self) -> None:
         pdf = Document("doc", "d", mime_type="application/pdf", file_size=300_000)
         message = Message(message_id=5, date=SENT, chat=GROUP, from_user=DAD, document=pdf, caption="счёт")

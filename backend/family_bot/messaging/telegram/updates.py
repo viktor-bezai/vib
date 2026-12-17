@@ -32,8 +32,7 @@ def to_incoming(message: Message, bot: User, call_names: frozenset[str] = frozen
     """Our view of a Telegram message, or None when there is nothing to read (a sticker, a zip, a live location)."""
     text = _text(message)
     file = _file(message)
-    # Bots are never family; and a copy the bot itself sent back must not be read or kept as new.
-    if (not text and file is None) or message.from_user is None or message.from_user.is_bot:
+    if (not text and file is None) or message.from_user is None:
         return None
     forwarded_from = _origin_name(message.forward_origin) if message.forward_origin else None
     return IncomingMessage(

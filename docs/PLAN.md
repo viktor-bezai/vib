@@ -376,7 +376,8 @@ Telegram group --long polling--> vib-bot container (one process)
     `SearchVectorField` with a GIN index; 3) "On this day" in
     the brief; 4) a photo that fits the moment (3 and 4 built, with deleting by asking).
   - **Kept once:** a forwarded copy of a kept photo has a new `file_id` but the same
-    `file_unique_id`, which is stored and unique per chat; the bot never reads bots' messages.
+    `file_unique_id`, which is stored and unique per chat. Telegram never sends a bot its own
+    messages, so its own copies never come back.
   - **Telegram limits:** a bot downloads files only up to 20 MB, so a longer video keeps only its
     `file_id` and preview frame (a self-hosted Bot API server lifts this to 2 GB; only if needed).
     Photos arrive compressed (about 2560 px); the original only when sent "as a file".

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import DatabaseError
@@ -24,6 +24,8 @@ _PROMPT = "joke_v1"
 # A joke needs more of the conversation than the analyzer does: callbacks live further back.
 RECENT_MESSAGES = 30
 _MAX_JOKE_LENGTH = 500
+# A photo from this week is still fresh in the chat: no memory yet.
+_MEMORY_AGE = timedelta(days=7)
 # Room for medium-effort thinking; the joke itself is one or two lines.
 _MAX_TOKENS = 8000
 
@@ -89,9 +91,8 @@ class JokeTeller:
     def _fitting(self, burst: Sequence[ChatMessage], jokes: Sequence[Joke], now: datetime) -> list[MediaItem]:
         if self._album is None:
             return []
-        # Photos of this week are still in the chat everyone just saw: no memory yet.
         brought_up = {joke.media_id for joke in jokes if joke.media_id is not None}
-        return self._album.fitting([message.text for message in burst], now - RAW_MESSAGE_RETENTION, brought_up)
+        return self._album.fitting([message.text for message in burst], now - _MEMORY_AGE, brought_up)
 
     def _send(
         self, answer: JokeAnswer, burst: Sequence[ChatMessage], fitting: Sequence[MediaItem], now: datetime

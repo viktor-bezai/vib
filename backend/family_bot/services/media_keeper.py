@@ -1,6 +1,8 @@
 import logging
 from zoneinfo import ZoneInfo
 
+from django.db import IntegrityError, transaction
+
 from family_bot.domain import IncomingMessage
 from family_bot.domain.media import storage_key
 from family_bot.messaging.ports import DownloadFailed, FileSource
@@ -54,7 +56,13 @@ class MediaKeeper:
         item.telegram_file_unique_id = file.unique_id
         item.media_type = file.media_type
         item.size_bytes = file.size_bytes
-        item.save()
+        try:
+            with transaction.atomic():
+                item.save()
+        except IntegrityError:
+            # The check above missed it in a race: the constraint is the safety net, not a crash.
+            logger.info("Message %s holds a file kept already", saved.message_id)
+            return
         if not item.storage_key:
             try:
                 self._copy(item)

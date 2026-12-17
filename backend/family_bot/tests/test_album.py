@@ -14,7 +14,7 @@ from family_bot.messaging.ports import OutgoingMedia, PointTarget
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.models import ChatMessage, FamilyMember, MediaItem
 from family_bot.services import Album, Assistant
-from family_bot.services.assistant import ERASE_FAILED_REPLY
+from family_bot.services.assistant import ERASE_FAILED_REPLY, ERASE_NOT_ALLOWED_REPLY
 from family_bot.tests.fakes import FakeMessenger, FakeStore, FakeTextModel
 
 CHAT = -1001
@@ -156,6 +156,8 @@ class AskingForPhotosTests(TestCase):
         self._asks_to_delete(2, store)
 
         self.assertTrue(MediaItem.objects.filter(pk=self.photo.pk).exists())
+        # The model said "Удалил" by mistake; the family hears the truth.
+        self.assertEqual(self.messenger.sent[-1], (CHAT, ERASE_NOT_ALLOWED_REPLY, 50))
         self.assertIn("Only Витя may delete it", self.model.requests[0].user)
 
         self._asks_to_delete(1, store)
