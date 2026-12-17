@@ -107,7 +107,6 @@ class Assistant:
             self._send(message, self._notice(FAILED_REPLY, now))
             return
 
-        self._keep_note(message, answer)
         text = (answer.reply or "").strip()[:_MAX_ANSWER_LENGTH]
         chosen = self._chosen(answer, found)
         if chosen and text and self._album is not None and answer.media_delivery is MediaDelivery.POINT:
@@ -116,6 +115,8 @@ class Assistant:
             sent_id = self._send(message, text)
             if chosen and self._album is not None:
                 self._album.send(chosen, reply_to=message.message_id)
+        # After the answer, so a failed note never holds it back; and even when the answer failed to go out.
+        self._keep_note(message, answer)
         if sent_id is None:
             return
         logger.info("Answered message %s", message.message_id)
@@ -138,9 +139,13 @@ class Assistant:
         return self._router.generate_structured(Task.ANSWER_QUESTION, request).value
 
     def _keep_note(self, message: ChatMessage, answer: AnswerReply) -> None:
-        if answer.media_note and message.reply_to_message_id is not None and self._album is not None:
+        if not answer.media_note or message.reply_to_message_id is None or self._album is None:
+            return
+        try:
             if self._album.add_note(message.reply_to_message_id, answer.media_note):
                 logger.info("Noted kept media of message %s", message.reply_to_message_id)
+        except DatabaseError:
+            logger.exception("Note on kept media of message %s not saved", message.reply_to_message_id)
 
     def _chosen(self, answer: AnswerReply, found: _Found | None) -> list[MediaItem]:
         """What the model picked to send, only from what was found: an id it made up sends nothing."""
@@ -206,6 +211,8 @@ class Assistant:
 
     def _found_lines(self, found: _Found) -> list[str]:
         search = found.search
-        days = f", sent {search.sent_from or 'any time'} to {search.sent_to or 'now'}"
+        days = ""
+        if search.sent_from or search.sent_to:
+            days = f", sent from {search.sent_from or 'the start'} to {search.sent_to or 'now'}"
         looked = f"You looked for: {', '.join(search.words) or 'anything'}{days}."
         return [looked, *(self._album.lines(found.items) if found.items else ["Nothing matched."])]

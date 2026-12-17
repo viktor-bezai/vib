@@ -50,7 +50,8 @@ class Messenger(Protocol):
 
     def point(self, chat_id: int, text: str, targets: Sequence[PointTarget], reply_to: int | None = None) -> Pointed:
         """Sends `text` showing where earlier messages are in the chat, so nothing is sent twice. What it cannot
-        point to comes back in `unreachable`; with none reachable, nothing is sent."""
+        point to comes back in `unreachable`; with none reachable, nothing is sent. A deleted message is noticed
+        only when it is the one target: a link among several cannot be checked, and then opens nothing."""
         ...
 
 

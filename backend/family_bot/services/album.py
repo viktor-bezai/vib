@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 MAX_FOUND = 20
 # A picture of a school schedule reads as a page of text; this is enough to tell what it shows.
 _MAX_DESCRIPTION = 300
+# A note is kept for good and goes into later prompts: a line, not a story.
+MAX_NOTE_LENGTH = 300
 # Stems Russian words, so "выпускной" finds "на выпускном".
 _LANGUAGE = "russian"
 
@@ -63,10 +65,12 @@ class Album:
         return [self._line(item) for item in items]
 
     def add_note(self, message_id: int, note: str) -> bool:
-        """Adds a note to the photo or video of that message. False when that message kept none."""
-        note = note.strip()
+        """Adds a note to the photo or video of that message. False when that message kept none, or already has
+        this note (an answer tried again must not note twice)."""
+        # One line each: notes are kept one a line.
+        note = " ".join(note.split())[:MAX_NOTE_LENGTH]
         item = self.kept(message_id)
-        if item is None or not note:
+        if item is None or not note or note in item.notes.splitlines():
             return False
         item.notes = f"{item.notes}\n{note}" if item.notes else note
         item.save(update_fields=("notes", "updated_at"))

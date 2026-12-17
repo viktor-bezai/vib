@@ -131,6 +131,19 @@ class AskingForPhotosTests(TestCase):
         self.assertEqual(self.photo.notes, "Лиза с бабушкой в Ялте")
         self.assertIn("holds a kept photo", self.model.requests[0].user)
 
+    def test_an_answer_that_failed_to_go_out_and_is_tried_again_notes_once(self) -> None:
+        self.question.reply_to_message_id = 10
+        self.question.save()
+        self.model.answer = AnswerReply(reply="Запомнил", media_note="Лиза с бабушкой в Ялте")
+        self.messenger.refuse_sends = 1
+
+        self.assistant.answer(self.question)
+        self.assistant.answer(self.question)
+
+        self.photo.refresh_from_db()
+        self.assertEqual(self.photo.notes, "Лиза с бабушкой в Ялте")
+        self.assertEqual(self.messenger.sent, [(CHAT, "Запомнил", 50)])
+
 
 class _RecordingBot:
     """Telegram's Bot, recording which method got what."""
