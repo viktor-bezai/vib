@@ -53,6 +53,8 @@ class IncomingFile:
     size_bytes: int | None
     duration_seconds: int | None = None
     is_video: bool = False
+    # Sent "as a file". Telegram's ids are typed, so a file can only be sent back as a file.
+    is_document: bool = False
     preview: "IncomingFile | None" = None
 
     @property
@@ -70,7 +72,7 @@ class IncomingFile:
     def media_kind(self) -> MediaKind | None:
         """What the family keeps of this file, or None: a PDF, an invite and a voice message are not memories."""
         if self.kind is FileKind.PICTURE:
-            return MediaKind.PHOTO
+            return MediaKind.IMAGE_FILE if self.is_document else MediaKind.PHOTO
         # The type is the sender's app's word for it: only a real video type is kept as one.
         if self.kind is FileKind.VIDEO and self.media_type.startswith("video/"):
             return MediaKind.VIDEO

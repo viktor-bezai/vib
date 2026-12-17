@@ -56,7 +56,7 @@ class MediaItemAdmin(admin.ModelAdmin):
             return "Storage is not set up"
         url = self._store.link(item.storage_key, LINK_LIFETIME)
         # no-referrer: the bucket's host never learns the admin's address.
-        if item.kind == MediaKind.PHOTO:
+        if item.kind in (MediaKind.PHOTO, MediaKind.IMAGE_FILE):
             return format_html(
                 '<a href="{}" target="_blank" rel="noopener noreferrer">'
                 '<img src="{}" alt="" loading="lazy" referrerpolicy="no-referrer" style="max-height: {}px"></a>',

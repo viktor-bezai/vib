@@ -112,7 +112,9 @@ def _file(message: Message) -> IncomingFile | None:
     if document is not None:
         media_type = _document_type(document.mime_type, document.file_name)
         if media_type in READABLE_MEDIA_TYPES:
-            return IncomingFile(file_id=document.file_id, media_type=media_type, size_bytes=document.file_size)
+            return IncomingFile(
+                file_id=document.file_id, media_type=media_type, size_bytes=document.file_size, is_document=True
+            )
     voice = message.voice
     # A voice message with no type is OGG Opus, Telegram's own format for them.
     voice_type = (voice.mime_type or "audio/ogg") if voice is not None else None

@@ -8,6 +8,8 @@ class MediaKind(StrEnum):
     """A photo or video the family keeps for good (docs/PLAN.md 1.6)."""
 
     PHOTO = "photo"
+    # An image sent "as a file": the full original. Telegram sends it back only as a file, never as a photo.
+    IMAGE_FILE = "image_file"
     VIDEO = "video"
     ROUND_VIDEO = "round_video"
 
@@ -16,7 +18,12 @@ class MediaKind(StrEnum):
         return _LABELS[self]
 
 
-_LABELS = {MediaKind.PHOTO: "Photo", MediaKind.VIDEO: "Video", MediaKind.ROUND_VIDEO: "Round video"}
+_LABELS = {
+    MediaKind.PHOTO: "Photo",
+    MediaKind.IMAGE_FILE: "Image file",
+    MediaKind.VIDEO: "Video",
+    MediaKind.ROUND_VIDEO: "Round video",
+}
 
 
 def storage_key(message_id: int, sent_at: datetime, media_type: str, zone: ZoneInfo) -> str:

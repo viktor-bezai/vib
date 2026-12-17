@@ -127,6 +127,16 @@ class FileTests(SimpleTestCase):
         self.assertEqual((file.kind, file.media_type, file.preview.file_id), (FileKind.VIDEO, "video/mp4", "t"))
         self.assertEqual((file.media_kind, round_file.media_kind), (MediaKind.VIDEO, MediaKind.ROUND_VIDEO))
 
+    def test_an_image_sent_as_a_file_is_kept_as_a_file(self) -> None:
+        # Telegram's ids are typed: a document id can be sent back only as a document, never as a photo.
+        original = Document("d", "d", file_name="IMG_1.jpg", mime_type="image/jpeg", file_size=3_000_000)
+        photo = PhotoSize("p", "p", width=1280, height=960, file_size=200_000)
+
+        as_file = to_incoming(Message(5, SENT, GROUP, from_user=DAD, document=original), BOT).file
+        as_photo = to_incoming(Message(6, SENT, GROUP, from_user=DAD, photo=[photo]), BOT).file
+
+        self.assertEqual((as_file.media_kind, as_photo.media_kind), (MediaKind.IMAGE_FILE, MediaKind.PHOTO))
+
 
 class ContactTests(SimpleTestCase):
     def test_a_shared_contact_and_a_reply_to_it_carry_its_name_and_number(self) -> None:
