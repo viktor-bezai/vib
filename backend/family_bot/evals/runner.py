@@ -31,7 +31,7 @@ from family_bot.evals.cases import (
     WantEvent,
     WantMemory,
 )
-from family_bot.messaging.ports import OutgoingMedia
+from family_bot.messaging.ports import OutgoingMedia, Pointed, PointTarget
 from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, MediaItem, Memory, Reminder
 from family_bot.services import (
     Album,
@@ -72,7 +72,9 @@ class RecordingMessenger:
 
     def __init__(self) -> None:
         self.sent: list[str] = []
+        # Kept photos shown, by Telegram id, each way.
         self.media: list[str] = []
+        self.pointed: list[str] = []
 
     def send(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
         self.sent.append(text)
@@ -83,6 +85,12 @@ class RecordingMessenger:
 
     def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> None:
         self.media.extend(item.file_id for item in media)
+
+    def point(self, chat_id: int, text: str, targets: list[PointTarget], reply_to: int | None = None) -> Pointed:
+        # Seeded photos have their message ids as file ids "file_<id>"; every one is still in the chat.
+        self.sent.append(text)
+        self.pointed.extend(f"file_{target.message_id}" for target in targets)
+        return Pointed(message_id=1_000_000 + len(self.sent), unreachable=())
 
 
 class UnusedStore:
@@ -298,9 +306,7 @@ def _answers(
     )
     assistant = Assistant(router, messenger, CHAT, ZONE, features=features, album=album, clock=lambda: NOW)
     assistant.answer(question, case.replying_to)
-    problems = _media_problems(case)
-    problems += [f"sent photo {i}, which does not fit" for i in case.must_not_send if f"file_{i}" in messenger.media]
-    problems += [f"did not send photo {i}" for i in case.must_send if f"file_{i}" not in messenger.media]
+    problems = _media_problems(case, messenger)
     if case.silent:
         return [*problems, f"answered, but should stay silent: {messenger.sent}"] if messenger.sent else problems
     if not messenger.sent:
@@ -311,11 +317,15 @@ def _answers(
     return problems
 
 
-def _media_problems(case: AnswerCase) -> list[str]:
-    if case.replies_to_media is None:
-        return []
-    notes = MediaItem.objects.get(chat_id=CHAT, message_id=case.replies_to_media).notes
-    return [f"note {notes!r} has none of {group}" for group in case.note_has if not _has(notes, group)]
+def _media_problems(case: AnswerCase, messenger: RecordingMessenger) -> list[str]:
+    shown = {"point": messenger.pointed, "send": messenger.media}
+    allowed = shown[case.delivery] if case.delivery else messenger.pointed + messenger.media
+    problems = [f"showed photo {i}, which does not fit" for i in case.must_not_show if f"file_{i}" in allowed]
+    problems += [f"did not {case.delivery or 'show'} photo {i}" for i in case.must_show if f"file_{i}" not in allowed]
+    if case.replies_to_media is not None:
+        notes = MediaItem.objects.get(chat_id=CHAT, message_id=case.replies_to_media).notes
+        problems += [f"note {notes!r} has none of {group}" for group in case.note_has if not _has(notes, group)]
+    return problems
 
 
 def _jokes(

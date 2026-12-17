@@ -1,15 +1,16 @@
 import asyncio
 from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from django.test import SimpleTestCase, TestCase
 
 from family_bot.ai.ports import Task, TokenUsage
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.answers import AnswerReply, MediaSearch
+from family_bot.domain.answers import AnswerReply, MediaDelivery, MediaSearch
 from family_bot.domain.media import MediaKind
-from family_bot.messaging.ports import OutgoingMedia
+from family_bot.messaging.ports import OutgoingMedia, PointTarget
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.models import ChatMessage, FamilyMember, MediaItem
 from family_bot.services import Album, Assistant
@@ -78,17 +79,37 @@ class AskingForPhotosTests(TestCase):
         album = Album(self.messenger, CHAT, TORONTO)
         self.assistant = Assistant(router, self.messenger, CHAT, TORONTO, album=album, clock=lambda: NOW)
 
-    def test_the_found_photos_it_picks_are_sent_and_a_made_up_id_is_not(self) -> None:
+    def _found(self, delivery: MediaDelivery = MediaDelivery.POINT, reply: str = "Вот выпускной Лизы") -> None:
         self.model.then = [
             AnswerReply(reply="ищу", media_search=_search("выпускной")),
-            AnswerReply(reply="Вот выпускной Лизы", send_media=[self.photo.pk, 9999]),
+            AnswerReply(reply=reply, send_media=[self.photo.pk, 9999], media_delivery=delivery),
         ]
+
+    def test_it_points_to_the_photo_in_the_chat_and_never_to_a_made_up_id(self) -> None:
+        self._found()
 
         self.assistant.answer(self.question)
 
         self.assertIn("Лиза на выпускном", self.model.requests[1].user)
-        self.assertEqual(self.messenger.sent, [(CHAT, "Вот выпускной Лизы", 50)])
+        self.assertEqual(self.messenger.pointed, [("Вот выпускной Лизы", [10], 50)])
+        self.assertEqual(self.messenger.media, [])
+
+    def test_a_photo_deleted_from_the_chat_comes_as_a_copy(self) -> None:
+        self.messenger.deleted = {10}
+        self._found()
+
+        self.assistant.answer(self.question)
+
         self.assertEqual(self.messenger.media, [(CHAT, [OutgoingMedia("file_10", MediaKind.PHOTO)], 50)])
+
+    def test_asked_outright_for_a_copy_it_sends_one(self) -> None:
+        self._found(MediaDelivery.SEND, reply="Держи копию")
+
+        self.assistant.answer(self.question)
+
+        self.assertEqual(self.messenger.sent, [(CHAT, "Держи копию", 50)])
+        self.assertEqual(self.messenger.media, [(CHAT, [OutgoingMedia("file_10", MediaKind.PHOTO)], 50)])
+        self.assertEqual(self.messenger.pointed, [])
 
     def test_it_searches_once_per_question(self) -> None:
         self.model.answer = AnswerReply(reply="ещё поищу", media_search=_search("выпускной"))
@@ -117,11 +138,19 @@ class _RecordingBot:
     def __init__(self) -> None:
         self.calls: list[tuple[str, list[str]]] = []
 
+        self.texts: list[str] = []
+        # Replies to these come back as plain messages, as Telegram does for a deleted target.
+        self.deleted: set[int] = set()
+
     def __getattr__(self, method: str):
-        async def call(**kwargs) -> None:
+        async def call(**kwargs) -> SimpleNamespace:
             media = kwargs.get("media")
             ids = [item.media for item in media] if media else [kwargs.get(method.removeprefix("send_"))]
             self.calls.append((method, ids))
+            self.texts.append(kwargs.get("text") or "")
+            reply = kwargs.get("reply_parameters")
+            replied = reply is not None and reply.message_id not in self.deleted
+            return SimpleNamespace(message_id=900, reply_to_message=object() if replied else None)
 
         return call
 
@@ -143,3 +172,29 @@ class SendingMediaTests(SimpleTestCase):
             bot.calls,
             [("send_media_group", ["p1", "v1"]), ("send_document", ["f1"]), ("send_video_note", ["r1"])],
         )
+
+    def _point(self, bot: _RecordingBot, chat_id: int, *message_ids: int):
+        targets = [PointTarget(message_id, f"20.06.2026 18:0{message_id}") for message_id in message_ids]
+        return asyncio.run(asyncio.to_thread(TelegramMessenger(bot).point, chat_id, "Вот <выпускной>", targets, 50))
+
+    def test_one_photo_is_pointed_to_by_a_reply_and_a_deleted_one_is_noticed(self) -> None:
+        bot = _RecordingBot()
+        bot.deleted = {7}
+
+        self.assertEqual(self._point(bot, CHAT, 6).unreachable, ())
+        self.assertEqual(self._point(bot, CHAT, 7).unreachable, (7,))
+
+    def test_several_photos_get_links_only_members_can_open(self) -> None:
+        bot = _RecordingBot()
+
+        pointed = self._point(bot, -1001234567890, 5, 6)
+
+        self.assertEqual(pointed.unreachable, ())
+        self.assertIn('Вот &lt;выпускной&gt;\n<a href="https://t.me/c/1234567890/5">', bot.texts[0])
+
+    def test_a_chat_without_links_gets_copies_instead(self) -> None:
+        bot = _RecordingBot()
+
+        pointed = self._point(bot, 42, 5, 6)  # A private chat: its messages have no links.
+
+        self.assertEqual((pointed.message_id, pointed.unreachable, bot.calls), (None, (5, 6), []))

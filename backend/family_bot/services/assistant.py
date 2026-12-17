@@ -10,7 +10,7 @@ from django.utils import timezone
 from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task, WebSearch
 from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.answers import MAX_MEDIA_SENT, AnswerReply, MediaSearch
+from family_bot.domain.answers import MAX_MEDIA_SENT, AnswerReply, MediaDelivery, MediaSearch
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, MediaItem
 from family_bot.services.album import Album
@@ -109,10 +109,13 @@ class Assistant:
 
         self._keep_note(message, answer)
         text = (answer.reply or "").strip()[:_MAX_ANSWER_LENGTH]
-        sent_id = self._send(message, text)
         chosen = self._chosen(answer, found)
-        if chosen and self._album is not None:
-            self._album.send(chosen, reply_to=message.message_id)
+        if chosen and text and self._album is not None and answer.media_delivery is MediaDelivery.POINT:
+            sent_id = self._album.point(text, chosen, reply_to=message.message_id)
+        else:
+            sent_id = self._send(message, text)
+            if chosen and self._album is not None:
+                self._album.send(chosen, reply_to=message.message_id)
         if sent_id is None:
             return
         logger.info("Answered message %s", message.message_id)

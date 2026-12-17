@@ -10,7 +10,7 @@ from django.db.models import F, QuerySet
 
 from family_bot.domain.answers import MediaSearch
 from family_bot.domain.media import MediaKind
-from family_bot.messaging.ports import DeliveryFailed, Messenger, OutgoingMedia
+from family_bot.messaging.ports import DeliveryFailed, Messenger, OutgoingMedia, PointTarget
 from family_bot.models import MediaItem
 from family_bot.services.chat_lines import local_time
 
@@ -39,7 +39,7 @@ class Album:
     def capabilities(self) -> tuple[str, ...]:
         return (
             "find kept photos and videos by what is in them, their caption, their notes, who sent them or when, "
-            "and send them to the chat",
+            "and show where they are in the chat, or send copies when asked",
             "save a note on a kept photo or video when someone replies to it and tells you who is in it, where or "
             "what it was, so it is found by that later",
         )
@@ -82,6 +82,30 @@ class Album:
             return False
         return True
 
+    def point(self, text: str, items: Sequence[MediaItem], reply_to: int | None = None) -> int | None:
+        """Sends `text` pointing to where the photos are in the chat, so nothing is sent twice. Those it cannot
+        point to (deleted from the chat, or a chat without links) go as copies. Returns the text's message id."""
+        targets = [PointTarget(item.message_id, self._label(item)) for item in items]
+        try:
+            pointed = self._messenger.point(self._chat_id, text, targets, reply_to=reply_to)
+        except DeliveryFailed as error:
+            logger.warning("Could not point to %d kept photos or videos: %s", len(items), error)
+            return None
+        sent_id = pointed.message_id
+        if sent_id is None:
+            sent_id = self._send_text(text, reply_to)
+        copies = [item for item in items if item.message_id in pointed.unreachable]
+        if copies:
+            self.send(copies, reply_to=reply_to)
+        return sent_id
+
+    def _send_text(self, text: str, reply_to: int | None) -> int | None:
+        try:
+            return self._messenger.send(self._chat_id, text, reply_to=reply_to)
+        except DeliveryFailed as error:
+            logger.warning("Could not send the line for kept photos: %s", error)
+            return None
+
     def _matching(self, items: QuerySet, words: list[str]) -> QuerySet:
         # Any word may match: "выпускной Лиза" also finds a photo only noted "Лиза".
         query = reduce(operator.or_, (SearchQuery(word, config=_LANGUAGE) for word in words))
@@ -92,6 +116,10 @@ class Album:
             .annotate(rank=SearchRank(F("found"), query))
             .order_by("-rank", "-sent_at")
         )
+
+    def _label(self, item: MediaItem) -> str:
+        # Short enough to sit in a row of links, and two photos of one day still differ.
+        return f"{item.sent_at.astimezone(self._zone):%d.%m.%Y %H:%M}"
 
     def _start_of(self, day: date) -> datetime:
         return datetime.combine(day, time.min, tzinfo=self._zone)

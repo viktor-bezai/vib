@@ -363,8 +363,10 @@ Telegram group --long polling--> vib-bot container (one process)
     Protocol with one Spaces adapter (boto3); the SDK stays in the adapter. Files are named
     `2026/12/2026-12-11_13-00_<message id>.jpg` in the family's time, so they sort like an album.
   - **Split** (Viktor, 2026-12-17): 1) keep every photo and video, with the admin (#280);
-    2) "@бот покажи фото ..." sends matching ones, and a reply "бот, это ..." to a photo leaves a
-    note on it (built, Postgres full-text search in Russian, one search per question); 3) "On this day" in
+    2) "@бот покажи фото ..." finds matching ones, and a reply "бот, это ..." to a photo leaves a
+    note on it (built, Postgres full-text search in Russian, one search per question). It points
+    to them in the chat (a reply on one photo, links to several); copies only on a direct ask
+    ("пришли копию", "из хранилища") or when the original was deleted (Viktor, 2026-12-17); 3) "On this day" in
     the brief; 4) a photo that fits the moment.
   - **Telegram limits:** a bot downloads files only up to 20 MB, so a longer video keeps only its
     `file_id` and preview frame (a self-hosted Bot API server lifts this to 2 GB; only if needed).

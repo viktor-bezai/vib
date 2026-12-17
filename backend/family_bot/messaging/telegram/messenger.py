@@ -1,3 +1,4 @@
+import html
 from collections.abc import Sequence
 from itertools import batched
 
@@ -7,14 +8,18 @@ from telegram import (
     InputMediaDocument,
     InputMediaPhoto,
     InputMediaVideo,
+    LinkPreviewOptions,
     ReactionTypeEmoji,
     ReplyParameters,
 )
+from telegram.constants import ParseMode
 from telegram.error import TelegramError
 
 from family_bot.domain.media import MediaKind
-from family_bot.messaging.ports import DeliveryFailed, DownloadFailed, OutgoingMedia
+from family_bot.messaging.ports import DeliveryFailed, DownloadFailed, OutgoingMedia, Pointed, PointTarget
 
+# A supergroup's id is -100 and its own id; only its messages have links (t.me/c/<own id>/<message id>).
+_SUPERGROUP_PREFIX = "-100"
 # Telegram's album limit.
 _ALBUM_SIZE = 10
 # Photos and videos share one album; files only go with files.
@@ -62,6 +67,33 @@ class TelegramMessenger:
         except TelegramError as error:
             raise DeliveryFailed(str(error)) from error
 
+    def point(self, chat_id: int, text: str, targets: Sequence[PointTarget], reply_to: int | None = None) -> Pointed:
+        try:
+            if len(targets) == 1:
+                return self._reply_on(chat_id, text, targets[0].message_id)
+            base = _link_base(chat_id)
+            if base is None:
+                return Pointed(message_id=None, unreachable=tuple(target.message_id for target in targets))
+            links = " · ".join(
+                f'<a href="{base}/{target.message_id}">{html.escape(target.label)}</a>' for target in targets
+            )
+            message = async_to_sync(self._bot.send_message)(
+                chat_id=chat_id,
+                text=f"{html.escape(text)}\n{links}",
+                parse_mode=ParseMode.HTML,
+                reply_parameters=_reply(reply_to),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+        except TelegramError as error:
+            raise DeliveryFailed(str(error)) from error
+        return Pointed(message_id=message.message_id, unreachable=())
+
+    def _reply_on(self, chat_id: int, text: str, message_id: int) -> Pointed:
+        message = async_to_sync(self._bot.send_message)(chat_id=chat_id, text=text, reply_parameters=_reply(message_id))
+        # A deleted target does not fail the send: Telegram sends a plain message, with nothing it replies to.
+        gone = () if message.reply_to_message is not None else (message_id,)
+        return Pointed(message_id=message.message_id, unreachable=gone)
+
     def _send_album(self, chat_id: int, album: tuple[OutgoingMedia, ...], reply: ReplyParameters | None) -> None:
         # An album needs two or more; one goes on its own, by the method of its type.
         if len(album) == 1:
@@ -88,3 +120,11 @@ class TelegramMessenger:
 
 def _reply(reply_to: int | None) -> ReplyParameters | None:
     return ReplyParameters(message_id=reply_to, allow_sending_without_reply=True) if reply_to else None
+
+
+def _link_base(chat_id: int) -> str | None:
+    """Where links to the chat's messages start, for members only; None for a chat whose messages have none."""
+    own_id = str(chat_id)
+    return (
+        f"https://t.me/c/{own_id.removeprefix(_SUPERGROUP_PREFIX)}" if own_id.startswith(_SUPERGROUP_PREFIX) else None
+    )

@@ -10,7 +10,7 @@ from family_bot.ai.ports import (
     TranscriptionRequest,
     TranscriptionResult,
 )
-from family_bot.messaging.ports import DeliveryFailed, DownloadFailed, OutgoingMedia
+from family_bot.messaging.ports import DeliveryFailed, DownloadFailed, OutgoingMedia, Pointed, PointTarget
 from family_bot.storage.ports import StoreFailed
 
 
@@ -65,6 +65,10 @@ class FakeMessenger:
         self.sent: list[tuple[int, str, int | None]] = []
         self.reactions: list[tuple[int, int, str]] = []
         self.media: list[tuple[int, list[OutgoingMedia], int | None]] = []
+        self.pointed: list[tuple[str, list[int], int | None]] = []
+        # Messages deleted from the chat, and whether the chat has message links (a supergroup), as Telegram does.
+        self.deleted: set[int] = set()
+        self.has_links = True
         self.refuse_sends = 0  # How many sends to refuse first, as Telegram does when it is down.
 
     def send(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
@@ -79,6 +83,14 @@ class FakeMessenger:
 
     def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> None:
         self.media.append((chat_id, list(media), reply_to))
+
+    def point(self, chat_id: int, text: str, targets: list[PointTarget], reply_to: int | None = None) -> Pointed:
+        ids = [target.message_id for target in targets]
+        if len(ids) > 1 and not self.has_links:
+            return Pointed(message_id=None, unreachable=tuple(ids))
+        self.pointed.append((text, ids, reply_to))
+        gone = tuple(ids) if len(ids) == 1 and ids[0] in self.deleted else ()
+        return Pointed(message_id=500 + len(self.pointed), unreachable=gone)
 
 
 class FakeFiles:

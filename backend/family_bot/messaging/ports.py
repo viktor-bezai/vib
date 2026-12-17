@@ -15,6 +15,22 @@ class OutgoingMedia:
     kind: MediaKind
 
 
+@dataclass(frozen=True)
+class PointTarget:
+    """An earlier message to point to, and how to name it when there are several ("20.06.2026")."""
+
+    message_id: int
+    label: str
+
+
+@dataclass(frozen=True)
+class Pointed:
+    """The message that points, and the targets known to be gone or not reachable, which need a copy instead."""
+
+    message_id: int | None
+    unreachable: tuple[int, ...]
+
+
 class DeliveryFailed(Exception):
     """The messenger did not take the message or reaction."""
 
@@ -30,6 +46,11 @@ class Messenger(Protocol):
 
     def send_media(self, chat_id: int, media: Sequence[OutgoingMedia], reply_to: int | None = None) -> None:
         """Sends kept photos and videos again, as albums where the messenger allows."""
+        ...
+
+    def point(self, chat_id: int, text: str, targets: Sequence[PointTarget], reply_to: int | None = None) -> Pointed:
+        """Sends `text` showing where earlier messages are in the chat, so nothing is sent twice. What it cannot
+        point to comes back in `unreachable`; with none reachable, nothing is sent."""
         ...
 
 

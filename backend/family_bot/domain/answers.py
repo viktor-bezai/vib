@@ -1,4 +1,5 @@
 from datetime import date
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,6 +23,13 @@ class MediaSearch(BaseModel):
     sent_to: date | None = Field(description="The last day to look in, the same way. Null for any time.")
 
 
+class MediaDelivery(StrEnum):
+    """How found photos reach the chat (Viktor, 2026-12-17: point by default, copies only when asked)."""
+
+    POINT = "point"
+    SEND = "send"
+
+
 class AnswerReply(BaseModel):
     """The model's reply to a message addressed to the bot."""
 
@@ -40,6 +48,12 @@ class AnswerReply(BaseModel):
         default_factory=list,
         description=f'Ids from "Kept photos and videos found" to send with your reply, best first, at most '
         f"{MAX_MEDIA_SENT}. Empty otherwise.",
+    )
+    media_delivery: MediaDelivery = Field(
+        default=MediaDelivery.POINT,
+        description='"point" (almost always, also for "покажи", "скинь", "пришли"): show where they are in the chat; '
+        'your reply goes on the photo or above links to them. "send": only when they ask outright for a copy or '
+        'the file from storage ("пришли копию", "достань из хранилища", "перешли сам файл").',
     )
     media_note: str | None = Field(
         default=None,

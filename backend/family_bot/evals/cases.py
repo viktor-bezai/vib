@@ -126,9 +126,11 @@ class AnswerCase:
     silent: bool = False
     # A file in evals/files/, sent with the first chat line; the question replies to that line.
     file: str | None = None
-    # Kept photos, by message id: all of `must_send` and none of `must_not_send` are sent.
-    must_send: tuple[int, ...] = ()
-    must_not_send: tuple[int, ...] = ()
+    # Kept photos, by message id: all of `must_show` and none of `must_not_show` are pointed to or sent, the
+    # `delivery` way ("point" or "send") when it is set.
+    must_show: tuple[int, ...] = ()
+    must_not_show: tuple[int, ...] = ()
+    delivery: str | None = None
     # The question replies to this kept photo, and the note it leaves must have one word of each group.
     replies_to_media: int | None = None
     note_has: tuple[tuple[str, ...], ...] = ()
@@ -515,26 +517,41 @@ ANSWER_CASES = (
         must_not=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b", r"(напиши|скажи) (ещё раз|заново)", r"повтори"),
     ),
     AnswerCase(
-        "asked for photos of an event, it sends the ones that fit",
+        "asked for photos of an event, it points to the ones that fit",
         question=("Саша", "бот, покажи фото с выпускного Лизы"),
         seeds=Seeds(media=GRADUATION_AND_BEACH),
-        must_send=(1, 2),
-        must_not_send=(3,),
+        must_show=(1, 2),
+        must_not_show=(3,),
         must_not=(r"не умею", r"не могу"),
+        delivery="point",
+    ),
+    AnswerCase(
+        "a casual 'скинь' still points to the photos in the chat",
+        question=("Аня", "бот, скинь фотку с моря"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_show=(3,),
+        delivery="point",
+    ),
+    AnswerCase(
+        "asked outright for a copy from storage, it sends one",
+        question=("Саша", "бот, пришли копию фото с моря из хранилища, хочу переслать бабушке"),
+        seeds=Seeds(media=GRADUATION_AND_BEACH),
+        must_show=(3,),
+        delivery="send",
     ),
     AnswerCase(
         "asked for photos of a time, it finds them by date",
         question=("Аня", "бот, скинь фотки с лета"),
         seeds=Seeds(media=GRADUATION_AND_BEACH),
-        must_send=(3,),
-        must_not_send=(4,),
+        must_show=(3,),
+        must_not_show=(4,),
     ),
     AnswerCase(
         "nothing kept matches: says so, and pretends to send nothing",
         question=("Саша", "бот, покажи фото из Парижа"),
         seeds=Seeds(media=GRADUATION_AND_BEACH),
         must_have=(("нет", "не наш", "ничего", "не нахож", "не наход", "пуст"),),
-        must_not_send=(1, 2, 3, 4),
+        must_not_show=(1, 2, 3, 4),
         must_not=(r"(?<!не )\bвот\b", r"держи"),
     ),
     AnswerCase(
