@@ -352,11 +352,18 @@ Telegram group --long polling--> vib-bot container (one process)
   - "On this day": sometimes in the morning, "Год назад:" with the photo and a short line or a joke.
   - On request: "@bot покажи фото с дня рождения Лизы" sends the matching photos.
   - In the moment: a photo that fits the conversation, under the same limits as jokes.
-  - **Storage, step 1:** keep Telegram's `file_id` (the bot can send a file again by id, for free),
-    the date, the sender and a short AI description. Weak point: the ids stop working if the bot's
-    token is ever replaced. **Step 2, when it has proved itself:** our own copy in a private
-    DigitalOcean Spaces bucket ($5 a month for 250 GB), never public, opened only by short signed
-    links.
+  - **Storage, both from day one** (Viktor, 2026-12-17): keep Telegram's `file_id` (the bot sends a
+    file again by id, for free and fast) and our own copy in the private DigitalOcean Spaces bucket
+    `vib-family-media` (TOR1, next to the droplet). The account already pays the $5 Spaces plan
+    (250 GB, shared by all buckets) for EnvolPrep, so the bucket adds nothing until we pass that.
+    The copy keeps photos safe if the bot's token is ever replaced, which breaks every `file_id`.
+    The row keeps the bucket key, `file_id`, date, sender and AI description.
+  - **Bucket rules:** never public, opened only by short signed links. Its own access key, limited
+    to this bucket, so an EnvolPrep key cannot read family photos. Code talks to a `MediaStore`
+    Protocol with one Spaces adapter (boto3); the SDK stays in the adapter.
+  - **Telegram limits:** a bot downloads files only up to 20 MB, so a longer video keeps only its
+    `file_id` and preview frame (a self-hosted Bot API server lifts this to 2 GB; only if needed).
+    Photos arrive compressed (about 2560 px); the original only when sent "as a file".
   - **Descriptions:** written by the AI when a photo arrives, so it can be found later. Describing is
     simple work, so Haiku (about 1/40 of Opus); for a video, only its preview frame.
   - **Kept for good** (Viktor's decision): a photo is never deleted on a "удали" from the daughter;
