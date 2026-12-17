@@ -120,11 +120,12 @@ class JokeWithAnOldPhotoTests(TestCase):
     def test_the_photo_comes_with_the_joke_as_its_caption(self) -> None:
         joke = self._consider()
 
-        prompt = self.model.requests[0].user
-        self.assertIn(f"id {self.old.pk}:", prompt)
+        # Only that section: a family member's id can be the same number.
+        photos = self.model.requests[0].user.split("## Kept photos that may fit")[1]
+        self.assertIn(f"id {self.old.pk}:", photos)
         # Still fresh in the chat, or brought up this week already.
-        self.assertNotIn(f"id {self.fresh.pk}:", prompt)
-        self.assertNotIn(f"id {self.brought_up.pk}:", prompt)
+        self.assertNotIn(f"id {self.fresh.pk}:", photos)
+        self.assertNotIn(f"id {self.brought_up.pk}:", photos)
         self.assertEqual(self.messenger.media, [(CHAT, [OutgoingMedia("file_100", MediaKind.PHOTO, "Как в мае.")], 3)])
         self.assertEqual(self.messenger.sent, [])
         self.assertEqual(joke.media, self.old)
