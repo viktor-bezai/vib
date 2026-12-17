@@ -18,8 +18,7 @@ class ChatMessage(models.Model):
     forwarded_from = models.CharField(
         max_length=255, blank=True, help_text="Who wrote a forwarded message; the author only shared it."
     )
-    # A picture's, PDF's or voice message's Telegram id and what the AI read or heard in it on arrival.
-    # The file itself is never stored.
+    # A file's Telegram id and what the AI read or heard in it on arrival. Only photos and videos are kept (MediaItem).
     file_id = models.CharField(max_length=255, blank=True)
     file_kind = models.CharField(max_length=16, blank=True, choices=[(kind.value, kind.label) for kind in FileKind])
     file_text = models.TextField(blank=True, help_text="Empty with a file id: the file could not be read.")

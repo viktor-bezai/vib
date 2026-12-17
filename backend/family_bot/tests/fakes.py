@@ -1,5 +1,7 @@
 """Test doubles for the bot's ports. No test calls a real API."""
 
+from datetime import timedelta
+
 from family_bot.ai.ports import (
     OutputT,
     StructuredRequest,
@@ -8,7 +10,8 @@ from family_bot.ai.ports import (
     TranscriptionRequest,
     TranscriptionResult,
 )
-from family_bot.messaging.ports import DeliveryFailed
+from family_bot.messaging.ports import DeliveryFailed, DownloadFailed
+from family_bot.storage.ports import StoreFailed
 
 
 class FakeTextModel:
@@ -72,12 +75,43 @@ class FakeMessenger:
 
 
 class FakeFiles:
-    """FileSource that serves the same bytes for any id and counts the downloads."""
+    """FileSource that serves the same bytes for any id but the `missing` ones, and records which ids were
+    downloaded."""
 
     def __init__(self, data: bytes = b"picture") -> None:
         self.data = data
-        self.downloads = 0
+        self.downloaded: list[str] = []
+        self.missing: set[str] = set()
+
+    @property
+    def downloads(self) -> int:
+        return len(self.downloaded)
 
     def download(self, file_id: str) -> bytes:
-        self.downloads += 1
+        if file_id in self.missing:
+            raise DownloadFailed("gone")
+        self.downloaded.append(file_id)
         return self.data
+
+
+class FakeStore:
+    """MediaStore in memory. While `down` is set, every call fails, as the bucket does when Spaces is down."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, tuple[bytes, str]] = {}
+        self.puts = 0
+        self.down = False
+
+    def put(self, key: str, data: bytes, media_type: str) -> None:
+        if self.down:
+            raise StoreFailed("down")
+        self.puts += 1
+        self.files[key] = (data, media_type)
+
+    def delete(self, key: str) -> None:
+        if self.down:
+            raise StoreFailed("down")
+        self.files.pop(key, None)
+
+    def link(self, key: str, expires_in: timedelta) -> str:
+        return f"https://store.test/{key}?expires={int(expires_in.total_seconds())}"

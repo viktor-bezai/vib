@@ -186,6 +186,12 @@ FAMILY_BOT_EVAL_BUDGET_USD = "5"
 FAMILY_BOT_CALL_NAMES = ["бот", "бабака"]
 # How often the bot may joke. The prompt makes most moments get none; these are the hard limits.
 FAMILY_BOT_JOKES = {"max_per_day": 3, "min_gap_hours": 2, "min_messages": 3, "min_authors": 2}
+# Photos and videos from the family chat, kept for good in a private DigitalOcean Spaces bucket (docs/PLAN.md 1.6).
+# The key is limited to this bucket in DigitalOcean, so it can never read EnvolPrep's.
+FAMILY_MEDIA_BUCKET = "vib-family-media"
+FAMILY_MEDIA_REGION = "tor1"
+SPACES_ACCESS_KEY_ID = os.getenv("SPACES_ACCESS_KEY_ID", "")
+SPACES_SECRET_ACCESS_KEY = os.getenv("SPACES_SECRET_ACCESS_KEY", "")
 
 # With DEBUG off, Django's default console handler goes quiet and errors only go to mail_admins
 # (no ADMINS here), so a 500 would leave no trace. Send warnings and errors to stdout for docker logs.
