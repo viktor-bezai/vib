@@ -50,35 +50,50 @@ class MediaKeeper:
         item.size_bytes = file.size_bytes
         item.save()
         if not item.storage_key:
-            self._copy(item)
+            try:
+                self._copy(item)
+            except StoreFailed:
+                pass  # Logged and counted in _copy; the night run tries again.
 
     def copy_missing(self) -> int:
         """Tries again the copies that failed (the store or Telegram was down). Returns how many it made.
 
-        Stops at the first failure: the store is most likely still down, and waiting on it would hold the bot.
+        A file Telegram did not give is skipped, so it cannot hold back newer ones. A store that is down stops the
+        run: the rest would only wait on it too, and the bot waits with them.
         """
         copied = 0
         for item in MediaItem.objects.waiting_for_copy():
-            if not self._copy(item):
+            try:
+                copied += self._copy(item)
+            except StoreFailed:
                 break
-            copied += 1
         return copied
 
     def _copy(self, item: MediaItem) -> bool:
+        """Copies the file to the store. False when it cannot be copied now; raises StoreFailed when the store is
+        down, so the caller decides whether to go on."""
         if not item.can_be_copied:
             logger.info("Kept %s without a copy: %d bytes is more than a bot may download", item, item.size_bytes)
             return False
         key = storage_key(item.message_id, item.sent_at, item.media_type, self._zone)
         try:
-            self._store.put(key, self._files.download(item.telegram_file_id), item.media_type)
-        except (DownloadFailed, StoreFailed) as error:
-            logger.warning("No copy of %s yet: %s", item, error)
-            item.copy_attempts += 1
-            item.save(update_fields=("copy_attempts", "updated_at"))
+            data = self._files.download(item.telegram_file_id)
+        except DownloadFailed as error:
+            self._failed(item, error)
             return False
+        try:
+            self._store.put(key, data, item.media_type)
+        except StoreFailed as error:
+            self._failed(item, error)
+            raise
         item.storage_key = key
         item.save(update_fields=("storage_key", "updated_at"))
         return True
+
+    def _failed(self, item: MediaItem, error: Exception) -> None:
+        logger.warning("No copy of %s yet: %s", item, error)
+        item.copy_attempts += 1
+        item.save(update_fields=("copy_attempts", "updated_at"))
 
 
 def erase_media(item: MediaItem, store: MediaStore) -> None:

@@ -95,6 +95,16 @@ class MediaKeeperTests(TestCase):
         attempts = list(MediaItem.objects.order_by("message_id").values_list("copy_attempts", flat=True))
         self.assertEqual(attempts, [2, 1])
 
+    def test_a_file_telegram_no_longer_gives_does_not_hold_back_newer_ones(self) -> None:
+        self.store.down = True
+        self._send(IncomingFile(file_id="gone_1", media_type="image/jpeg", size_bytes=1000))
+        self._send(PHOTO, message_id=8)
+        self.store.down = False
+        self.files.missing = {"gone_1"}
+
+        self.assertEqual(self.keeper.copy_missing(), 1)
+        self.assertEqual(MediaItem.objects.get(message_id=8).storage_key, "2026/12/2026-12-11_13-00_8.jpg")
+
     def test_a_caption_edit_updates_the_caption_without_copying_again(self) -> None:
         self._send(PHOTO)
         self._send(PHOTO, caption="море, день третий", edited_at=SENT)

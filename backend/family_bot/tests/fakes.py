@@ -10,7 +10,7 @@ from family_bot.ai.ports import (
     TranscriptionRequest,
     TranscriptionResult,
 )
-from family_bot.messaging.ports import DeliveryFailed
+from family_bot.messaging.ports import DeliveryFailed, DownloadFailed
 from family_bot.storage.ports import StoreFailed
 
 
@@ -75,17 +75,21 @@ class FakeMessenger:
 
 
 class FakeFiles:
-    """FileSource that serves the same bytes for any id and records which ids were downloaded."""
+    """FileSource that serves the same bytes for any id but the `missing` ones, and records which ids were
+    downloaded."""
 
     def __init__(self, data: bytes = b"picture") -> None:
         self.data = data
         self.downloaded: list[str] = []
+        self.missing: set[str] = set()
 
     @property
     def downloads(self) -> int:
         return len(self.downloaded)
 
     def download(self, file_id: str) -> bytes:
+        if file_id in self.missing:
+            raise DownloadFailed("gone")
         self.downloaded.append(file_id)
         return self.data
 
