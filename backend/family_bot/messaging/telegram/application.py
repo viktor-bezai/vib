@@ -77,20 +77,22 @@ class FamilyBot:
             zone=self._config.timezone,
             policy=self._config.jokes,
         )
-        brief = MorningBrief(router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone)
-        reminders = ReminderSender(
-            router=router,
-            messenger=messenger,
-            family_chat_id=self._config.family_chat_id,
-            zone=self._config.timezone,
-            brief=brief,
-        )
         album = Album(
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
             store=store,
             owner_user_id=self._config.owner_user_id,
+        )
+        brief = MorningBrief(
+            router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone, album=album
+        )
+        reminders = ReminderSender(
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+            brief=brief,
         )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
         features = (analyzer, jokes, reminders, brief, files, self._keeper, album)

@@ -13,7 +13,7 @@ from family_bot.domain.reminders import ReminderText
 from family_bot.domain.schedule import next_start
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, FamilyMember, Reminder
-from family_bot.services.brief import MorningBrief
+from family_bot.services.brief import MorningBrief, Written
 from family_bot.services.chat_lines import local_time, section
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
@@ -59,7 +59,7 @@ class ReminderSender:
         self._clock = clock
         # Words already written for a reminder Telegram refused, so a retry does not pay for them again.
         # In memory on purpose: after a restart one more AI call is fine.
-        self._written: dict[int, str] = {}
+        self._written: dict[int, Written] = {}
 
     @property
     def capabilities(self) -> tuple[str, ...]:
@@ -102,7 +102,8 @@ class ReminderSender:
             return reminder
 
     def _send(self, reminder: Reminder, now: datetime) -> None:
-        text = self._written.pop(reminder.pk, None) or self._words(reminder, now)
+        written = self._written.pop(reminder.pk, None) or self._words(reminder, now)
+        text = written.text
         try:
             sent_id = self._messenger.send(self._chat_id, text)
         except DeliveryFailed as error:
@@ -110,7 +111,7 @@ class ReminderSender:
             if reminder.attempts >= MAX_ATTEMPTS:
                 self._finish(reminder, Reminder.Status.FAILED, now)
             else:
-                self._written[reminder.pk] = text
+                self._written[reminder.pk] = written
                 reminder.status = Reminder.Status.PENDING
                 reminder.save(update_fields=("status",))
             return
@@ -126,6 +127,9 @@ class ReminderSender:
             logger.exception("Reminder %s sent but not saved", reminder.pk)
         else:
             logger.info("Reminder %s sent", reminder.pk)
+        if reminder.kind == Reminder.Kind.BRIEF:
+            # After the brief, as a reply to it; even when its save failed, as the brief itself is out.
+            self._brief.share_memory(written, sent_id)
 
     def _finish(self, reminder: Reminder, status: Reminder.Status, now: datetime) -> None:
         """Sets a final state (sent, skipped or failed) and books the event's next reminder."""
@@ -139,7 +143,7 @@ class ReminderSender:
         if event is not None and event.status == event.Status.ACTIVE:
             Reminder.objects.book_for_event(event, now, self._zone)
 
-    def _words(self, reminder: Reminder, now: datetime) -> str:
+    def _words(self, reminder: Reminder, now: datetime) -> Written:
         if reminder.kind == Reminder.Kind.BRIEF:
             return self._brief.write()
         people = list(self._people(reminder))
@@ -154,7 +158,7 @@ class ReminderSender:
         except AIError as error:
             logger.warning("Reminder %s goes out plain, the AI call failed: %s", reminder.pk, type(error).__name__)
             text = ""
-        return _with_tags(text[:_MAX_TEXT_LENGTH] or self._plain(reminder), people)
+        return Written(_with_tags(text[:_MAX_TEXT_LENGTH] or self._plain(reminder), people))
 
     def _people(self, reminder: Reminder) -> list[FamilyMember]:
         people = reminder.event.people if reminder.event else reminder.people

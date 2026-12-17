@@ -3,13 +3,14 @@ import operator
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from functools import reduce
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.db.models import F, QuerySet
+from django.db.models import F, Min, Q, QuerySet
 
 from family_bot.domain.answers import MediaSearch
-from family_bot.domain.media import MediaKind
+from family_bot.domain.media import MediaKind, memory_days
 from family_bot.messaging.ports import DeliveryFailed, Messenger, OutgoingMedia, PointTarget
 from family_bot.models import FamilyMember, MediaItem
 from family_bot.services.chat_lines import local_time
@@ -24,8 +25,19 @@ MAX_FOUND = 20
 _MAX_DESCRIPTION = 300
 # A note is kept for good and goes into later prompts: a line, not a story.
 MAX_NOTE_LENGTH = 300
+# Telegram shows at most 1024 characters under a photo.
+MAX_CAPTION_LENGTH = 1000
+# Photos from this day the brief may choose from; a busy day long ago still makes a short list.
+MAX_FROM_THIS_DAY = 10
 # Stems Russian words, so "выпускной" finds "на выпускном".
 _LANGUAGE = "russian"
+
+
+class ThisDay(NamedTuple):
+    """A kept photo from this day long ago, and how long ago ("1 year ago")."""
+
+    ago: str
+    item: MediaItem
 
 
 class Album:
@@ -97,6 +109,28 @@ class Album:
         words = [word.strip() for word in search.words if word.strip()]
         return list((self._matching(items, words) if words else items.order_by("-sent_at"))[:MAX_FOUND])
 
+    def from_this_day(self, today: date) -> list[ThisDay]:
+        """Kept photos and videos from this day half a year and whole years ago, the newest first."""
+        kept = MediaItem.objects.filter(chat_id=self._chat_id)
+        first = kept.aggregate(first=Min("sent_at"))["first"]
+        if first is None:
+            return []
+        days = memory_days(today, first.astimezone(self._zone).date())
+        if not days:
+            return []
+        on_those_days = reduce(
+            operator.or_,
+            (Q(sent_at__gte=self._start_of(day), sent_at__lt=self._start_of(day + timedelta(days=1))) for day in days),
+        )
+        # A round video has no caption, and a memory needs its line.
+        items = (
+            kept.filter(on_those_days)
+            .exclude(kind=MediaKind.ROUND_VIDEO)
+            .select_related("author")
+            .order_by("-sent_at")[:MAX_FROM_THIS_DAY]
+        )
+        return [ThisDay(days[item.sent_at.astimezone(self._zone).date()], item) for item in items]
+
     def kept(self, message_id: int) -> MediaItem | None:
         """The photo or video a message holds, if one was kept."""
         return MediaItem.objects.filter(chat_id=self._chat_id, message_id=message_id).select_related("author").first()
@@ -124,6 +158,16 @@ class Album:
         except DeliveryFailed as error:
             # A new bot token breaks every Telegram id; then the copies in the bucket are what is left.
             logger.warning("Could not send %d kept photos or videos: %s", len(media), error)
+            return False
+        return True
+
+    def share(self, item: MediaItem, caption: str, reply_to: int | None = None) -> bool:
+        """Sends a copy of one kept photo with a line under it: the bot brings it up itself, so it shows in full."""
+        media = OutgoingMedia(item.telegram_file_id, MediaKind(item.kind), caption=caption[:MAX_CAPTION_LENGTH] or None)
+        try:
+            self._messenger.send_media(self._chat_id, [media], reply_to=reply_to)
+        except DeliveryFailed as error:
+            logger.warning("Could not share kept media of message %s: %s", item.message_id, error)
             return False
         return True
 

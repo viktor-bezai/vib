@@ -105,9 +105,9 @@ class TelegramMessenger:
                     send, field = self._bot.send_video, "video"
                 case _:
                     send, field = self._bot.send_document, "document"
-            async_to_sync(send)(chat_id=chat_id, reply_parameters=reply, **{field: item.file_id})
+            async_to_sync(send)(chat_id=chat_id, reply_parameters=reply, caption=item.caption, **{field: item.file_id})
             return
-        inputs = [_INPUTS[item.kind](item.file_id) for item in album]
+        inputs = [_INPUTS[item.kind](item.file_id, caption=item.caption) for item in album]
         async_to_sync(self._bot.send_media_group)(chat_id=chat_id, media=inputs, reply_parameters=reply)
 
     def download(self, file_id: str) -> bytes:

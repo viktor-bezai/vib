@@ -13,6 +13,8 @@ class OutgoingMedia:
 
     file_id: str
     kind: MediaKind
+    # The line shown under it; a round video has none.
+    caption: str | None = None
 
 
 @dataclass(frozen=True)

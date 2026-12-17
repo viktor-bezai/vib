@@ -1,5 +1,6 @@
 import mimetypes
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -33,3 +34,23 @@ def storage_key(message_id: int, sent_at: datetime, media_type: str, zone: ZoneI
     local = sent_at.astimezone(zone)
     extension = mimetypes.guess_extension(media_type) or ""
     return f"{local:%Y/%m/%Y-%m-%d_%H-%M}_{message_id}{extension}"
+
+
+# Half a year is a memory already, and brings the first ones a year sooner (Viktor, 2026-12-17).
+_HALF_YEAR_MONTHS = 6
+
+
+def memory_days(today: date, since: date) -> dict[date, str]:
+    """The days whose photos are memories today, from `since` (the first kept one) on, each with how long ago."""
+    days = {_months_back(today, _HALF_YEAR_MONTHS): "half a year ago"}
+    years = 1
+    while (day := _months_back(today, 12 * years)) >= since:
+        days[day] = "1 year ago" if years == 1 else f"{years} years ago"
+        years += 1
+    return {day: ago for day, ago in days.items() if day >= since}
+
+
+def _months_back(today: date, months: int) -> date:
+    # A day the month lacks (August 31 back to February) becomes its last day.
+    year, month = divmod(today.year * 12 + today.month - 1 - months, 12)
+    return date(year, month + 1, min(today.day, monthrange(year, month + 1)[1]))
