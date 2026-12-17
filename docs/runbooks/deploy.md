@@ -89,6 +89,7 @@ Repository secrets used by the workflow:
 | `NEXT_PUBLIC_API_BASE_URL` | Baked into the frontend image at build time, and written into `.env` |
 | `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `FAMILY_CHAT_ID` | The family bot's token (the prod bot, never the dev one), the `vib-bot-prod` key of the Console workspace `family-bot`, and the family group's id (negative). Written into `.env` |
 | `OPENAI_API_KEY` | Speech to text for voice messages: the service account key `vib-bot-prod` of the OpenAI project `vib-family-bot` ($5 hard limit a month). Written into `.env` |
+| `SPACES_ACCESS_KEY_ID`, `SPACES_SECRET_ACCESS_KEY` | Kept family photos and videos: the DigitalOcean Spaces key `vib-bot-prod`, limited to the private bucket `vib-family-media` (Read/Write/Delete). Written into `.env` |
 
 No secret may hold a single quote or a line break: `.env` stores each value in single quotes,
 so Compose reads it literally (a `$` stays a `$`).

@@ -17,6 +17,7 @@ class BotConfigTests(SimpleTestCase):
         },
         FAMILY_BOT_JOKES={"max_per_day": 1},
         FAMILY_BOT_CALL_NAMES=["эй бот"],
+        SPACES_SECRET_ACCESS_KEY="",
     )
     def test_a_bad_deploy_names_every_problem(self) -> None:
         with self.assertRaises(ImproperlyConfigured) as context:
@@ -32,6 +33,7 @@ class BotConfigTests(SimpleTestCase):
             "no route for answer_question",
             "FAMILY_BOT_CALL_NAMES must be a list of single words",
             "AI_ROUTES[transcribe] needs a speech model, and claude-haiku-5-5 is not one",
+            "SPACES_SECRET_ACCESS_KEY is not set",
         ):
             self.assertIn(problem, str(context.exception))
 

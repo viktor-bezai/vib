@@ -42,7 +42,8 @@ _MAX_RECORDING_SECONDS = 15 * 60
 
 
 class FileReader:
-    """Use case: turns a picture, a PDF, a calendar invite or a voice message into text once, when it arrives.
+    """Use case: turns a picture, a PDF, a calendar invite, a voice message or a video's preview into text once,
+    when it arrives.
 
     Only the text is kept (ChatMessage.file_text), never the file, so the analyzer, answers and reminders
     read a file like any other message and nothing pays to read it twice.
@@ -61,10 +62,14 @@ class FileReader:
             "read PDF files people send: tickets, bills, school letters, schedules",
             "read calendar invites people send (.ics files from a school, a doctor, an airline)",
             "listen to voice messages and round video messages: what is said in them counts like typed text",
+            "see what a video shows from its preview frame only, not its sound or the rest of it",
         )
 
     def read(self, file: IncomingFile, caption: str) -> str:
         """What the file holds, as text; empty when it could not be read (too big, not delivered, AI failed)."""
+        if file.kind is FileKind.VIDEO:
+            # Its preview is enough to tell what a video shows, at a picture's price.
+            return self.read(file.preview, caption) if file.preview is not None else ""
         limits = _LIMITS[file.kind]
         if file.size_bytes is not None and file.size_bytes > limits.max_bytes:
             logger.warning("File not read: %d bytes is too big for a %s", file.size_bytes, file.kind)

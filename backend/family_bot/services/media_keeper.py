@@ -1,0 +1,87 @@
+import logging
+from zoneinfo import ZoneInfo
+
+from family_bot.domain import IncomingMessage
+from family_bot.domain.media import storage_key
+from family_bot.messaging.ports import DownloadFailed, FileSource
+from family_bot.models import ChatMessage, MediaItem
+from family_bot.storage.ports import MediaStore, StoreFailed
+
+logger = logging.getLogger(__name__)
+
+# The most a bot may download from Telegram. A bigger video keeps only its Telegram id.
+MAX_DOWNLOAD_BYTES = 20_000_000
+
+
+class MediaKeeper:
+    """Use case: keeps every photo and video sent to the family chat, for good (docs/PLAN.md 1.6).
+
+    Each gets a row with Telegram's id and what the AI saw in it, and a copy in the private bucket. A copy that
+    fails is tried again at night, up to MediaItem.MAX_COPY_ATTEMPTS times.
+    """
+
+    def __init__(self, files: FileSource, store: MediaStore, zone: ZoneInfo) -> None:
+        self._files = files
+        self._store = store
+        # Folders and file names in the bucket follow the family's own calendar.
+        self._zone = zone
+
+    @property
+    def capabilities(self) -> tuple[str, ...]:
+        return (
+            "keep every photo and video sent to the chat, for good, in private storage; it cannot show them again yet",
+        )
+
+    def keep(self, message: IncomingMessage, saved: ChatMessage) -> None:
+        """Keeps the photo or video in a message the collector saved. Anything else is left alone."""
+        file = message.file
+        kind = file.media_kind if file is not None else None
+        if file is None or kind is None:
+            return
+        item = MediaItem.objects.filter(chat_id=saved.chat_id, message_id=saved.message_id).first()
+        if item is None:
+            item = MediaItem(chat_id=saved.chat_id, message_id=saved.message_id, sent_at=saved.sent_at)
+        elif item.telegram_file_id != file.file_id:
+            # An edit that swapped the file: the new one needs its own copy, under the same key.
+            item.storage_key, item.copy_attempts = "", 0
+        item.kind = kind.value
+        item.author = saved.author
+        item.caption = message.text
+        item.description = saved.file_text
+        item.telegram_file_id = file.file_id
+        item.media_type = file.media_type
+        item.size_bytes = file.size_bytes
+        item.save()
+        if not item.storage_key:
+            self._copy(item)
+
+    def copy_missing(self) -> int:
+        """Tries again the copies that failed (the store or Telegram was down). Returns how many it made."""
+        copied = 0
+        for item in MediaItem.objects.waiting_for_copy(MAX_DOWNLOAD_BYTES):
+            copied += self._copy(item)
+        return copied
+
+    def _copy(self, item: MediaItem) -> bool:
+        if item.size_bytes is not None and item.size_bytes > MAX_DOWNLOAD_BYTES:
+            logger.info("Kept %s without a copy: %d bytes is more than a bot may download", item, item.size_bytes)
+            return False
+        key = storage_key(item.message_id, item.sent_at, item.media_type, self._zone)
+        try:
+            self._store.put(key, self._files.download(item.telegram_file_id), item.media_type)
+        except (DownloadFailed, StoreFailed) as error:
+            logger.warning("No copy of %s yet: %s", item, error)
+            item.copy_attempts += 1
+            item.save(update_fields=("copy_attempts", "updated_at"))
+            return False
+        item.storage_key = key
+        item.save(update_fields=("storage_key", "updated_at"))
+        return True
+
+
+def erase_media(item: MediaItem, store: MediaStore) -> None:
+    """Deletes a kept photo or video for good: its copy first, so a failed delete never leaves a copy nobody can
+    find. Raises StoreFailed and keeps the row when the copy could not be deleted."""
+    if item.storage_key:
+        store.delete(item.storage_key)
+    item.delete()

@@ -19,12 +19,14 @@ from family_bot.services import (
     ConfirmationWriter,
     FileReader,
     JokeTeller,
+    MediaKeeper,
     MessageCollector,
     MorningBrief,
     ReminderSender,
     WhatsNew,
     delete_expired_messages,
 )
+from family_bot.storage.spaces import SpacesMediaStore
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +40,8 @@ REMIND_EVERY = timedelta(seconds=30)
 
 
 class FamilyBot:
-    """Wires Telegram to the services: messages to the collector (and the assistant when addressed to the bot),
-    timed jobs to the analyzer, jokes, reminders and cleanup.
+    """Wires Telegram to the services: messages to the collector (and the assistant when addressed to the bot) and
+    the media keeper, timed jobs to the analyzer, jokes, reminders and cleanup.
     """
 
     def __init__(self, config: BotConfig) -> None:
@@ -47,6 +49,7 @@ class FamilyBot:
         # Set in build(): they use the application's bot.
         self._collector: MessageCollector
         self._assistant: Assistant
+        self._keeper: MediaKeeper
 
     def build(self) -> Application:
         application = Application.builder().token(self._config.telegram_bot_token).build()
@@ -54,6 +57,9 @@ class FamilyBot:
         messenger = TelegramMessenger(application.bot)
         files = FileReader(router=router, files=messenger, zone=self._config.timezone)
         self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, file_reader=files)
+        self._keeper = MediaKeeper(
+            files=messenger, store=SpacesMediaStore(self._config.media_storage), zone=self._config.timezone
+        )
         confirmations = ConfirmationWriter(
             router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -80,7 +86,7 @@ class FamilyBot:
             brief=brief,
         )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
-        features = (analyzer, jokes, reminders, brief, files)
+        features = (analyzer, jokes, reminders, brief, files, self._keeper)
         self._assistant = Assistant(
             router=router,
             messenger=messenger,
@@ -106,6 +112,7 @@ class FamilyBot:
                 | filters.Document.FileExtension("ics")
                 | filters.VOICE
                 | filters.VIDEO_NOTE
+                | filters.VIDEO
                 | filters.CONTACT
                 | filters.LOCATION
                 | filters.VENUE,
@@ -157,6 +164,8 @@ class FamilyBot:
         logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
         if incoming.wants_answer or incoming.calls_by_voice(saved.file_text, self._config.call_names):
             await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
+        # After the answer: an upload takes a moment, and someone may be waiting for the reply.
+        await call_sync(self._keeper.keep, incoming, saved)
 
     async def _beat(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         heartbeat.beat()
@@ -164,3 +173,5 @@ class FamilyBot:
     async def _cleanup(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         deleted = await call_sync(delete_expired_messages, timezone.now())
         logger.info("Deleted %d expired messages", deleted)
+        copied = await call_sync(self._keeper.copy_missing)
+        logger.info("Copied %d kept photos and videos that failed before", copied)

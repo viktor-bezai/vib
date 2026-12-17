@@ -10,8 +10,10 @@ from telegram import (
     MessageOriginChat,
     MessageOriginHiddenUser,
     MessageOriginUser,
+    PhotoSize,
     User,
     Venue,
+    Video,
 )
 from telegram.constants import ChatType
 
@@ -21,6 +23,7 @@ from family_bot.domain.files import (
     CALENDAR_MEDIA_TYPE,
     READABLE_MEDIA_TYPES,
     RECORDING_MEDIA_TYPES,
+    VIDEO_MEDIA_TYPE,
     VIDEO_NOTE_MEDIA_TYPE,
 )
 
@@ -102,8 +105,9 @@ def _signed(chat_title: str | None, signature: str | None) -> str:
 def _file(message: Message) -> IncomingFile | None:
     if message.photo:
         # Telegram sends each photo in several sizes, smallest first.
-        largest = message.photo[-1]
-        return IncomingFile(file_id=largest.file_id, media_type="image/jpeg", size_bytes=largest.file_size)
+        return _picture(message.photo[-1])
+    if message.video is not None:
+        return _video(message.video)
     document = message.document
     if document is not None:
         media_type = _document_type(document.mime_type, document.file_name)
@@ -121,6 +125,22 @@ def _file(message: Message) -> IncomingFile | None:
             note.file_id, VIDEO_NOTE_MEDIA_TYPE, note.file_size, duration_seconds=_seconds(note.duration)
         )
     return None
+
+
+def _picture(size: PhotoSize) -> IncomingFile:
+    # Telegram sends photos and video previews as JPEG.
+    return IncomingFile(file_id=size.file_id, media_type="image/jpeg", size_bytes=size.file_size)
+
+
+def _video(video: Video) -> IncomingFile:
+    return IncomingFile(
+        file_id=video.file_id,
+        media_type=video.mime_type or VIDEO_MEDIA_TYPE,
+        size_bytes=video.file_size,
+        duration_seconds=_seconds(video.duration),
+        is_video=True,
+        preview=_picture(video.thumbnail) if video.thumbnail is not None else None,
+    )
 
 
 def _document_type(mime_type: str | None, file_name: str | None) -> str | None:

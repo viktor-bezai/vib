@@ -360,7 +360,11 @@ Telegram group --long polling--> vib-bot container (one process)
     The row keeps the bucket key, `file_id`, date, sender and AI description.
   - **Bucket rules:** never public, opened only by short signed links. Its own access key, limited
     to this bucket, so an EnvolPrep key cannot read family photos. Code talks to a `MediaStore`
-    Protocol with one Spaces adapter (boto3); the SDK stays in the adapter.
+    Protocol with one Spaces adapter (boto3); the SDK stays in the adapter. Files are named
+    `2026/12/2026-12-11_13-00_<message id>.jpg` in the family's time, so they sort like an album.
+  - **Split** (Viktor, 2026-12-17): 1) keep every photo and video, with the admin (built, PR
+    "photo memories: keep"); 2) "@бот покажи фото ..." sends matching ones; 3) "On this day" in
+    the brief; 4) a photo that fits the moment.
   - **Telegram limits:** a bot downloads files only up to 20 MB, so a longer video keeps only its
     `file_id` and preview frame (a self-hosted Bot API server lifts this to 2 GB; only if needed).
     Photos arrive compressed (about 2560 px); the original only when sent "as a file".
@@ -421,10 +425,14 @@ family_bot/
 +   assistant.py          Assistant: instant answers to messages addressed to the bot
 +   reminders.py          ReminderSender: due check, send once, AI wording, next repeat
 +   brief.py              MorningBrief: books and writes the brief from the family's memories
++   media_keeper.py       MediaKeeper: keeps every photo and video, copied to the private bucket
   messaging/
 +   ports.py              Messenger Protocol: send, react (mention comes with reminders)
 +   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,
                           TelegramMessenger, call_sync (sync services with a fresh DB connection)
++ storage/
++   ports.py              MediaStore Protocol: put, delete, short signed links
++   spaces.py             the DigitalOcean Spaces adapter, the only file that imports boto3
 + config.py          BotConfig: settings read and checked once (AI routes live in settings)
 + management/commands/run_family_bot.py   starts long polling
 ```

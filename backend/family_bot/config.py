@@ -14,6 +14,7 @@ from family_bot.domain.call_names import normalize_name
 from family_bot.domain.jokes import JokePolicy
 
 _REQUIRED_SECRETS = ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "FAMILY_CHAT_ID")
+_STORAGE_SECRETS = ("SPACES_ACCESS_KEY_ID", "SPACES_SECRET_ACCESS_KEY")
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,16 @@ class Route:
     model_id: str
     effort: str
     monthly_budget_usd: Decimal
+
+
+@dataclass(frozen=True)
+class MediaStorage:
+    """The private Spaces bucket for kept photos and videos, and a key that may use only that bucket."""
+
+    bucket: str
+    region: str
+    access_key_id: str
+    secret_access_key: str
 
 
 @dataclass(frozen=True)
@@ -37,6 +48,7 @@ class BotConfig:
     call_names: frozenset[str]
     # What test runs may spend in a month, apart from the bot's own budgets.
     eval_budget_usd: Decimal
+    media_storage: MediaStorage
 
     @classmethod
     def from_settings(cls) -> "BotConfig":
@@ -51,8 +63,9 @@ class BotConfig:
         jokes = _jokes(settings.FAMILY_BOT_JOKES, problems)
         call_names = _call_names(settings.FAMILY_BOT_CALL_NAMES, problems)
         eval_budget = _budget(settings.FAMILY_BOT_EVAL_BUDGET_USD, "FAMILY_BOT_EVAL_BUDGET_USD", problems)
+        storage = _media_storage(problems)
         if problems:
-            local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN and DEV_FAMILY_CHAT_ID)"
+            local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN, DEV_FAMILY_CHAT_ID and DEV_SPACES_*)"
             hint = local if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY else ""
             raise ImproperlyConfigured("Family bot config: " + "; ".join(problems) + hint)
         return cls(
@@ -65,6 +78,7 @@ class BotConfig:
             jokes=jokes,
             call_names=call_names,
             eval_budget_usd=eval_budget,
+            media_storage=storage,
         )
 
 
@@ -77,7 +91,26 @@ def family_timezone() -> ZoneInfo:
     return zone
 
 
+def media_storage() -> MediaStorage:
+    """The bucket alone, for code that runs without the bot's secrets, like the admin."""
+    problems: list[str] = []
+    storage = _media_storage(problems)
+    if problems:
+        raise ImproperlyConfigured("; ".join(problems))
+    return storage
+
+
 # Each reader returns a usable value or adds to `problems`, so one start reports every mistake.
+
+
+def _media_storage(problems: list[str]) -> MediaStorage:
+    problems.extend(f"{name} is not set" for name in _STORAGE_SECRETS if not getattr(settings, name))
+    return MediaStorage(
+        bucket=settings.FAMILY_MEDIA_BUCKET,
+        region=settings.FAMILY_MEDIA_REGION,
+        access_key_id=settings.SPACES_ACCESS_KEY_ID,
+        secret_access_key=settings.SPACES_SECRET_ACCESS_KEY,
+    )
 
 
 def _chat_id(raw: str, problems: list[str]) -> int:

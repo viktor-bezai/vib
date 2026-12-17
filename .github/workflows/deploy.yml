@@ -236,6 +236,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           FAMILY_CHAT_ID: ${{ secrets.FAMILY_CHAT_ID }}
+          SPACES_ACCESS_KEY_ID: ${{ secrets.SPACES_ACCESS_KEY_ID }}
+          SPACES_SECRET_ACCESS_KEY: ${{ secrets.SPACES_SECRET_ACCESS_KEY }}
         run: bash scripts/deploy/remote.sh
 
   # Keeps the 10 newest versions of each image in GHCR. The server keeps the last three releases

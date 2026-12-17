@@ -64,6 +64,7 @@ _FILE_NAMES = {
     # The author's own words, said instead of typed.
     FileKind.VOICE: "a voice message",
     FileKind.CALENDAR: "a calendar invite",
+    FileKind.VIDEO: "a video",
 }
 
 
@@ -76,6 +77,8 @@ def _file(message: ChatMessage) -> str:
         return f"\n({name} that you could not read)"
     if message.file_kind == FileKind.VOICE:
         return f"\n({name}; what they said:\n{message.file_text}\n)"
+    if message.file_kind == FileKind.VIDEO:
+        return f"\n({name}; what its preview frame shows:\n{message.file_text}\n)"
     return f"\n({name}; what is in it:\n{message.file_text}\n)"
 
 
