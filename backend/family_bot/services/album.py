@@ -1,5 +1,6 @@
 import logging
 import operator
+import re
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from functools import reduce
@@ -29,6 +30,11 @@ MAX_NOTE_LENGTH = 300
 MAX_CAPTION_LENGTH = 1000
 # Photos from this day the brief may choose from; a busy day long ago still makes a short list.
 MAX_FROM_THIS_DAY = 10
+# Photos a joke may choose from: a few strong matches, not a gallery.
+MAX_FITTING = 5
+# Words shorter than this are mostly "это", "как", "ну": they would match half the album.
+_MIN_WORD_LENGTH = 4
+_MAX_WORDS = 40
 # Stems Russian words, so "выпускной" finds "на выпускном".
 _LANGUAGE = "russian"
 
@@ -131,6 +137,25 @@ class Album:
         )
         return [ThisDay(days[item.sent_at.astimezone(self._zone).date()], item) for item in items]
 
+    def fitting(self, texts: Sequence[str], sent_before: datetime, leave_out: set[int]) -> list[MediaItem]:
+        """Kept photos and videos that match what is said, best first; a joke may bring one up. `sent_before` keeps
+        out the ones still fresh in the chat, `leave_out` the ones already brought up."""
+        words = {
+            word
+            for text in texts
+            for word in re.findall(r"\w+", text.casefold())
+            if len(word) >= _MIN_WORD_LENGTH and not word.isdigit()
+        }
+        if not words:
+            return []
+        items = (
+            MediaItem.objects.filter(chat_id=self._chat_id, sent_at__lt=sent_before)
+            .exclude(kind=MediaKind.ROUND_VIDEO)
+            .exclude(pk__in=leave_out)
+            .select_related("author")
+        )
+        return list(self._matching(items, sorted(words)[:_MAX_WORDS])[:MAX_FITTING])
+
     def kept(self, message_id: int) -> MediaItem | None:
         """The photo or video a message holds, if one was kept."""
         return MediaItem.objects.filter(chat_id=self._chat_id, message_id=message_id).select_related("author").first()
@@ -161,15 +186,16 @@ class Album:
             return False
         return True
 
-    def share(self, item: MediaItem, caption: str, reply_to: int | None = None) -> bool:
-        """Sends a copy of one kept photo with a line under it: the bot brings it up itself, so it shows in full."""
+    def share(self, item: MediaItem, caption: str, reply_to: int | None = None) -> int | None:
+        """Sends a copy of one kept photo with a line under it: the bot brings it up itself, so it shows in full.
+        Returns the new message's id, or None when it could not be sent."""
         media = OutgoingMedia(item.telegram_file_id, MediaKind(item.kind), caption=caption[:MAX_CAPTION_LENGTH] or None)
         try:
-            self._messenger.send_media(self._chat_id, [media], reply_to=reply_to)
+            sent = self._messenger.send_media(self._chat_id, [media], reply_to=reply_to)
         except DeliveryFailed as error:
             logger.warning("Could not share kept media of message %s: %s", item.message_id, error)
-            return False
-        return True
+            return None
+        return sent[0] if sent else None
 
     def point(self, text: str, items: Sequence[MediaItem], reply_to: int | None = None) -> int | None:
         """Sends `text` pointing to where the photos are in the chat, so nothing is sent twice. Those it cannot

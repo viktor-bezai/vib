@@ -83,8 +83,9 @@ class RecordingMessenger:
     def react(self, chat_id: int, message_id: int, emoji: str) -> None:
         pass
 
-    def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> None:
+    def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> list[int]:
         self.media.extend(item.file_id for item in media)
+        return [2_000_000 + len(self.media) + i for i in range(len(media))]
 
     def point(self, chat_id: int, text: str, targets: list[PointTarget], reply_to: int | None = None) -> Pointed:
         # Seeded photos have their message ids as file ids "file_<id>"; every one is still in the chat.

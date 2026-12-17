@@ -204,7 +204,8 @@ class _RecordingBot:
             self.texts.append(kwargs.get("text") or "")
             reply = kwargs.get("reply_parameters")
             replied = reply is not None and reply.message_id not in self.deleted
-            return SimpleNamespace(message_id=900, reply_to_message=object() if replied else None)
+            sent = SimpleNamespace(message_id=900, reply_to_message=object() if replied else None)
+            return [sent] * len(media) if media else sent
 
         return call
 

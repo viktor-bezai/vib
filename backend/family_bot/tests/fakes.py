@@ -81,8 +81,9 @@ class FakeMessenger:
     def react(self, chat_id: int, message_id: int, emoji: str) -> None:
         self.reactions.append((chat_id, message_id, emoji))
 
-    def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> None:
+    def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> list[int]:
         self.media.append((chat_id, list(media), reply_to))
+        return [700 + len(self.media) * 10 + i for i in range(len(media))]
 
     def point(self, chat_id: int, text: str, targets: list[PointTarget], reply_to: int | None = None) -> Pointed:
         ids = [target.message_id for target in targets]

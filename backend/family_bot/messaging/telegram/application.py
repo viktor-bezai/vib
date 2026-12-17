@@ -70,19 +70,20 @@ class FamilyBot:
             zone=self._config.timezone,
             confirmations=confirmations,
         )
-        jokes = JokeTeller(
-            router=router,
-            messenger=messenger,
-            family_chat_id=self._config.family_chat_id,
-            zone=self._config.timezone,
-            policy=self._config.jokes,
-        )
         album = Album(
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
             store=store,
             owner_user_id=self._config.owner_user_id,
+        )
+        jokes = JokeTeller(
+            router=router,
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+            policy=self._config.jokes,
+            album=album,
         )
         brief = MorningBrief(
             router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone, album=album

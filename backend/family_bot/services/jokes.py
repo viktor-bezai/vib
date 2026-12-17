@@ -11,7 +11,8 @@ from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.jokes import JokeAnswer, JokePolicy
 from family_bot.messaging.ports import DeliveryFailed, Messenger
-from family_bot.models import ChatMessage, Joke
+from family_bot.models import ChatMessage, Joke, MediaItem
+from family_bot.services.album import Album
 from family_bot.services.chat_lines import local_time, message_line, section
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
@@ -42,19 +43,24 @@ class JokeTeller:
         zone: ZoneInfo,
         policy: JokePolicy,
         memory_context: MemoryContext | None = None,
+        album: Album | None = None,
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
+        """With an `album`, a joke may come with an old kept photo that fits the conversation."""
         self._router = router
         self._messenger = messenger
         self._chat_id = family_chat_id
         self._zone = zone
         self._policy = policy
         self._memory_context = memory_context or AllMemories()
+        self._album = album
         self._clock = clock
 
     @property
     def capabilities(self) -> tuple[str, ...]:
-        return ("joke in the chat now and then, when the moment is right",)
+        joke = ("joke in the chat now and then, when the moment is right",)
+        photo = ("now and then, with a joke, bring up an old kept photo or video that fits the conversation",)
+        return joke + photo if self._album is not None else joke
 
     def consider(self, burst: Sequence[ChatMessage]) -> Joke | None:
         """Sends a joke about this burst if the limits allow one and the model finds the moment. Returns it."""
@@ -66,9 +72,10 @@ class JokeTeller:
         if not self._policy.allows(authors, [joke.sent_at for joke in week_of_jokes], now, self._zone):
             return None
 
+        fitting = self._fitting(burst, week_of_jokes, now)
         request = StructuredRequest(
             system=with_voice(_PROMPT),
-            user=self._render(burst, week_of_jokes, now),
+            user=self._render(burst, week_of_jokes, fitting, now),
             schema=JokeAnswer,
             max_tokens=_MAX_TOKENS,
         )
@@ -77,9 +84,18 @@ class JokeTeller:
         except AIError as error:
             logger.warning("No joke, the AI call failed: %s", type(error).__name__)
             return None
-        return self._send(answer, burst, now)
+        return self._send(answer, burst, fitting, now)
 
-    def _send(self, answer: JokeAnswer, burst: Sequence[ChatMessage], now: datetime) -> Joke | None:
+    def _fitting(self, burst: Sequence[ChatMessage], jokes: Sequence[Joke], now: datetime) -> list[MediaItem]:
+        if self._album is None:
+            return []
+        # Photos of this week are still in the chat everyone just saw: no memory yet.
+        brought_up = {joke.media_id for joke in jokes if joke.media_id is not None}
+        return self._album.fitting([message.text for message in burst], now - RAW_MESSAGE_RETENTION, brought_up)
+
+    def _send(
+        self, answer: JokeAnswer, burst: Sequence[ChatMessage], fitting: Sequence[MediaItem], now: datetime
+    ) -> Joke | None:
         text = (answer.joke or "").strip()
         if not text:
             return None
@@ -87,11 +103,18 @@ class JokeTeller:
             # A joke must answer a message of this burst; anything else is a broken answer, not a joke.
             logger.warning("Joke dropped: too long or not a reply to this burst")
             return None
-        try:
-            sent_message_id = self._messenger.send(self._chat_id, text, reply_to=answer.reply_to)
-        except DeliveryFailed as error:
-            logger.warning("Could not send the joke: %s", error)
-            return None
+        # Only one it was shown: a made-up id brings up nothing, and the joke goes alone.
+        photo = next((item for item in fitting if item.pk == answer.photo), None)
+        if photo is not None and self._album is not None:
+            sent_message_id = self._album.share(photo, text, reply_to=answer.reply_to)
+            if sent_message_id is None:
+                return None
+        else:
+            try:
+                sent_message_id = self._messenger.send(self._chat_id, text, reply_to=answer.reply_to)
+            except DeliveryFailed as error:
+                logger.warning("Could not send the joke: %s", error)
+                return None
         logger.info("Joke sent as a reply to message %s", answer.reply_to)
         try:
             return Joke.objects.create(
@@ -100,13 +123,16 @@ class JokeTeller:
                 reply_to_message_id=answer.reply_to,
                 sent_message_id=sent_message_id,
                 sent_at=now,
+                media=photo,
             )
         except DatabaseError:
             # The joke is out, but the limits will not see it: loud, so it is noticed in the logs.
             logger.exception("Joke sent but not saved; the joke limits miss it")
             return None
 
-    def _render(self, burst: Sequence[ChatMessage], jokes: Sequence[Joke], now: datetime) -> str:
+    def _render(
+        self, burst: Sequence[ChatMessage], jokes: Sequence[Joke], fitting: Sequence[MediaItem], now: datetime
+    ) -> str:
         burst_ids = [message.pk for message in burst]
         earlier = (
             ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=burst[0].sent_at)
@@ -115,11 +141,12 @@ class JokeTeller:
             .order_by("-sent_at", "-message_id")[: max(RECENT_MESSAGES - len(burst), 0)]
         )
         zone = self._zone
-        return "\n\n".join(
-            [
-                *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
-                section("Your jokes this week", [f"- {local_time(j.sent_at, zone)}: {j.text}" for j in jokes]),
-                section("Recent chat", [message_line(message, zone) for message in reversed(earlier)]),
-                section("New messages", [message_line(message, zone, with_id=True) for message in burst]),
-            ]
-        )
+        sections = [
+            *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
+            section("Your jokes this week", [f"- {local_time(j.sent_at, zone)}: {j.text}" for j in jokes]),
+            section("Recent chat", [message_line(message, zone) for message in reversed(earlier)]),
+            section("New messages", [message_line(message, zone, with_id=True) for message in burst]),
+        ]
+        if fitting and self._album is not None:
+            sections.append(section("Kept photos that may fit", self._album.lines(fitting)))
+        return "\n\n".join(sections)

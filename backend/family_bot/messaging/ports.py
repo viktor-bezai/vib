@@ -46,8 +46,8 @@ class Messenger(Protocol):
 
     def react(self, chat_id: int, message_id: int, emoji: str) -> None: ...
 
-    def send_media(self, chat_id: int, media: Sequence[OutgoingMedia], reply_to: int | None = None) -> None:
-        """Sends kept photos and videos again, as albums where the messenger allows."""
+    def send_media(self, chat_id: int, media: Sequence[OutgoingMedia], reply_to: int | None = None) -> list[int]:
+        """Sends kept photos and videos again, as albums where the messenger allows. Returns the new messages' ids."""
         ...
 
     def point(self, chat_id: int, text: str, targets: Sequence[PointTarget], reply_to: int | None = None) -> Pointed:
