@@ -162,10 +162,13 @@ class FamilyBot:
         if saved is None:
             return
         logger.info("Saved message %s/%s", incoming.chat_id, incoming.message_id)
-        if incoming.wants_answer or incoming.calls_by_voice(saved.file_text, self._config.call_names):
-            await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
-        # After the answer: an upload takes a moment, and someone may be waiting for the reply.
-        await call_sync(self._keeper.keep, incoming, saved)
+        try:
+            if incoming.wants_answer or incoming.calls_by_voice(saved.file_text, self._config.call_names):
+                await call_sync(self._assistant.answer, saved, incoming.replying_to_text)
+        finally:
+            # After the answer, as an upload takes a moment and someone may be waiting; but always, as a photo is
+            # kept for good and must not depend on a reply.
+            await call_sync(self._keeper.keep, incoming, saved)
 
     async def _beat(self, context: ContextTypes.DEFAULT_TYPE) -> None:
         heartbeat.beat()

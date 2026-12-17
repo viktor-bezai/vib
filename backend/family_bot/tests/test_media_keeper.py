@@ -2,6 +2,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 
 from family_bot.ai.ports import Task, TokenUsage
@@ -84,6 +86,15 @@ class MediaKeeperTests(TestCase):
         self.assertEqual(self.keeper.copy_missing(), 1)
         self.assertEqual(MediaItem.objects.get().storage_key, "2026/12/2026-12-11_13-00_7.jpg")
 
+    def test_a_night_run_stops_at_the_first_failure_so_a_down_store_cannot_hold_the_bot(self) -> None:
+        self.store.down = True
+        self._send(PHOTO)
+        self._send(PHOTO, message_id=8)
+
+        self.assertEqual(self.keeper.copy_missing(), 0)
+        attempts = list(MediaItem.objects.order_by("message_id").values_list("copy_attempts", flat=True))
+        self.assertEqual(attempts, [2, 1])
+
     def test_a_caption_edit_updates_the_caption_without_copying_again(self) -> None:
         self._send(PHOTO)
         self._send(PHOTO, caption="море, день третий", edited_at=SENT)
@@ -104,3 +115,19 @@ class MediaKeeperTests(TestCase):
         erase_media(item, self.store)
         self.assertFalse(MediaItem.objects.exists())
         self.assertEqual(self.store.files, {})
+
+
+class MediaAdminTests(TestCase):
+    def test_staff_who_may_only_look_cannot_delete_for_good(self) -> None:
+        viewer = get_user_model().objects.create_user(email="viewer@example.com", password=None, is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_mediaitem"))
+        self.client.force_login(viewer)
+        # Django shows the actions only when the list has rows.
+        MediaItem.objects.create(
+            chat_id=FAMILY_CHAT, message_id=7, kind="photo", sent_at=SENT, telegram_file_id="p", media_type="image/jpeg"
+        )
+
+        page = self.client.get("/admin/family_bot/mediaitem/")
+
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "delete_for_good")

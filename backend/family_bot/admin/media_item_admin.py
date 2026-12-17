@@ -2,6 +2,7 @@ from datetime import timedelta
 from functools import cached_property
 
 from django.contrib import admin, messages
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.utils.html import format_html
@@ -32,9 +33,13 @@ class MediaItemAdmin(admin.ModelAdmin):
     actions = ("delete_for_good",)
 
     @cached_property
-    def _store(self) -> MediaStore:
-        # One client for the admin's life: building one for every row of a list is slow.
-        return SpacesMediaStore(media_storage())
+    def _store(self) -> MediaStore | None:
+        """One client for the admin's life: building one for every row of a list is slow. None without the keys,
+        so the rows still show (a laptop with no DEV_SPACES_* keys)."""
+        try:
+            return SpacesMediaStore(media_storage())
+        except ImproperlyConfigured:
+            return None
 
     @admin.display(description="")
     def thumbnail(self, item: MediaItem) -> str:
@@ -47,6 +52,8 @@ class MediaItemAdmin(admin.ModelAdmin):
     def _show(self, item: MediaItem, height: int) -> str:
         if not item.storage_key:
             return "No copy yet"
+        if self._store is None:
+            return "Storage is not set up"
         url = self._store.link(item.storage_key, LINK_LIFETIME)
         # no-referrer: the bucket's host never learns the admin's address.
         if item.kind == MediaKind.PHOTO:
@@ -63,8 +70,11 @@ class MediaItemAdmin(admin.ModelAdmin):
             height,
         )
 
-    @admin.action(description="Delete for good (with the copy in the bucket)")
+    @admin.action(description="Delete for good (with the copy in the bucket)", permissions=["delete_for_good"])
     def delete_for_good(self, request: HttpRequest, queryset: QuerySet) -> None:
+        if self._store is None:
+            self.message_user(request, "Storage is not set up, so nothing was deleted.", messages.ERROR)
+            return
         erased, failed = 0, 0
         for item in queryset:
             try:
@@ -77,6 +87,10 @@ class MediaItemAdmin(admin.ModelAdmin):
             self.message_user(
                 request, f"{failed} kept: the bucket did not delete their copies. Try again.", messages.ERROR
             )
+
+    def has_delete_for_good_permission(self, request: HttpRequest) -> bool:
+        # It cannot be undone, so only Viktor and Marina (superusers), never staff who may only look.
+        return request.user.is_superuser
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False

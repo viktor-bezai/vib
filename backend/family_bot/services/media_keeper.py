@@ -9,9 +9,6 @@ from family_bot.storage.ports import MediaStore, StoreFailed
 
 logger = logging.getLogger(__name__)
 
-# The most a bot may download from Telegram. A bigger video keeps only its Telegram id.
-MAX_DOWNLOAD_BYTES = 20_000_000
-
 
 class MediaKeeper:
     """Use case: keeps every photo and video sent to the family chat, for good (docs/PLAN.md 1.6).
@@ -56,14 +53,19 @@ class MediaKeeper:
             self._copy(item)
 
     def copy_missing(self) -> int:
-        """Tries again the copies that failed (the store or Telegram was down). Returns how many it made."""
+        """Tries again the copies that failed (the store or Telegram was down). Returns how many it made.
+
+        Stops at the first failure: the store is most likely still down, and waiting on it would hold the bot.
+        """
         copied = 0
-        for item in MediaItem.objects.waiting_for_copy(MAX_DOWNLOAD_BYTES):
-            copied += self._copy(item)
+        for item in MediaItem.objects.waiting_for_copy():
+            if not self._copy(item):
+                break
+            copied += 1
         return copied
 
     def _copy(self, item: MediaItem) -> bool:
-        if item.size_bytes is not None and item.size_bytes > MAX_DOWNLOAD_BYTES:
+        if not item.can_be_copied:
             logger.info("Kept %s without a copy: %d bytes is more than a bot may download", item, item.size_bytes)
             return False
         key = storage_key(item.message_id, item.sent_at, item.media_type, self._zone)

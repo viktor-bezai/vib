@@ -21,8 +21,14 @@ class SpacesMediaStore:
             endpoint_url=f"https://{storage.region}.digitaloceanspaces.com",
             aws_access_key_id=storage.access_key_id,
             aws_secret_access_key=storage.secret_access_key,
-            # A video takes a while to upload, but a dead connection must not hold the bot for minutes.
-            config=Config(signature_version="s3v4", connect_timeout=10, read_timeout=60, retries={"mode": "standard"}),
+            # The bot waits on each call, so a store that is down must fail fast; the nightly job tries again.
+            # A 20 MB video still has a minute to upload.
+            config=Config(
+                signature_version="s3v4",
+                connect_timeout=5,
+                read_timeout=60,
+                retries={"mode": "standard", "max_attempts": 2},
+            ),
         )
 
     def put(self, key: str, data: bytes, media_type: str) -> None:

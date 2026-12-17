@@ -12,6 +12,8 @@ class MediaItem(models.Model):
     """
 
     MAX_COPY_ATTEMPTS = 3
+    # The most a bot may download from Telegram. A bigger video keeps only its Telegram id.
+    MAX_DOWNLOAD_BYTES = 20_000_000
 
     chat_id = models.BigIntegerField()
     message_id = models.BigIntegerField()
@@ -38,6 +40,10 @@ class MediaItem(models.Model):
             models.UniqueConstraint(fields=("chat_id", "message_id"), name="media_item_unique_in_chat"),
         ]
         indexes = [models.Index(fields=("sent_at",), name="media_item_sent_at_idx")]
+
+    @property
+    def can_be_copied(self) -> bool:
+        return self.size_bytes is None or self.size_bytes <= self.MAX_DOWNLOAD_BYTES
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} {self.chat_id}/{self.message_id}"
