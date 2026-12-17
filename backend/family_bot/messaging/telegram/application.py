@@ -58,9 +58,8 @@ class FamilyBot:
         messenger = TelegramMessenger(application.bot)
         files = FileReader(router=router, files=messenger, zone=self._config.timezone)
         self._collector = MessageCollector(family_chat_id=self._config.family_chat_id, file_reader=files)
-        self._keeper = MediaKeeper(
-            files=messenger, store=SpacesMediaStore(self._config.media_storage), zone=self._config.timezone
-        )
+        store = SpacesMediaStore(self._config.media_storage)
+        self._keeper = MediaKeeper(files=messenger, store=store, zone=self._config.timezone)
         confirmations = ConfirmationWriter(
             router=router, family_chat_id=self._config.family_chat_id, zone=self._config.timezone
         )
@@ -86,7 +85,13 @@ class FamilyBot:
             zone=self._config.timezone,
             brief=brief,
         )
-        album = Album(messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone)
+        album = Album(
+            messenger=messenger,
+            family_chat_id=self._config.family_chat_id,
+            zone=self._config.timezone,
+            store=store,
+            owner_user_id=self._config.owner_user_id,
+        )
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
         features = (analyzer, jokes, reminders, brief, files, self._keeper, album)
         self._assistant = Assistant(

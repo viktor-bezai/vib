@@ -11,8 +11,10 @@ from django.db.models import F, QuerySet
 from family_bot.domain.answers import MediaSearch
 from family_bot.domain.media import MediaKind
 from family_bot.messaging.ports import DeliveryFailed, Messenger, OutgoingMedia, PointTarget
-from family_bot.models import MediaItem
+from family_bot.models import FamilyMember, MediaItem
 from family_bot.services.chat_lines import local_time
+from family_bot.services.media_keeper import erase_media
+from family_bot.storage.ports import MediaStore
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +33,21 @@ class Album:
     family adds to them (docs/PLAN.md 1.6). MediaKeeper keeps them; this brings them back.
     """
 
-    def __init__(self, messenger: Messenger, family_chat_id: int, zone: ZoneInfo) -> None:
+    def __init__(
+        self,
+        messenger: Messenger,
+        family_chat_id: int,
+        zone: ZoneInfo,
+        store: MediaStore | None = None,
+        owner_user_id: int | None = None,
+    ) -> None:
+        """`owner_user_id` is the one person who may delete a kept photo; with no `store` or owner, no one may."""
         self._messenger = messenger
         self._chat_id = family_chat_id
         # Days in a search are the family's days.
         self._zone = zone
+        self._store = store
+        self._owner_user_id = owner_user_id if store is not None else None
 
     @property
     def capabilities(self) -> tuple[str, ...]:
@@ -44,7 +56,36 @@ class Album:
             "and show where they are in the chat, or send copies when asked",
             "save a note on a kept photo or video when someone replies to it and tells you who is in it, where or "
             "what it was, so it is found by that later",
+            *(
+                (
+                    "delete a kept photo or video for good, from storage, when the one person allowed replies to it "
+                    "and asks; the message in the chat stays, it is theirs to delete",
+                )
+                if self._owner_user_id is not None
+                else ()
+            ),
         )
+
+    def deleting_rule(self, asker_id: int | None) -> str:
+        """Who may delete kept photos, as the answer must know it before it promises anything."""
+        if self._owner_user_id is None:
+            return "No one may delete kept photos through you."
+        if asker_id is not None and asker_id == self._owner_user_id:
+            return "The asker may delete it."
+        owner = FamilyMember.objects.filter(telegram_user_id=self._owner_user_id).first()
+        return f"Only {owner.display_name if owner else 'the bot owner'} may delete it; the asker may not."
+
+    def erase(self, item: MediaItem, asker_id: int | None) -> bool:
+        """Deletes a kept photo for good, its copy in the bucket first, when the asker (a Telegram user id, as
+        Telegram gave it) is the one allowed.
+
+        Raises StoreFailed when the bucket refuses; then the row stays, so nothing is half deleted.
+        """
+        if self._store is None or asker_id is None or asker_id != self._owner_user_id:
+            return False
+        erase_media(item, self._store)
+        logger.info("Erased kept media of message %s, as its owner asked", item.message_id)
+        return True
 
     def find(self, search: MediaSearch) -> list[MediaItem]:
         """The best matches, best first; by date alone, the newest first."""

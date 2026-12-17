@@ -29,6 +29,8 @@ CSRF_COOKIE_SECURE = False
 TELEGRAM_BOT_TOKEN = os.getenv("DEV_TELEGRAM_BOT_TOKEN", "")
 FAMILY_CHAT_ID = os.getenv("DEV_FAMILY_CHAT_ID", "")
 FAMILY_BOT_PRIVATE_CHAT_ONLY = True
+# The dev chat is the private chat with Viktor, so its id is his user id.
+FAMILY_BOT_OWNER_ID = FAMILY_CHAT_ID
 # Its own bucket and a key limited to it, so a local test never touches the family's photos.
 FAMILY_MEDIA_BUCKET = "vib-family-media-dev"
 SPACES_ACCESS_KEY_ID = os.getenv("DEV_SPACES_ACCESS_KEY_ID", "")

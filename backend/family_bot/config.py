@@ -49,6 +49,8 @@ class BotConfig:
     # What test runs may spend in a month, apart from the bot's own budgets.
     eval_budget_usd: Decimal
     media_storage: MediaStorage
+    # The one person who may delete kept photos in the chat; None when it is not set, and then no one may.
+    owner_user_id: int | None
 
     @classmethod
     def from_settings(cls) -> "BotConfig":
@@ -64,6 +66,7 @@ class BotConfig:
         call_names = _call_names(settings.FAMILY_BOT_CALL_NAMES, problems)
         eval_budget = _budget(settings.FAMILY_BOT_EVAL_BUDGET_USD, "FAMILY_BOT_EVAL_BUDGET_USD", problems)
         storage = _media_storage(problems)
+        owner = _owner(settings.FAMILY_BOT_OWNER_ID, problems)
         if problems:
             local = " (locally they come from DEV_TELEGRAM_BOT_TOKEN, DEV_FAMILY_CHAT_ID and DEV_SPACES_*)"
             hint = local if settings.FAMILY_BOT_PRIVATE_CHAT_ONLY else ""
@@ -79,6 +82,7 @@ class BotConfig:
             call_names=call_names,
             eval_budget_usd=eval_budget,
             media_storage=storage,
+            owner_user_id=owner,
         )
 
 
@@ -101,6 +105,16 @@ def media_storage() -> MediaStorage:
 
 
 # Each reader returns a usable value or adds to `problems`, so one start reports every mistake.
+
+
+def _owner(raw: str, problems: list[str]) -> int | None:
+    if not raw:
+        return None
+    if not raw.isdigit():
+        # A person's id is positive; a group's (negative) would let no one delete, silently.
+        problems.append("FAMILY_BOT_OWNER_ID must be a person's Telegram user id, a positive number")
+        return None
+    return int(raw)
 
 
 def _media_storage(problems: list[str]) -> MediaStorage:
