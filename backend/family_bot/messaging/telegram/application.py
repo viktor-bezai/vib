@@ -14,6 +14,7 @@ from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.messaging.telegram.sync_bridge import call_sync
 from family_bot.messaging.telegram.updates import to_incoming
 from family_bot.services import (
+    Album,
     Assistant,
     BurstAnalyzer,
     ConfirmationWriter,
@@ -85,14 +86,16 @@ class FamilyBot:
             zone=self._config.timezone,
             brief=brief,
         )
+        album = Album(messenger=messenger, family_chat_id=self._config.family_chat_id, zone=self._config.timezone)
         # Every feature wired here is passed on, so the answers know all the bot can do and nothing more.
-        features = (analyzer, jokes, reminders, brief, files, self._keeper)
+        features = (analyzer, jokes, reminders, brief, files, self._keeper, album)
         self._assistant = Assistant(
             router=router,
             messenger=messenger,
             family_chat_id=self._config.family_chat_id,
             zone=self._config.timezone,
             features=features,
+            album=album,
         )
         whats_new = WhatsNew(
             router=router,

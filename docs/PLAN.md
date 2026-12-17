@@ -362,8 +362,13 @@ Telegram group --long polling--> vib-bot container (one process)
     to this bucket, so an EnvolPrep key cannot read family photos. Code talks to a `MediaStore`
     Protocol with one Spaces adapter (boto3); the SDK stays in the adapter. Files are named
     `2026/12/2026-12-11_13-00_<message id>.jpg` in the family's time, so they sort like an album.
-  - **Split** (Viktor, 2026-12-17): 1) keep every photo and video, with the admin (built, PR
-    "photo memories: keep"); 2) "@бот покажи фото ..." sends matching ones; 3) "On this day" in
+  - **Split** (Viktor, 2026-12-17): 1) keep every photo and video, with the admin (#280);
+    2) "@бот покажи фото ..." finds matching ones, and a reply "бот, это ..." to a photo leaves a
+    note on it (built, Postgres full-text search in Russian, one search per question). It points
+    to them in the chat (a reply on one photo, links to several); copies only on a direct ask
+    ("пришли копию", "из хранилища") or when the original was deleted (Viktor, 2026-12-17);
+    the search scans every kept item, fine for a family; past about 10,000, store a
+    `SearchVectorField` with a GIN index; 3) "On this day" in
     the brief; 4) a photo that fits the moment.
   - **Telegram limits:** a bot downloads files only up to 20 MB, so a longer video keeps only its
     `file_id` and preview frame (a self-hosted Bot API server lifts this to 2 GB; only if needed).
@@ -426,6 +431,7 @@ family_bot/
 +   reminders.py          ReminderSender: due check, send once, AI wording, next repeat
 +   brief.py              MorningBrief: books and writes the brief from the family's memories
 +   media_keeper.py       MediaKeeper: keeps every photo and video, copied to the private bucket
++   album.py              Album: finds kept photos and videos, sends them again, keeps notes on them
   messaging/
 +   ports.py              Messenger Protocol: send, react (mention comes with reminders)
 +   telegram/             python-telegram-bot adapter: FamilyBot wiring, update mapping,

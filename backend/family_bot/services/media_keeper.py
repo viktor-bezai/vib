@@ -25,9 +25,7 @@ class MediaKeeper:
 
     @property
     def capabilities(self) -> tuple[str, ...]:
-        return (
-            "keep every photo and video sent to the chat, for good, in private storage; it cannot show them again yet",
-        )
+        return ("keep every photo and video sent to the chat, for good, in private storage",)
 
     def keep(self, message: IncomingMessage, saved: ChatMessage) -> None:
         """Keeps the photo or video in a message the collector saved. Anything else is left alone."""

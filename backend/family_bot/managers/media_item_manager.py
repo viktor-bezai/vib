@@ -9,5 +9,6 @@ class MediaItemManager(models.Manager):
         return (
             self.filter(storage_key="", copy_attempts__lt=self.model.MAX_COPY_ATTEMPTS)
             .filter(Q(size_bytes__isnull=True) | Q(size_bytes__lte=self.model.MAX_DOWNLOAD_BYTES))
-            .order_by("sent_at")
+            # Message id breaks ties: an album's photos share one time.
+            .order_by("sent_at", "message_id")
         )
