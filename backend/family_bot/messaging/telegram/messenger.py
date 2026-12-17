@@ -9,6 +9,7 @@ from telegram import (
     InputMediaPhoto,
     InputMediaVideo,
     LinkPreviewOptions,
+    Message,
     ReactionTypeEmoji,
     ReplyParameters,
 )
@@ -52,20 +53,24 @@ class TelegramMessenger:
         except TelegramError as error:
             raise DeliveryFailed(str(error)) from error
 
-    def send_media(self, chat_id: int, media: Sequence[OutgoingMedia], reply_to: int | None = None) -> None:
+    def send_media(self, chat_id: int, media: Sequence[OutgoingMedia], reply_to: int | None = None) -> list[int]:
         reply = _reply(reply_to)
+        sent: list[Message] = []
         try:
             for kinds in _ALBUMS:
                 for album in batched((item for item in media if item.kind in kinds), _ALBUM_SIZE):
-                    self._send_album(chat_id, album, reply)
+                    sent.extend(self._send_album(chat_id, album, reply))
             # A round video cannot be in an album.
             for item in media:
                 if item.kind is MediaKind.ROUND_VIDEO:
-                    async_to_sync(self._bot.send_video_note)(
-                        chat_id=chat_id, video_note=item.file_id, reply_parameters=reply
+                    sent.append(
+                        async_to_sync(self._bot.send_video_note)(
+                            chat_id=chat_id, video_note=item.file_id, reply_parameters=reply
+                        )
                     )
         except TelegramError as error:
             raise DeliveryFailed(str(error)) from error
+        return [message.message_id for message in sent]
 
     def point(self, chat_id: int, text: str, targets: Sequence[PointTarget], reply_to: int | None = None) -> Pointed:
         try:
@@ -94,7 +99,9 @@ class TelegramMessenger:
         gone = () if message.reply_to_message is not None else (message_id,)
         return Pointed(message_id=message.message_id, unreachable=gone)
 
-    def _send_album(self, chat_id: int, album: tuple[OutgoingMedia, ...], reply: ReplyParameters | None) -> None:
+    def _send_album(
+        self, chat_id: int, album: tuple[OutgoingMedia, ...], reply: ReplyParameters | None
+    ) -> Sequence[Message]:
         # An album needs two or more; one goes on its own, by the method of its type.
         if len(album) == 1:
             item = album[0]
@@ -105,10 +112,13 @@ class TelegramMessenger:
                     send, field = self._bot.send_video, "video"
                 case _:
                     send, field = self._bot.send_document, "document"
-            async_to_sync(send)(chat_id=chat_id, reply_parameters=reply, **{field: item.file_id})
-            return
-        inputs = [_INPUTS[item.kind](item.file_id) for item in album]
-        async_to_sync(self._bot.send_media_group)(chat_id=chat_id, media=inputs, reply_parameters=reply)
+            return [
+                async_to_sync(send)(
+                    chat_id=chat_id, reply_parameters=reply, caption=item.caption, **{field: item.file_id}
+                )
+            ]
+        inputs = [_INPUTS[item.kind](item.file_id, caption=item.caption) for item in album]
+        return async_to_sync(self._bot.send_media_group)(chat_id=chat_id, media=inputs, reply_parameters=reply)
 
     def download(self, file_id: str) -> bytes:
         try:

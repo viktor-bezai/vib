@@ -26,6 +26,8 @@ class MediaItem(models.Model):
     # What the family told the bot about it later, in a reply ("это выпускной Лизы"), one note a line.
     notes = models.TextField(blank=True)
     telegram_file_id = models.CharField(max_length=255)
+    # The same for every copy of the file, so a forwarded one is not kept twice.
+    telegram_file_unique_id = models.CharField(max_length=64, blank=True)
     media_type = models.CharField(max_length=64)
     size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
     storage_key = models.CharField(max_length=255, blank=True, help_text="Empty until it is copied to the bucket.")
@@ -40,6 +42,11 @@ class MediaItem(models.Model):
         ordering = ("sent_at",)
         constraints = [
             models.UniqueConstraint(fields=("chat_id", "message_id"), name="media_item_unique_in_chat"),
+            models.UniqueConstraint(
+                fields=("chat_id", "telegram_file_unique_id"),
+                condition=~models.Q(telegram_file_unique_id=""),
+                name="media_item_file_kept_once",
+            ),
         ]
         indexes = [models.Index(fields=("sent_at",), name="media_item_sent_at_idx")]
 

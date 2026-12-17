@@ -2,13 +2,15 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from family_bot.ai.ports import ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.brief import BriefText
-from family_bot.models import Event, Memory, Reminder
-from family_bot.services import MorningBrief, ReminderSender
+from family_bot.domain.media import MediaKind, memory_days
+from family_bot.messaging.ports import OutgoingMedia
+from family_bot.models import Event, MediaItem, Memory, Reminder
+from family_bot.services import Album, MorningBrief, ReminderSender
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
 
 CHAT = -1001
@@ -107,3 +109,67 @@ class MorningBriefTests(TestCase):
         self._tick()
 
         self.assertEqual(self.messenger.sent, [(CHAT, "☀️ Сегодня:\n- 17:00 Репетиция", None)])
+
+
+def _kept(message_id: int, sent_at: datetime) -> MediaItem:
+    return MediaItem.objects.create(
+        chat_id=CHAT,
+        message_id=message_id,
+        kind=MediaKind.PHOTO,
+        sent_at=sent_at,
+        telegram_file_id=f"file_{message_id}",
+        media_type="image/jpeg",
+        caption="Лиза на выпускном",
+    )
+
+
+class PhotoFromThisDayTests(TestCase):
+    """Now and then the brief brings a kept photo from this day half a year or years ago, as a copy after it."""
+
+    def setUp(self) -> None:
+        self.model = FakeTextModel(BriefText(text="☀️ Сегодня −3°."), TokenUsage(3000, 200))
+        self.messenger = FakeMessenger()
+        router = ModelRouter({Task.WRITE_BRIEF: self.model}, {Task.WRITE_BRIEF: Decimal("3")}, lambda: NOW)
+        album = Album(self.messenger, CHAT, TORONTO)
+        self.brief = MorningBrief(router, CHAT, TORONTO, album=album, clock=lambda: NOW)
+        self.sender = ReminderSender(router, self.messenger, CHAT, TORONTO, self.brief, clock=lambda: NOW)
+        Memory.objects.create(kind=Memory.Kind.BRIEF_ITEM, text="Погода")
+        Reminder.objects.create(chat_id=CHAT, kind=Reminder.Kind.BRIEF, due_at=NOW)
+        # 22:30 in Toronto is already the next day in UTC; it is still a photo of December 11.
+        self.year_ago = _kept(1, datetime(2025, 12, 11, 22, 30, tzinfo=TORONTO))
+        self.day_after = _kept(2, datetime(2025, 12, 12, 9, 0, tzinfo=TORONTO))
+
+    def _brief_picks(self, photo_id: int) -> None:
+        self.model.answer = BriefText(
+            text="☀️ Сегодня −3°.", memory_photo=photo_id, memory_caption="Год назад: выпускной"
+        )
+        self.sender.send_due()
+
+    def test_the_photo_it_picks_comes_right_after_the_brief_with_its_line(self) -> None:
+        self._brief_picks(self.year_ago.pk)
+
+        self.assertIn(f"- 1 year ago, id {self.year_ago.pk}:", self.model.requests[0].user)
+        self.assertNotIn(f"id {self.day_after.pk}:", self.model.requests[0].user)
+        self.assertEqual(self.messenger.sent, [(CHAT, "☀️ Сегодня −3°.", None)])
+        shared = OutgoingMedia("file_1", MediaKind.PHOTO, caption="Год назад: выпускной")
+        self.assertEqual(self.messenger.media, [(CHAT, [shared], 1)])
+
+    def test_a_photo_not_from_this_day_is_never_shared(self) -> None:
+        self._brief_picks(self.day_after.pk)
+
+        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertEqual(self.messenger.media, [])
+
+
+class MemoryDaysTests(SimpleTestCase):
+    def test_half_a_year_and_whole_years_back_to_the_first_kept_photo_on_days_the_month_has(self) -> None:
+        days = memory_days(date(2028, 2, 29), since=date(2026, 1, 1))
+
+        self.assertEqual(
+            days,
+            {
+                date(2027, 8, 29): "half a year ago",
+                date(2027, 2, 28): "1 year ago",
+                date(2026, 2, 28): "2 years ago",
+            },
+        )

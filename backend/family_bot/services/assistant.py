@@ -18,6 +18,7 @@ from family_bot.services.capabilities import Feature, all_capabilities
 from family_bot.services.chat_lines import message_line, section
 from family_bot.services.family_state import FamilyState
 from family_bot.services.memory_context import AllMemories, MemoryContext
+from family_bot.storage.ports import StoreFailed
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,9 @@ _MAX_SEARCHES = 3
 # Fixed texts: these situations need no AI, and the AI may be what is missing.
 NO_BUDGET_REPLY = "Не могу ответить: лимит на ответы в этом месяце закончился."
 FAILED_REPLY = "Сейчас не получилось ответить. Попробуй ещё раз чуть позже."
+# When the model set erase_media for someone who may not: its reply may say "deleted", and it is not.
+ERASE_NOT_ALLOWED_REPLY = "Это фото остаётся в семейном архиве."
+ERASE_FAILED_REPLY = "Не получилось удалить из хранилища, фото пока на месте. Попробуй чуть позже."
 # A fixed text goes out once per this gap, so an outage does not fill the chat with the same line.
 NOTICE_GAP = timedelta(hours=6)
 
@@ -108,6 +112,8 @@ class Assistant:
             return
 
         text = (answer.reply or "").strip()[:_MAX_ANSWER_LENGTH]
+        if answer.erase_media:
+            text = self._erase(message, text)
         chosen = self._chosen(answer, found)
         if chosen and text and self._album is not None and answer.media_delivery is MediaDelivery.POINT:
             sent_id = self._album.point(text, chosen, reply_to=message.message_id)
@@ -137,6 +143,18 @@ class Assistant:
             web_search=WebSearch(max_searches=_MAX_SEARCHES, timezone=self._zone.key),
         )
         return self._router.generate_structured(Task.ANSWER_QUESTION, request).value
+
+    def _erase(self, message: ChatMessage, text: str) -> str:
+        """Deletes the kept photo the message replies to, if the asker may; the answer says it is done only if so."""
+        kept = self._album.kept(message.reply_to_message_id) if self._album and message.reply_to_message_id else None
+        if kept is None:
+            return text
+        try:
+            erased = self._album.erase(kept, message.author_telegram_id)
+        except StoreFailed as error:
+            logger.warning("Kept media of message %s not erased: %s", kept.message_id, error)
+            return ERASE_FAILED_REPLY
+        return text if erased else ERASE_NOT_ALLOWED_REPLY
 
     def _keep_note(self, message: ChatMessage, answer: AnswerReply) -> None:
         if not answer.media_note or message.reply_to_message_id is None or self._album is None:
@@ -199,6 +217,7 @@ class Assistant:
         if kept is not None:
             # Known even after the chat is deleted, so a note can be left on a photo from last year.
             asked.append(f"That message holds a kept photo or video: {self._album.lines([kept])[0]}")
+            asked.append(f"Deleting it: {self._album.deleting_rule(message.author_telegram_id)}")
         sections = [
             section("What you can do", list(self._capabilities)),
             *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),

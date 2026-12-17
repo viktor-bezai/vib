@@ -47,3 +47,8 @@ class JokeAnswer(BaseModel):
 
     joke: str | None = Field(description="The joke, in Russian, or null when the moment does not deserve one.")
     reply_to: int | None = Field(description="Id of the new message the joke answers, or null with no joke.")
+    photo: int | None = Field(
+        default=None,
+        description='Id of one photo from "Kept photos that may fit" to send with the joke as its caption, or null. '
+        "Null for most jokes.",
+    )

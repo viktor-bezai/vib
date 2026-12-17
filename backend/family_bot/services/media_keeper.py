@@ -1,6 +1,8 @@
 import logging
 from zoneinfo import ZoneInfo
 
+from django.db import IntegrityError, transaction
+
 from family_bot.domain import IncomingMessage
 from family_bot.domain.media import storage_key
 from family_bot.messaging.ports import DownloadFailed, FileSource
@@ -33,7 +35,14 @@ class MediaKeeper:
         kind = file.media_kind if file is not None else None
         if file is None or kind is None:
             return
-        item = MediaItem.objects.filter(chat_id=saved.chat_id, message_id=saved.message_id).first()
+        kept = MediaItem.objects.filter(chat_id=saved.chat_id)
+        if (
+            file.unique_id
+            and kept.filter(telegram_file_unique_id=file.unique_id).exclude(message_id=saved.message_id).exists()
+        ):
+            logger.info("Message %s holds a file kept already", saved.message_id)
+            return
+        item = kept.filter(message_id=saved.message_id).first()
         if item is None:
             item = MediaItem(chat_id=saved.chat_id, message_id=saved.message_id, sent_at=saved.sent_at)
         elif item.telegram_file_id != file.file_id:
@@ -44,9 +53,16 @@ class MediaKeeper:
         item.caption = message.text
         item.description = saved.file_text
         item.telegram_file_id = file.file_id
+        item.telegram_file_unique_id = file.unique_id
         item.media_type = file.media_type
         item.size_bytes = file.size_bytes
-        item.save()
+        try:
+            with transaction.atomic():
+                item.save()
+        except IntegrityError:
+            # The check above missed it in a race: the constraint is the safety net, not a crash.
+            logger.info("Message %s holds a file kept already", saved.message_id)
+            return
         if not item.storage_key:
             try:
                 self._copy(item)

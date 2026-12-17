@@ -14,7 +14,8 @@ from family_bot.messaging.ports import OutgoingMedia, PointTarget
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.models import ChatMessage, FamilyMember, MediaItem
 from family_bot.services import Album, Assistant
-from family_bot.tests.fakes import FakeMessenger, FakeTextModel
+from family_bot.services.assistant import ERASE_FAILED_REPLY, ERASE_NOT_ALLOWED_REPLY
+from family_bot.tests.fakes import FakeMessenger, FakeStore, FakeTextModel
 
 CHAT = -1001
 TORONTO = ZoneInfo("America/Toronto")
@@ -70,14 +71,19 @@ class AskingForPhotosTests(TestCase):
     def setUp(self) -> None:
         dad = FamilyMember.objects.create(telegram_username="dad", telegram_user_id=1, display_name="Витя")
         self.question = ChatMessage.objects.create(
-            chat_id=CHAT, message_id=50, author=dad, text="бот, покажи фото с выпускного", sent_at=NOW
+            chat_id=CHAT,
+            message_id=50,
+            author=dad,
+            author_telegram_id=1,
+            text="бот, покажи фото с выпускного",
+            sent_at=NOW,
         )
         self.photo = _kept(10, datetime(2026, 6, 20, 18, 0, tzinfo=TORONTO), caption="Лиза на выпускном")
         self.model = FakeTextModel(AnswerReply(reply="Держи"), TokenUsage(3000, 80))
         self.messenger = FakeMessenger()
-        router = ModelRouter({Task.ANSWER_QUESTION: self.model}, {Task.ANSWER_QUESTION: Decimal("2")}, lambda: NOW)
+        self.router = ModelRouter({Task.ANSWER_QUESTION: self.model}, {Task.ANSWER_QUESTION: Decimal("2")}, lambda: NOW)
         album = Album(self.messenger, CHAT, TORONTO)
-        self.assistant = Assistant(router, self.messenger, CHAT, TORONTO, album=album, clock=lambda: NOW)
+        self.assistant = Assistant(self.router, self.messenger, CHAT, TORONTO, album=album, clock=lambda: NOW)
 
     def _found(self, delivery: MediaDelivery = MediaDelivery.POINT, reply: str = "Вот выпускной Лизы") -> None:
         self.model.then = [
@@ -131,6 +137,43 @@ class AskingForPhotosTests(TestCase):
         self.assertEqual(self.photo.notes, "Лиза с бабушкой в Ялте")
         self.assertIn("holds a kept photo", self.model.requests[0].user)
 
+    def _asks_to_delete(self, asker_id: int, store: FakeStore) -> None:
+        """The asker replies "удали" to the kept photo, and the model (rightly or not) asks to erase it."""
+        self.photo.storage_key = "2026/06/2026-06-20_18-00_10.jpg"
+        self.photo.save()
+        store.files[self.photo.storage_key] = (b"picture", "image/jpeg")
+        self.question.text, self.question.reply_to_message_id = "бот, удали это фото", 10
+        self.question.author_telegram_id = asker_id
+        self.question.save()
+        self.model.answer = AnswerReply(reply="Удалил", erase_media=True)
+        album = Album(self.messenger, CHAT, TORONTO, store=store, owner_user_id=1)
+        Assistant(self.router, self.messenger, CHAT, TORONTO, album=album, clock=lambda: NOW).answer(self.question)
+
+    def test_only_the_owner_can_delete_a_kept_photo_by_asking(self) -> None:
+        FamilyMember.objects.create(telegram_username="liza", telegram_user_id=2, display_name="Лиза")
+        store = FakeStore()
+
+        self._asks_to_delete(2, store)
+
+        self.assertTrue(MediaItem.objects.filter(pk=self.photo.pk).exists())
+        # The model said "Удалил" by mistake; the family hears the truth.
+        self.assertEqual(self.messenger.sent[-1], (CHAT, ERASE_NOT_ALLOWED_REPLY, 50))
+        self.assertIn("Only Витя may delete it", self.model.requests[0].user)
+
+        self._asks_to_delete(1, store)
+
+        self.assertFalse(MediaItem.objects.filter(pk=self.photo.pk).exists())
+        self.assertEqual(store.files, {})
+
+    def test_a_bucket_that_refuses_keeps_the_photo_and_the_answer_says_so(self) -> None:
+        store = FakeStore()
+        store.down = True
+
+        self._asks_to_delete(1, store)
+
+        self.assertTrue(MediaItem.objects.filter(pk=self.photo.pk).exists())
+        self.assertEqual(self.messenger.sent, [(CHAT, ERASE_FAILED_REPLY, 50)])
+
     def test_an_answer_that_failed_to_go_out_and_is_tried_again_notes_once(self) -> None:
         self.question.reply_to_message_id = 10
         self.question.save()
@@ -163,7 +206,8 @@ class _RecordingBot:
             self.texts.append(kwargs.get("text") or "")
             reply = kwargs.get("reply_parameters")
             replied = reply is not None and reply.message_id not in self.deleted
-            return SimpleNamespace(message_id=900, reply_to_message=object() if replied else None)
+            sent = SimpleNamespace(message_id=900, reply_to_message=object() if replied else None)
+            return [sent] * len(media) if media else sent
 
         return call
 

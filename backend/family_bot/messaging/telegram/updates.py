@@ -113,7 +113,11 @@ def _file(message: Message) -> IncomingFile | None:
         media_type = _document_type(document.mime_type, document.file_name)
         if media_type in READABLE_MEDIA_TYPES:
             return IncomingFile(
-                file_id=document.file_id, media_type=media_type, size_bytes=document.file_size, is_document=True
+                file_id=document.file_id,
+                media_type=media_type,
+                size_bytes=document.file_size,
+                is_document=True,
+                unique_id=document.file_unique_id,
             )
     voice = message.voice
     # A voice message with no type is OGG Opus, Telegram's own format for them.
@@ -124,19 +128,26 @@ def _file(message: Message) -> IncomingFile | None:
     if note is not None:
         # Telegram gives a round video message no type: it is always MP4.
         return IncomingFile(
-            note.file_id, VIDEO_NOTE_MEDIA_TYPE, note.file_size, duration_seconds=_seconds(note.duration)
+            note.file_id,
+            VIDEO_NOTE_MEDIA_TYPE,
+            note.file_size,
+            duration_seconds=_seconds(note.duration),
+            unique_id=note.file_unique_id,
         )
     return None
 
 
 def _picture(size: PhotoSize) -> IncomingFile:
     # Telegram sends photos and video previews as JPEG.
-    return IncomingFile(file_id=size.file_id, media_type="image/jpeg", size_bytes=size.file_size)
+    return IncomingFile(
+        file_id=size.file_id, media_type="image/jpeg", size_bytes=size.file_size, unique_id=size.file_unique_id
+    )
 
 
 def _video(video: Video) -> IncomingFile:
     return IncomingFile(
         file_id=video.file_id,
+        unique_id=video.file_unique_id,
         media_type=video.mime_type or VIDEO_MEDIA_TYPE,
         size_bytes=video.file_size,
         duration_seconds=_seconds(video.duration),

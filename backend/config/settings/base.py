@@ -155,6 +155,8 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 # Speech to text only: the key of the OpenAI project vib-family-bot (docs/runbooks/deploy.md).
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 FAMILY_CHAT_ID = os.getenv("FAMILY_CHAT_ID", "")
+# Viktor's Telegram user id: only he may delete a kept photo by asking the bot (Viktor, 2026-12-17). Empty: no one.
+FAMILY_BOT_OWNER_ID = os.getenv("FAMILY_BOT_OWNER_ID", "")
 FAMILY_TIMEZONE = "America/Toronto"
 # Local settings turn this on: there the bot may talk only in a private chat, never in a group.
 FAMILY_BOT_PRIVATE_CHAT_ONLY = False

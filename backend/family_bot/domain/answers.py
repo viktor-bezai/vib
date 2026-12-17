@@ -55,6 +55,11 @@ class AnswerReply(BaseModel):
         'your reply goes on the photo or above links to them. "send": only when they ask outright for a copy or '
         'the file from storage ("пришли копию", "достань из хранилища", "перешли сам файл").',
     )
+    erase_media: bool = Field(
+        default=False,
+        description="True only when the message replies to a kept photo or video and plainly asks to delete it "
+        "for good, and the input says the asker may. Never on a joke or a hint.",
+    )
     media_note: str | None = Field(
         default=None,
         description="When the message replies to a kept photo or video and tells what to remember about it "

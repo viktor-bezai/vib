@@ -1,18 +1,22 @@
 import logging
 import operator
+import re
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from functools import reduce
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.db.models import F, QuerySet
+from django.db.models import F, Min, Q, QuerySet
 
 from family_bot.domain.answers import MediaSearch
-from family_bot.domain.media import MediaKind
+from family_bot.domain.media import MediaKind, memory_days
 from family_bot.messaging.ports import DeliveryFailed, Messenger, OutgoingMedia, PointTarget
-from family_bot.models import MediaItem
+from family_bot.models import FamilyMember, MediaItem
 from family_bot.services.chat_lines import local_time
+from family_bot.services.media_keeper import erase_media
+from family_bot.storage.ports import MediaStore
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +26,24 @@ MAX_FOUND = 20
 _MAX_DESCRIPTION = 300
 # A note is kept for good and goes into later prompts: a line, not a story.
 MAX_NOTE_LENGTH = 300
+# Telegram shows at most 1024 characters under a photo.
+MAX_CAPTION_LENGTH = 1000
+# Photos from this day the brief may choose from; a busy day long ago still makes a short list.
+MAX_FROM_THIS_DAY = 10
+# Photos a joke may choose from: a few strong matches, not a gallery.
+MAX_FITTING = 5
+# Words shorter than this are mostly "это", "как", "ну": they would match half the album.
+_MIN_WORD_LENGTH = 4
+_MAX_WORDS = 40
 # Stems Russian words, so "выпускной" finds "на выпускном".
 _LANGUAGE = "russian"
+
+
+class ThisDay(NamedTuple):
+    """A kept photo from this day long ago, and how long ago ("1 year ago")."""
+
+    ago: str
+    item: MediaItem
 
 
 class Album:
@@ -31,11 +51,21 @@ class Album:
     family adds to them (docs/PLAN.md 1.6). MediaKeeper keeps them; this brings them back.
     """
 
-    def __init__(self, messenger: Messenger, family_chat_id: int, zone: ZoneInfo) -> None:
+    def __init__(
+        self,
+        messenger: Messenger,
+        family_chat_id: int,
+        zone: ZoneInfo,
+        store: MediaStore | None = None,
+        owner_user_id: int | None = None,
+    ) -> None:
+        """`owner_user_id` is the one person who may delete a kept photo; with no `store` or owner, no one may."""
         self._messenger = messenger
         self._chat_id = family_chat_id
         # Days in a search are the family's days.
         self._zone = zone
+        self._store = store
+        self._owner_user_id = owner_user_id if store is not None else None
 
     @property
     def capabilities(self) -> tuple[str, ...]:
@@ -44,7 +74,36 @@ class Album:
             "and show where they are in the chat, or send copies when asked",
             "save a note on a kept photo or video when someone replies to it and tells you who is in it, where or "
             "what it was, so it is found by that later",
+            *(
+                (
+                    "delete a kept photo or video for good, from storage, when the one person allowed replies to it "
+                    "and asks; the message in the chat stays, it is theirs to delete",
+                )
+                if self._owner_user_id is not None
+                else ()
+            ),
         )
+
+    def deleting_rule(self, asker_id: int | None) -> str:
+        """Who may delete kept photos, as the answer must know it before it promises anything."""
+        if self._owner_user_id is None:
+            return "No one may delete kept photos through you."
+        if asker_id is not None and asker_id == self._owner_user_id:
+            return "The asker may delete it."
+        owner = FamilyMember.objects.filter(telegram_user_id=self._owner_user_id).first()
+        return f"Only {owner.display_name if owner else 'the bot owner'} may delete it; the asker may not."
+
+    def erase(self, item: MediaItem, asker_id: int | None) -> bool:
+        """Deletes a kept photo for good, its copy in the bucket first, when the asker (a Telegram user id, as
+        Telegram gave it) is the one allowed.
+
+        Raises StoreFailed when the bucket refuses; then the row stays, so nothing is half deleted.
+        """
+        if self._store is None or asker_id is None or asker_id != self._owner_user_id:
+            return False
+        erase_media(item, self._store)
+        logger.info("Erased kept media of message %s, as its owner asked", item.message_id)
+        return True
 
     def find(self, search: MediaSearch) -> list[MediaItem]:
         """The best matches, best first; by date alone, the newest first."""
@@ -55,6 +114,47 @@ class Album:
             items = items.filter(sent_at__lt=self._start_of(search.sent_to + timedelta(days=1)))
         words = [word.strip() for word in search.words if word.strip()]
         return list((self._matching(items, words) if words else items.order_by("-sent_at"))[:MAX_FOUND])
+
+    def from_this_day(self, today: date) -> list[ThisDay]:
+        """Kept photos and videos from this day half a year and whole years ago, the newest first."""
+        kept = MediaItem.objects.filter(chat_id=self._chat_id)
+        first = kept.aggregate(first=Min("sent_at"))["first"]
+        if first is None:
+            return []
+        days = memory_days(today, first.astimezone(self._zone).date())
+        if not days:
+            return []
+        on_those_days = reduce(
+            operator.or_,
+            (Q(sent_at__gte=self._start_of(day), sent_at__lt=self._start_of(day + timedelta(days=1))) for day in days),
+        )
+        # A round video has no caption, and a memory needs its line.
+        items = (
+            kept.filter(on_those_days)
+            .exclude(kind=MediaKind.ROUND_VIDEO)
+            .select_related("author")
+            .order_by("-sent_at")[:MAX_FROM_THIS_DAY]
+        )
+        return [ThisDay(days[item.sent_at.astimezone(self._zone).date()], item) for item in items]
+
+    def fitting(self, texts: Sequence[str], sent_before: datetime, leave_out: set[int]) -> list[MediaItem]:
+        """Kept photos and videos that match what is said, best first; a joke may bring one up. `sent_before` keeps
+        out the ones still fresh in the chat, `leave_out` the ones already brought up."""
+        words = {
+            word
+            for text in texts
+            for word in re.findall(r"\w+", text.casefold())
+            if len(word) >= _MIN_WORD_LENGTH and not word.isdigit()
+        }
+        if not words:
+            return []
+        items = (
+            MediaItem.objects.filter(chat_id=self._chat_id, sent_at__lt=sent_before)
+            .exclude(kind=MediaKind.ROUND_VIDEO)
+            .exclude(pk__in=leave_out)
+            .select_related("author")
+        )
+        return list(self._matching(items, sorted(words)[:_MAX_WORDS])[:MAX_FITTING])
 
     def kept(self, message_id: int) -> MediaItem | None:
         """The photo or video a message holds, if one was kept."""
@@ -85,6 +185,17 @@ class Album:
             logger.warning("Could not send %d kept photos or videos: %s", len(media), error)
             return False
         return True
+
+    def share(self, item: MediaItem, caption: str, reply_to: int | None = None) -> int | None:
+        """Sends a copy of one kept photo with a line under it: the bot brings it up itself, so it shows in full.
+        Returns the new message's id, or None when it could not be sent."""
+        media = OutgoingMedia(item.telegram_file_id, MediaKind(item.kind), caption=caption[:MAX_CAPTION_LENGTH] or None)
+        try:
+            sent = self._messenger.send_media(self._chat_id, [media], reply_to=reply_to)
+        except DeliveryFailed as error:
+            logger.warning("Could not share kept media of message %s: %s", item.message_id, error)
+            return None
+        return sent[0] if sent else None
 
     def point(self, text: str, items: Sequence[MediaItem], reply_to: int | None = None) -> int | None:
         """Sends `text` pointing to where the photos are in the chat, so nothing is sent twice. Those it cannot
