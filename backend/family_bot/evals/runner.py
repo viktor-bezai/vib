@@ -26,17 +26,21 @@ from family_bot.evals.cases import (
     Line,
     ReminderCase,
     SeedEvent,
+    SeedMedia,
     Seeds,
     WantEvent,
     WantMemory,
 )
-from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, Memory, Reminder
+from family_bot.messaging.ports import OutgoingMedia
+from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, MediaItem, Memory, Reminder
 from family_bot.services import (
+    Album,
     Assistant,
     BurstAnalyzer,
     ConfirmationWriter,
     FileReader,
     JokeTeller,
+    MediaKeeper,
     MorningBrief,
     ReminderSender,
 )
@@ -68,6 +72,7 @@ class RecordingMessenger:
 
     def __init__(self) -> None:
         self.sent: list[str] = []
+        self.media: list[str] = []
 
     def send(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
         self.sent.append(text)
@@ -75,6 +80,22 @@ class RecordingMessenger:
 
     def react(self, chat_id: int, message_id: int, emoji: str) -> None:
         pass
+
+    def send_media(self, chat_id: int, media: list[OutgoingMedia], reply_to: int | None = None) -> None:
+        self.media.extend(item.file_id for item in media)
+
+
+class UnusedStore:
+    """MediaStore for features wired only for what they can do; nothing is kept in a case."""
+
+    def put(self, key: str, data: bytes, media_type: str) -> None:
+        raise AssertionError("a case keeps no files")
+
+    def delete(self, key: str) -> None:
+        raise AssertionError("a case keeps no files")
+
+    def link(self, key: str, expires_in: timedelta) -> str:
+        raise AssertionError("a case keeps no files")
 
 
 class EvalFiles:
@@ -111,7 +132,7 @@ def _wipe() -> None:
     if not name.endswith(EVAL_DB_SUFFIX):
         raise NotTheEvalDatabase(f"refusing to wipe {name!r}: cases run only in a *{EVAL_DB_SUFFIX} database")
     # AI usage stays, for the eval budget.
-    for model in (Reminder, Event, Memory, Joke, ChatMessage, FamilyMember):
+    for model in (Reminder, Event, Memory, Joke, ChatMessage, MediaItem, FamilyMember):
         model._base_manager.all().delete()
 
 
@@ -127,6 +148,23 @@ def _seed(seeds: Seeds, members: dict[str, FamilyMember]) -> None:
         _event(seed, members)
     for seed in seeds.memories:
         Memory.objects.create(kind=seed.kind, text=seed.text, about=members.get(seed.about or ""))
+    for seed in seeds.media:
+        _media(seed, members)
+
+
+def _media(seed: SeedMedia, members: dict[str, FamilyMember]) -> MediaItem:
+    return MediaItem.objects.create(
+        chat_id=CHAT,
+        message_id=seed.message_id,
+        kind="photo",
+        author=members[seed.by],
+        sent_at=NOW - timedelta(days=seed.days_ago),
+        caption=seed.caption,
+        notes=seed.notes,
+        description=seed.description,
+        telegram_file_id=f"file_{seed.message_id}",
+        media_type="image/jpeg",
+    )
 
 
 def _event(seed: SeedEvent, members: dict[str, FamilyMember]) -> Event:
@@ -244,6 +282,10 @@ def _answers(
         _send_file(case.file, lines[0], router)
         question.reply_to_message_id = lines[0].message_id
         question.save(update_fields=("reply_to_message_id",))
+    if case.replies_to_media is not None:
+        question.reply_to_message_id = case.replies_to_media
+        question.save(update_fields=("reply_to_message_id",))
+    album = Album(messenger, CHAT, ZONE)
     # The same features as the running bot, so the answer knows what the bot can do.
     features = (
         BurstAnalyzer(router, messenger, CHAT, ZONE, ConfirmationWriter(router, CHAT, ZONE)),
@@ -251,17 +293,29 @@ def _answers(
         ReminderSender(router, messenger, CHAT, ZONE, MorningBrief(router, CHAT, ZONE)),
         MorningBrief(router, CHAT, ZONE),
         FileReader(router, EvalFiles(), ZONE),
+        MediaKeeper(EvalFiles(), UnusedStore(), ZONE),
+        album,
     )
-    assistant = Assistant(router, messenger, CHAT, ZONE, features=features, clock=lambda: NOW)
+    assistant = Assistant(router, messenger, CHAT, ZONE, features=features, album=album, clock=lambda: NOW)
     assistant.answer(question, case.replying_to)
+    problems = _media_problems(case)
+    problems += [f"sent photo {i}, which does not fit" for i in case.must_not_send if f"file_{i}" in messenger.media]
+    problems += [f"did not send photo {i}" for i in case.must_send if f"file_{i}" not in messenger.media]
     if case.silent:
-        return [f"answered, but should stay silent: {messenger.sent}"] if messenger.sent else []
+        return [*problems, f"answered, but should stay silent: {messenger.sent}"] if messenger.sent else problems
     if not messenger.sent:
-        return ["no answer"]
+        return [*problems, "no answer"]
     answer = messenger.sent[0]
-    problems = [f"none of {group}" for group in case.must_have if not _has(answer, group)]
+    problems += [f"none of {group}" for group in case.must_have if not _has(answer, group)]
     problems += [f"matches '{pattern}'" for pattern in case.must_not if re.search(pattern, answer, re.IGNORECASE)]
     return problems
+
+
+def _media_problems(case: AnswerCase) -> list[str]:
+    if case.replies_to_media is None:
+        return []
+    notes = MediaItem.objects.get(chat_id=CHAT, message_id=case.replies_to_media).notes
+    return [f"note {notes!r} has none of {group}" for group in case.note_has if not _has(notes, group)]
 
 
 def _jokes(

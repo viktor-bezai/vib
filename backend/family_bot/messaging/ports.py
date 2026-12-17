@@ -1,6 +1,18 @@
 """What services may ask of the chat. No messenger SDK is imported here; adapters in messaging/ implement it."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Protocol
+
+from family_bot.domain.media import MediaKind
+
+
+@dataclass(frozen=True)
+class OutgoingMedia:
+    """A kept photo or video to send again, by the messenger's own id for it."""
+
+    file_id: str
+    kind: MediaKind
 
 
 class DeliveryFailed(Exception):
@@ -15,6 +27,10 @@ class Messenger(Protocol):
         ...
 
     def react(self, chat_id: int, message_id: int, emoji: str) -> None: ...
+
+    def send_media(self, chat_id: int, media: Sequence[OutgoingMedia], reply_to: int | None = None) -> None:
+        """Sends kept photos and videos again, as albums where the messenger allows."""
+        ...
 
 
 class DownloadFailed(Exception):

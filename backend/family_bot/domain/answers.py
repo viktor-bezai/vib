@@ -1,4 +1,25 @@
+from datetime import date
+
 from pydantic import BaseModel, ConfigDict, Field
+
+# The most one answer sends: one Telegram album.
+MAX_MEDIA_SENT = 10
+
+
+class MediaSearch(BaseModel):
+    """What to look for among the family's kept photos and videos."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    words: list[str] = Field(
+        description="Words to find it by, in Russian, as a caption, a note or a description would say them: "
+        'people, places, events, things ("выпускной", "Лиза", "море", "торт"). Empty to find by date only.'
+    )
+    sent_from: date | None = Field(
+        description='The first day to look in, when they name a time ("летом", "в мае", a birthday or a trip '
+        "from memory). Null for any time."
+    )
+    sent_to: date | None = Field(description="The last day to look in, the same way. Null for any time.")
 
 
 class AnswerReply(BaseModel):
@@ -9,4 +30,19 @@ class AnswerReply(BaseModel):
     reply: str | None = Field(
         description="The answer, in Russian. Null for a dry instruction to save or remind (it gets a ✍); "
         "a short reaction when someone tells you something with a hook."
+    )
+    media_search: MediaSearch | None = Field(
+        default=None,
+        description='Only when they ask to see kept photos or videos and the input has no "Kept photos and videos '
+        'found" yet: what to look for. Your reply is then not sent; you answer again with what was found.',
+    )
+    send_media: list[int] = Field(
+        default_factory=list,
+        description=f'Ids from "Kept photos and videos found" to send with your reply, best first, at most '
+        f"{MAX_MEDIA_SENT}. Empty otherwise.",
+    )
+    media_note: str | None = Field(
+        default=None,
+        description="When the message replies to a kept photo or video and tells what to remember about it "
+        "(who is in it, where, what event): that note, short, in Russian. Null otherwise.",
     )

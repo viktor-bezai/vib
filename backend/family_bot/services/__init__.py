@@ -1,3 +1,4 @@
+from family_bot.services.album import Album
 from family_bot.services.analyzer import BurstAnalyzer
 from family_bot.services.assistant import Assistant
 from family_bot.services.brief import MorningBrief
@@ -11,6 +12,7 @@ from family_bot.services.retention import delete_expired_messages
 from family_bot.services.whats_new import WhatsNew
 
 __all__ = [
+    "Album",
     "Assistant",
     "BurstAnalyzer",
     "ConfirmationWriter",

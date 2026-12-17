@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -9,9 +10,10 @@ from django.utils import timezone
 from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task, WebSearch
 from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.answers import AnswerReply
+from family_bot.domain.answers import MAX_MEDIA_SENT, AnswerReply, MediaSearch
 from family_bot.messaging.ports import DeliveryFailed, Messenger
-from family_bot.models import ChatMessage
+from family_bot.models import ChatMessage, MediaItem
+from family_bot.services.album import Album
 from family_bot.services.capabilities import Feature, all_capabilities
 from family_bot.services.chat_lines import message_line, section
 from family_bot.services.family_state import FamilyState
@@ -33,12 +35,23 @@ FAILED_REPLY = "Сейчас не получилось ответить. Поп�
 NOTICE_GAP = timedelta(hours=6)
 
 
+@dataclass(frozen=True)
+class _Found:
+    """What the answer asked to look for among the kept photos and videos, and what matched."""
+
+    search: MediaSearch
+    items: list[MediaItem]
+
+
 class Assistant:
     """Use case: answers a message addressed to the bot right away, from memories, plans and recent chat,
     and from a web search when the question needs fresh facts from outside (weather, news, opening hours).
 
     Messages that are not questions (a plan, a fact, a rule) get no answer here: the analyzer saves them with
     the burst and shows a ✍. A sent answer marks the question answered and is kept in the chat history.
+
+    Asked for kept photos, the model first says what to look for; the album searches, and the model answers again
+    with what was found and picks what to send. A reply to a kept photo may leave a note on it.
     """
 
     def __init__(
@@ -49,6 +62,7 @@ class Assistant:
         zone: ZoneInfo,
         features: Sequence[Feature] = (),
         memory_context: MemoryContext | None = None,
+        album: Album | None = None,
         clock: Callable[[], datetime] = timezone.now,
     ) -> None:
         """`features` are the other parts wired into the bot: what they can do is all the answer may promise."""
@@ -57,6 +71,7 @@ class Assistant:
         self._chat_id = family_chat_id
         self._zone = zone
         self._memory_context = memory_context or AllMemories()
+        self._album = album
         self._clock = clock
         self._capabilities = all_capabilities((self, *features))
         # In memory on purpose: after a restart one more notice is fine.
@@ -76,15 +91,13 @@ class Assistant:
         `replying_to` is the text of the message it replies to, so "а почему?" can be understood.
         """
         now = self._clock()
-        request = StructuredRequest(
-            system=with_voice(_PROMPT),
-            user=self._render(message, replying_to, now),
-            schema=AnswerReply,
-            max_tokens=_MAX_TOKENS,
-            web_search=WebSearch(max_searches=_MAX_SEARCHES, timezone=self._zone.key),
-        )
+        found: _Found | None = None
         try:
-            reply = self._router.generate_structured(Task.ANSWER_QUESTION, request).value.reply
+            answer = self._ask(message, replying_to, now, found)
+            if answer.media_search is not None and self._album is not None:
+                # One search per question: a second media_search is ignored, so the loop always ends.
+                found = _Found(answer.media_search, self._album.find(answer.media_search))
+                answer = self._ask(message, replying_to, now, found)
         except (BudgetExceeded, OutOfFunds) as error:
             logger.warning("No answer, no AI budget: %s", error)
             self._send(message, self._notice(NO_BUDGET_REPLY, now))
@@ -94,8 +107,12 @@ class Assistant:
             self._send(message, self._notice(FAILED_REPLY, now))
             return
 
-        text = (reply or "").strip()[:_MAX_ANSWER_LENGTH]
+        self._keep_note(message, answer)
+        text = (answer.reply or "").strip()[:_MAX_ANSWER_LENGTH]
         sent_id = self._send(message, text)
+        chosen = self._chosen(answer, found)
+        if chosen and self._album is not None:
+            self._album.send(chosen, reply_to=message.message_id)
         if sent_id is None:
             return
         logger.info("Answered message %s", message.message_id)
@@ -106,6 +123,29 @@ class Assistant:
         except DatabaseError:
             # The answer is out; the cost is a possible second reply from the burst, so say it loudly.
             logger.exception("Answer to message %s sent but not saved", message.message_id)
+
+    def _ask(self, message: ChatMessage, replying_to: str | None, now: datetime, found: _Found | None) -> AnswerReply:
+        request = StructuredRequest(
+            system=with_voice(_PROMPT),
+            user=self._render(message, replying_to, now, found),
+            schema=AnswerReply,
+            max_tokens=_MAX_TOKENS,
+            web_search=WebSearch(max_searches=_MAX_SEARCHES, timezone=self._zone.key),
+        )
+        return self._router.generate_structured(Task.ANSWER_QUESTION, request).value
+
+    def _keep_note(self, message: ChatMessage, answer: AnswerReply) -> None:
+        if answer.media_note and message.reply_to_message_id is not None and self._album is not None:
+            if self._album.add_note(message.reply_to_message_id, answer.media_note):
+                logger.info("Noted kept media of message %s", message.reply_to_message_id)
+
+    def _chosen(self, answer: AnswerReply, found: _Found | None) -> list[MediaItem]:
+        """What the model picked to send, only from what was found: an id it made up sends nothing."""
+        if found is None:
+            return []
+        by_id = {item.pk: item for item in found.items}
+        picked = dict.fromkeys(media_id for media_id in answer.send_media if media_id in by_id)
+        return [by_id[media_id] for media_id in picked][:MAX_MEDIA_SENT]
 
     def _send(self, message: ChatMessage, text: str | None) -> int | None:
         if not text:
@@ -132,7 +172,7 @@ class Assistant:
             .first()
         )
 
-    def _render(self, message: ChatMessage, replying_to: str | None, now: datetime) -> str:
+    def _render(self, message: ChatMessage, replying_to: str | None, now: datetime, found: _Found | None) -> str:
         zone = self._zone
         earlier = (
             ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=message.sent_at)
@@ -147,11 +187,22 @@ class Assistant:
             asked.append(f"It replies to this message: {message_line(replied, zone)}")
         elif replying_to:
             asked.append(f"It replies to this message: {replying_to[:_MAX_REPLIED_LENGTH]}")
-        return "\n\n".join(
-            [
-                section("What you can do", list(self._capabilities)),
-                *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
-                section("Recent chat", [message_line(m, zone) for m in reversed(earlier)]),
-                section("The message to answer", asked),
-            ]
-        )
+        kept = self._album.kept(message.reply_to_message_id) if self._album and message.reply_to_message_id else None
+        if kept is not None:
+            # Known even after the chat is deleted, so a note can be left on a photo from last year.
+            asked.append(f"That message holds a kept photo or video: {self._album.lines([kept])[0]}")
+        sections = [
+            section("What you can do", list(self._capabilities)),
+            *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
+            section("Recent chat", [message_line(m, zone) for m in reversed(earlier)]),
+            section("The message to answer", asked),
+        ]
+        if found is not None and self._album is not None:
+            sections.append(section("Kept photos and videos found", self._found_lines(found)))
+        return "\n\n".join(sections)
+
+    def _found_lines(self, found: _Found) -> list[str]:
+        search = found.search
+        days = f", sent {search.sent_from or 'any time'} to {search.sent_to or 'now'}"
+        looked = f"You looked for: {', '.join(search.words) or 'anything'}{days}."
+        return [looked, *(self._album.lines(found.items) if found.items else ["Nothing matched."])]

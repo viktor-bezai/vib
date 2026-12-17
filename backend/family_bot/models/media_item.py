@@ -23,6 +23,8 @@ class MediaItem(models.Model):
     caption = models.TextField(blank=True)
     # What the AI saw when it arrived (a video: its preview frame; a round video: what was said), to find it later.
     description = models.TextField(blank=True, help_text="Empty when it could not be read.")
+    # What the family told the bot about it later, in a reply ("это выпускной Лизы"), one note a line.
+    notes = models.TextField(blank=True)
     telegram_file_id = models.CharField(max_length=255)
     media_type = models.CharField(max_length=64)
     size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
