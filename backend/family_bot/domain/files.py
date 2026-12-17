@@ -56,6 +56,8 @@ class IncomingFile:
     # Sent "as a file". Telegram's ids are typed, so a file can only be sent back as a file.
     is_document: bool = False
     preview: "IncomingFile | None" = None
+    # The same for every copy of a file, forwarded or sent again; file_id differs each time.
+    unique_id: str = ""
 
     @property
     def kind(self) -> FileKind:

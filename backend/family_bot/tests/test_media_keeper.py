@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -18,7 +19,8 @@ from family_bot.tests.fakes import FakeFiles, FakeSpeechModel, FakeStore, FakeTe
 FAMILY_CHAT = -1001
 SENT = datetime(2026, 12, 11, 18, 0, tzinfo=UTC)
 ZONE = ZoneInfo("America/Toronto")
-PHOTO = IncomingFile(file_id="photo_1", media_type="image/jpeg", size_bytes=200_000)
+PHOTO = IncomingFile(file_id="photo_1", media_type="image/jpeg", size_bytes=200_000, unique_id="AQAD1")
+OTHER_PHOTO = replace(PHOTO, file_id="photo_2", unique_id="AQAD2")
 
 
 class MediaKeeperTests(TestCase):
@@ -50,6 +52,18 @@ class MediaKeeperTests(TestCase):
         self.assertEqual((item.kind, item.caption, item.description), ("photo", "море!", "Лиза и Аня на пляже"))
         self.assertEqual(item.storage_key, "2026/12/2026-12-11_13-00_7.jpg")
         self.assertEqual(self.store.files[item.storage_key], (b"picture", "image/jpeg"))
+
+    def test_a_kept_photo_forwarded_back_to_the_chat_is_not_kept_twice(self) -> None:
+        self._send(PHOTO)
+        # Forwarded, or the bot's own copy shared again: a new file_id, the same file.
+        forwarded = IncomingFile(
+            file_id="photo_1_again", media_type="image/jpeg", size_bytes=200_000, unique_id="AQAD1"
+        )
+
+        self._send(forwarded, caption="помните?", message_id=8)
+
+        self.assertEqual(list(MediaItem.objects.values_list("message_id", flat=True)), [7])
+        self.assertEqual(self.store.puts, 1)
 
     def test_new_years_eve_is_filed_in_december_in_the_familys_time(self) -> None:
         self._send(PHOTO, sent_at=datetime(2027, 1, 1, 3, 30, tzinfo=UTC))
@@ -89,7 +103,7 @@ class MediaKeeperTests(TestCase):
     def test_a_night_run_stops_at_the_first_failure_so_a_down_store_cannot_hold_the_bot(self) -> None:
         self.store.down = True
         self._send(PHOTO)
-        self._send(PHOTO, message_id=8)
+        self._send(OTHER_PHOTO, message_id=8)
 
         self.assertEqual(self.keeper.copy_missing(), 0)
         attempts = list(MediaItem.objects.order_by("message_id").values_list("copy_attempts", flat=True))
@@ -98,7 +112,7 @@ class MediaKeeperTests(TestCase):
     def test_a_file_telegram_no_longer_gives_does_not_hold_back_newer_ones(self) -> None:
         self.store.down = True
         self._send(IncomingFile(file_id="gone_1", media_type="image/jpeg", size_bytes=1000))
-        self._send(PHOTO, message_id=8)
+        self._send(OTHER_PHOTO, message_id=8)
         self.store.down = False
         self.files.missing = {"gone_1"}
 
