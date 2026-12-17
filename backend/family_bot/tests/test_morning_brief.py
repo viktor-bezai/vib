@@ -148,8 +148,10 @@ class PhotoFromThisDayTests(TestCase):
     def test_the_photo_it_picks_comes_right_after_the_brief_with_its_line(self) -> None:
         self._brief_picks(self.year_ago.pk)
 
-        self.assertIn(f"- 1 year ago, id {self.year_ago.pk}:", self.model.requests[0].user)
-        self.assertNotIn(f"id {self.day_after.pk}:", self.model.requests[0].user)
+        # Only that section: a family member's or a memory's id can be the same number.
+        photos = self.model.requests[0].user.split("## Kept photos from this day")[1]
+        self.assertIn(f"- 1 year ago, id {self.year_ago.pk}:", photos)
+        self.assertNotIn(f"id {self.day_after.pk}:", photos)
         self.assertEqual(self.messenger.sent, [(CHAT, "☀️ Сегодня −3°.", None)])
         shared = OutgoingMedia("file_1", MediaKind.PHOTO, caption="Год назад: выпускной")
         self.assertEqual(self.messenger.media, [(CHAT, [shared], 1)])
