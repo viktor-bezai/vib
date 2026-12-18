@@ -374,7 +374,9 @@ Telegram group --long polling--> vib-bot container (one process)
     `2026/12/2026-12-11_13-00_<message id>.jpg` in the family's time, so they sort like an album.
   - **Split** (Viktor, 2026-12-17): 1) keep every photo and video, with the admin (#280);
     2) "@бот покажи фото ..." finds matching ones, and a reply "бот, это ..." to a photo leaves a
-    note on it (built, Postgres full-text search in Russian, one search per question). It points
+    note on it (built, Postgres full-text search in Russian, one search per question; named days
+    win over words, so "фото с лета" with the word "лето" still finds the summer photos, and the
+    model sees which ones matched the words and which only the days). It points
     to them in the chat (a reply on one photo, links to several); copies only on a direct ask
     ("пришли копию", "из хранилища") or when the original was deleted (Viktor, 2026-12-17);
     the search scans every kept item, fine for a family; past about 10,000, store a

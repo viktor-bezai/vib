@@ -13,7 +13,7 @@ from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import MAX_MEDIA_SENT, AnswerReply, MediaDelivery, MediaSearch
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, MediaItem
-from family_bot.services.album import Album
+from family_bot.services.album import Album, SearchResult
 from family_bot.services.capabilities import Feature, all_capabilities
 from family_bot.services.chat_lines import message_line, section
 from family_bot.services.family_state import FamilyState
@@ -41,10 +41,10 @@ NOTICE_GAP = timedelta(hours=6)
 
 @dataclass(frozen=True)
 class _Found:
-    """What the answer asked to look for among the kept photos and videos, and what matched."""
+    """What the answer asked to look for among the kept photos and videos, and what was found."""
 
     search: MediaSearch
-    items: list[MediaItem]
+    result: SearchResult
 
 
 class Assistant:
@@ -171,7 +171,7 @@ class Assistant:
         """What the model picked to send, only from what was found: an id it made up sends nothing."""
         if found is None:
             return []
-        by_id = {item.pk: item for item in found.items}
+        by_id = {item.pk: item for item in found.result.items}
         picked = dict.fromkeys(media_id for media_id in answer.send_media if media_id in by_id)
         return [by_id[media_id] for media_id in picked][:MAX_MEDIA_SENT]
 
@@ -235,4 +235,10 @@ class Assistant:
         if search.sent_from or search.sent_to:
             days = f", sent from {search.sent_from or 'the start'} to {search.sent_to or 'now'}"
         looked = f"You looked for: {', '.join(search.words) or 'anything'}{days}."
-        return [looked, *(self._album.lines(found.items) if found.items else ["Nothing matched."])]
+        result = found.result
+        if not result.items:
+            return [looked, "Nothing matched."]
+        lines = [looked, *self._album.lines(result.matched)]
+        if result.same_days:
+            lines += ["From those days, but no word matched:", *self._album.lines(result.same_days)]
+        return lines
