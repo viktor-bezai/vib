@@ -4,7 +4,8 @@
 # Dev tools go in requirements-dev.in.
 
 # Core
-Django>=5.2.18,<6.0
+# The floor is the patched version we run: GitHub reads it as our version, and an older one has known holes.
+Django>=5.2.20,<6.0
 djangorestframework>=3.16.1,<4.0
 psycopg2-binary>=2.9.10
 python-dotenv>=1.2.4
