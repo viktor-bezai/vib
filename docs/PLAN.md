@@ -205,7 +205,9 @@ Telegram group --long polling--> vib-bot container (one process)
   for now (see "When it grows" above). If memory grows, only that strategy changes (for example to a
   search), not the services. Answers send the family and memories as a cached `context` before the
   parts that change every call, and keep their cache for an hour (`AI_ROUTES[...].cache`): on real
-  traffic that cut their cost by 15-30% (2026-12-18). The data itself lives only in our database; Anthropic sees it only
+  traffic that cut their cost by 15-30% (2026-12-18). A new memory resets that cache, and a 1-hour
+  write costs 2x against 1.25x: if `AIUsage` shows answers mostly writing the cache, not reading
+  it (memories changing many times an hour), go back to "5m". The data itself lives only in our database; Anthropic sees it only
   inside a call and does not train on it.
 - **Allowlist.** The bot only works in `FAMILY_CHAT_ID`. Anything else gets no reply and no AI call.
 - **The bot runs only on the server** (Viktor, 2026-12-12). Local runs use a separate dev bot in its
