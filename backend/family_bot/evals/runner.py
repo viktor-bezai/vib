@@ -31,6 +31,7 @@ from family_bot.evals.cases import (
     WantEvent,
     WantMemory,
 )
+from family_bot.evals.clauses import main_clauses
 from family_bot.messaging.ports import OutgoingMedia, Pointed, PointTarget
 from family_bot.models import AIUsage, ChatMessage, Event, FamilyMember, Joke, MediaItem, Memory, Reminder
 from family_bot.services import (
@@ -318,6 +319,12 @@ def _answers(
     answer = messenger.sent[0]
     problems += [f"none of {group}" for group in case.must_have if not _has(answer, group)]
     problems += [f"matches '{pattern}'" for pattern in case.must_not if re.search(pattern, answer, re.IGNORECASE)]
+    clauses = main_clauses(answer)
+    problems += [
+        f"says '{pattern}'"
+        for pattern in case.must_not_say
+        if any(re.search(pattern, clause, re.IGNORECASE) for clause in clauses)
+    ]
     return problems
 
 
