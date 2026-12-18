@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -7,7 +7,7 @@ from django.test import TestCase
 from family_bot.ai.ports import BudgetExceeded, ProviderUnavailable, Task, TokenUsage
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.answers import AnswerReply
-from family_bot.models import ChatMessage, Event, FamilyMember
+from family_bot.models import ChatMessage, Event, FamilyMember, Memory
 from family_bot.services import Assistant, BurstAnalyzer, ConfirmationWriter
 from family_bot.services.assistant import FAILED_REPLY, NO_BUDGET_REPLY
 from family_bot.tests.fakes import FakeMessenger, FakeTextModel
@@ -35,6 +35,25 @@ class AssistantTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [(CHAT, "В пятницу в 17:00.", 7)])
 
+    def test_the_cached_context_is_the_same_an_hour_later_and_the_time_is_not_in_it(self) -> None:
+        # If anything that changes per call slips into the context, the cache never hits and the bill grows.
+        Memory.objects.create(kind=Memory.Kind.FACT, text="размер обуви 37")
+        later = NOW + timedelta(hours=1)
+        second = ChatMessage.objects.create(
+            chat_id=CHAT, message_id=8, author=self.kid, author_telegram_id=2, text="@bot а во сколько?", sent_at=later
+        )
+        router = ModelRouter({Task.ANSWER_QUESTION: self.model}, {Task.ANSWER_QUESTION: Decimal("2")}, lambda: later)
+
+        self.assistant.answer(self.question)
+        Assistant(router, self.messenger, CHAT, TORONTO, clock=lambda: later).answer(second)
+
+        first, again = self.model.requests
+        self.assertEqual(first.context, again.context)
+        self.assertIn("размер обуви 37", first.context)
+        self.assertIn("Саша", first.context)
+        self.assertNotIn("Now:", first.context)
+        self.assertIn("Now: 2026-12-10 Thu 20:00", first.user)
+
     def test_a_repeating_plan_from_months_ago_is_still_known_and_a_past_one_is_not(self) -> None:
         Event.objects.create(chat_id=CHAT, title="Бассейн", starts_on=date(2026, 9, 1), recurrence="FREQ=WEEKLY")
         Event.objects.create(chat_id=CHAT, title="Ярмарка", starts_on=date(2026, 12, 1))
@@ -52,7 +71,7 @@ class AssistantTests(TestCase):
 
         assistant.answer(self.question)
 
-        can_do = self.model.requests[0].user.split("\n\n")[0]
+        can_do = self.model.requests[0].context.split("\n\n")[0]
         self.assertIn("What you can do", can_do)
         self.assertIn("remember plans from the chat", can_do)
         # Reminders are saved, but until something sends them the bot must not offer them.

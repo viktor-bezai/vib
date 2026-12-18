@@ -13,7 +13,7 @@ from family_bot.domain.media import MediaKind
 from family_bot.messaging.ports import OutgoingMedia, PointTarget
 from family_bot.messaging.telegram.messenger import TelegramMessenger
 from family_bot.models import ChatMessage, FamilyMember, MediaItem
-from family_bot.services import Album, Assistant
+from family_bot.services import Album, Assistant, SearchResult
 from family_bot.services.assistant import ERASE_FAILED_REPLY, ERASE_NOT_ALLOWED_REPLY
 from family_bot.tests.fakes import FakeMessenger, FakeStore, FakeTextModel
 
@@ -52,8 +52,8 @@ class AlbumSearchTests(TestCase):
 
         found = self.album.find(_search("выпускной"))
 
-        self.assertCountEqual(found, [graduation, noted])
-        self.assertNotIn(seen, found)  # "выпускника" is another word, not a form of "выпускной".
+        self.assertCountEqual(found.matched, [graduation, noted])
+        self.assertNotIn(seen, found.items)  # "выпускника" is another word, not a form of "выпускной".
 
     def test_days_are_the_familys_days(self) -> None:
         # 22:30 in Toronto on May 31 is already June 1 in UTC; it still belongs to May.
@@ -62,7 +62,17 @@ class AlbumSearchTests(TestCase):
 
         found = self.album.find(_search(sent_from=date(2026, 5, 1), sent_to=date(2026, 5, 31)))
 
-        self.assertEqual(found, [late_may])
+        self.assertEqual(found.items, [late_may])
+
+    def test_named_days_still_find_their_photos_when_no_word_matches(self) -> None:
+        # "фото с лета" often comes with the word "лето", which no caption says.
+        summer = date(2026, 6, 1), date(2026, 8, 31)
+        beach = _kept(1, datetime(2026, 7, 23, 12, 0, tzinfo=TORONTO), description="Девочка на пляже у моря")
+        _kept(2, datetime(2026, 12, 15, 12, 0, tzinfo=TORONTO), description="Ёлка в гостиной")
+
+        found = self.album.find(_search("лето", sent_from=summer[0], sent_to=summer[1]))
+
+        self.assertEqual(found, SearchResult(matched=[], same_days=[beach]))
 
 
 class AskingForPhotosTests(TestCase):
