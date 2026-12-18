@@ -39,6 +39,21 @@ _MAX_WORDS = 40
 _LANGUAGE = "russian"
 
 
+class SearchResult(NamedTuple):
+    """What a search found: what fits all of it, and, when it names days, the rest of those days.
+
+    The days are the stronger signal: "фото с лета" may come with the word "лето", which no caption says,
+    and the summer photos must still be found. The model sees the two apart and picks what fits.
+    """
+
+    matched: list[MediaItem]
+    same_days: list[MediaItem]
+
+    @property
+    def items(self) -> list[MediaItem]:
+        return [*self.matched, *self.same_days]
+
+
 class ThisDay(NamedTuple):
     """A kept photo from this day long ago, and how long ago ("1 year ago")."""
 
@@ -105,15 +120,21 @@ class Album:
         logger.info("Erased kept media of message %s, as its owner asked", item.message_id)
         return True
 
-    def find(self, search: MediaSearch) -> list[MediaItem]:
-        """The best matches, best first; by date alone, the newest first."""
+    def find(self, search: MediaSearch) -> SearchResult:
+        """The best matches, best first; by date alone, the newest first. At most MAX_FOUND in all."""
         items = MediaItem.objects.filter(chat_id=self._chat_id).select_related("author")
         if search.sent_from is not None:
             items = items.filter(sent_at__gte=self._start_of(search.sent_from))
         if search.sent_to is not None:
             items = items.filter(sent_at__lt=self._start_of(search.sent_to + timedelta(days=1)))
         words = [word.strip() for word in search.words if word.strip()]
-        return list((self._matching(items, words) if words else items.order_by("-sent_at"))[:MAX_FOUND])
+        if not words:
+            return SearchResult(matched=list(items.order_by("-sent_at")[:MAX_FOUND]), same_days=[])
+        matched = list(self._matching(items, words)[:MAX_FOUND])
+        if search.sent_from is None and search.sent_to is None:
+            return SearchResult(matched=matched, same_days=[])
+        rest = items.exclude(pk__in=[item.pk for item in matched]).order_by("-sent_at")
+        return SearchResult(matched=matched, same_days=list(rest[: MAX_FOUND - len(matched)]))
 
     def from_this_day(self, today: date) -> list[ThisDay]:
         """Kept photos and videos from this day half a year and whole years ago, the newest first."""

@@ -38,11 +38,25 @@ class FamilyState:
         )
 
     def sections(self) -> list[str]:
+        return [self._now_line(), *self.lasting_sections(), *self._plan_sections()]
+
+    def lasting_sections(self) -> list[str]:
+        """Who the family is and what the bot remembers: the same from call to call, so it can be cached."""
         return [
-            f"Now: {local_time(self.now, self.zone)} ({self.zone.key})",
             section("Family", [member_line(member) for member in self.members]),
             section("Topics", [", ".join(self.topics)]),
             section("Memories", [memory_line(memory) for memory in self.memories]),
+        ]
+
+    def current_sections(self) -> list[str]:
+        """The time and what is planned: these change often, so they come after the cached part."""
+        return [self._now_line(), *self._plan_sections()]
+
+    def _now_line(self) -> str:
+        return f"Now: {local_time(self.now, self.zone)} ({self.zone.key})"
+
+    def _plan_sections(self) -> list[str]:
+        return [
             section("Upcoming events", [event_line(event) for event in self.events]),
             section("Pending reminders", [reminder_line(reminder, self.zone) for reminder in self.reminders]),
             section("Morning brief", [self._brief_line()]),

@@ -5,7 +5,14 @@ from collections.abc import Sequence
 
 import anthropic
 import pydantic
-from anthropic.types import ContentBlock, ContentBlockParam, Message, MessageParam, ToolUnionParam
+from anthropic.types import (
+    CacheControlEphemeralParam,
+    ContentBlock,
+    ContentBlockParam,
+    Message,
+    MessageParam,
+    ToolUnionParam,
+)
 
 from family_bot.ai.ports import (
     AIError,
@@ -41,10 +48,11 @@ _MAX_RESUMES = 3
 class AnthropicTextModel:
     """Adapter: a TextModel on the Claude Messages API, with structured outputs."""
 
-    def __init__(self, client: anthropic.Anthropic, model_id: str, effort: str) -> None:
+    def __init__(self, client: anthropic.Anthropic, model_id: str, effort: str, cache_ttl: str) -> None:
         self._client = client
         self._model_id = model_id
         self._effort = effort
+        self._cache: CacheControlEphemeralParam = {"type": "ephemeral", "ttl": cache_ttl}
 
     @property
     def model_id(self) -> str:
@@ -55,7 +63,7 @@ class AnthropicTextModel:
         # and a refused or cut-off answer is billed too.
         schema = anthropic.transform_schema(request.schema.model_json_schema())
         tools = _tools(request.web_search)
-        messages: list[MessageParam] = [{"role": "user", "content": _user_content(request)}]
+        messages: list[MessageParam] = [{"role": "user", "content": self._user_content(request)}]
         usage = TokenUsage(input_tokens=0, output_tokens=0)
         container: str | None = None
         for turn in range(_MAX_RESUMES + 1):
@@ -96,7 +104,7 @@ class AnthropicTextModel:
             return self._client.messages.create(
                 model=self._model_id,
                 max_tokens=request.max_tokens,
-                system=[{"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}],
+                system=[{"type": "text", "text": request.system, "cache_control": self._cache}],
                 messages=messages,
                 output_config={"effort": self._effort, "format": {"type": "json_schema", "schema": schema}},
                 tools=tools or anthropic.omit,
@@ -109,14 +117,18 @@ class AnthropicTextModel:
         except anthropic.AnthropicError as error:
             raise AIError(str(error)) from error
 
-
-def _user_content(request: StructuredRequest[OutputT]) -> str | list[ContentBlockParam]:
-    if not request.attachments:
-        return request.user
-    return [
-        *(_attachment_block(attachment) for attachment in request.attachments),
-        {"type": "text", "text": request.user},
-    ]
+    def _user_content(self, request: StructuredRequest[OutputT]) -> str | list[ContentBlockParam]:
+        if not request.attachments and not request.context:
+            return request.user
+        # The context goes first with its own cache mark, so a call reads it from the cache with the system prompt.
+        context: list[ContentBlockParam] = (
+            [{"type": "text", "text": request.context, "cache_control": self._cache}] if request.context else []
+        )
+        return [
+            *context,
+            *(_attachment_block(attachment) for attachment in request.attachments),
+            {"type": "text", "text": request.user},
+        ]
 
 
 def _attachment_block(attachment: Attachment) -> ContentBlockParam:

@@ -15,6 +15,9 @@ from family_bot.domain.jokes import JokePolicy
 
 _REQUIRED_SECRETS = ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "FAMILY_CHAT_ID")
 _STORAGE_SECRETS = ("SPACES_ACCESS_KEY_ID", "SPACES_SECRET_ACCESS_KEY")
+# A 1-hour cache costs 2x to write against 1.25x, so it pays only when calls often come 5-60 minutes apart.
+_CACHE_TTLS = ("5m", "1h")
+_DEFAULT_CACHE_TTL = "5m"
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,8 @@ class Route:
     model_id: str
     effort: str
     monthly_budget_usd: Decimal
+    # How long the prompt stays cached: "5m", or "1h" for a task whose calls come minutes to an hour apart.
+    cache_ttl: str
 
 
 @dataclass(frozen=True)
@@ -172,9 +177,16 @@ def _routes(raw: Mapping[str, Mapping[str, str]], problems: list[str]) -> dict[T
             problems.append(f"AI_ROUTES[{task.value}] names {route['model']}, which is not in the catalog")
         elif CATALOG[route["model"]].kind is not kind:
             problems.append(f"AI_ROUTES[{task.value}] needs a {kind} model, and {route['model']} is not one")
+        elif route.get("cache", _DEFAULT_CACHE_TTL) not in _CACHE_TTLS:
+            problems.append(f"AI_ROUTES[{task.value}].cache must be one of {', '.join(_CACHE_TTLS)}")
         else:
             budget = _budget(route["budget_usd"], f"AI_ROUTES[{task.value}].budget_usd", problems)
-            routes[task] = Route(model_id=route["model"], effort=route.get("effort", ""), monthly_budget_usd=budget)
+            routes[task] = Route(
+                model_id=route["model"],
+                effort=route.get("effort", ""),
+                monthly_budget_usd=budget,
+                cache_ttl=route.get("cache", _DEFAULT_CACHE_TTL),
+            )
     return routes
 
 

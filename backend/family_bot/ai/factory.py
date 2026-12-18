@@ -26,7 +26,10 @@ def _anthropic_client(api_key: str) -> anthropic.Anthropic:
 
 def _anthropic(spec: ModelSpec, route: Route, config: BotConfig) -> TextModel:
     return AnthropicTextModel(
-        client=_anthropic_client(config.anthropic_api_key), model_id=spec.model_id, effort=route.effort
+        client=_anthropic_client(config.anthropic_api_key),
+        model_id=spec.model_id,
+        effort=route.effort,
+        cache_ttl=route.cache_ttl,
     )
 
 
