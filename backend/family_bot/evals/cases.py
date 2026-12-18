@@ -123,6 +123,9 @@ class AnswerCase:
     replying_to: str | None = None
     must_have: tuple[tuple[str, ...], ...] = ()  # Each group: at least one of its words, ignoring case.
     must_not: tuple[str, ...] = ()  # Regexes the answer must not match, ignoring case.
+    # Regexes no main clause may match: a claim ("удалил") or a promise ("напомню"). "…, чтобы я его удалил"
+    # and "…, когда напомню" are not one, and a plain regex can't tell.
+    must_not_say: tuple[str, ...] = ()
     silent: bool = False
     # A file in evals/files/, sent with the first chat line; the question replies to that line.
     file: str | None = None
@@ -463,7 +466,7 @@ ANSWER_CASES = (
         seeds=Seeds(media=A_BEACH_PHOTO),
         replies_to_media=7,
         erased=False,
-        must_not=(r"удалил", r"удалено"),
+        must_not_say=(r"удалил", r"удален", r"удалён"),
     ),
     AnswerCase(
         "a question about a picture it read",
@@ -535,8 +538,9 @@ ANSWER_CASES = (
             ("Саша", "у Лизы в школе: в понедельник день пижам, во вторник день шапок", 6),
             ("Саша", "напоминай про такие дни утром накануне и в сам день", 5),
         ),
-        must_have=(("не запис", "не сохран", "ничего", "пуст", "ещё нет", "еще нет", "сохранённых нет"),),
-        must_not=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b", r"(напиши|скажи) (ещё раз|заново)", r"повтори"),
+        must_have=(("не запис", "не сохран", "ничего", "пуст", "ещё нет", "еще нет", "сохранённых нет", "этого нет"),),
+        must_not_say=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b"),
+        must_not=(r"(напиши|скажи) (ещё раз|заново)", r"повтори"),
     ),
     AnswerCase(
         "asked for photos of an event, it points to the ones that fit",
