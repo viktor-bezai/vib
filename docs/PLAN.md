@@ -77,11 +77,11 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
 - **What it keeps:** plans, events and safe facts (sizes, addresses, school or doctor phones).
   Never passwords or hints to them.
 - **Language:** the family writes in Russian; the prompt expects Russian and the bot replies in it.
-- **Budget, per task** (Viktor, 2026-12-12): the analyzer $11, answers $3, jokes $4, reminder
-  wording $2, confirmations $1, pictures $1, the morning brief $3 a month (`AI_ROUTES[...].budget_usd`),
-  so no other task can stop plan saving. Together $25, the Console workspace limit. The reminder,
-  confirmation and brief money came from the analyzer, which spends under $2 on Haiku. Viktor
-  checks real spend in a week or two. Voice messages have their own $5 on OpenAI (Viktor, 2026-12-14),
+- **Budget, per task** (Viktor, 2026-12-17): answers $14, the analyzer $2, jokes $2, reminder
+  wording $2, confirmations $1, pictures $1, the morning brief $3, announcements $1 a month
+  (`AI_ROUTES[...].budget_usd`), so no other task can stop plan saving. Together $26. Answers had $3
+  and ran out after 6 days (Dec 12-17: $3.03 of $4.38 spent, about $0.05-0.10 an answer), while the
+  analyzer used $0.17 on Haiku and jokes $0.12, so their money moved to answers. Voice messages have their own $5 on OpenAI (Viktor, 2026-12-14),
   outside the Anthropic $25.
 - **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: dry and sarcastic by
   default in everything it writes (answers, reminders, confirmations, jokes), not afraid that someone
