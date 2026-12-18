@@ -343,9 +343,16 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against the budgets (see
-      "Budget, per task", and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
-      if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against
+      the budgets (see "Budget, per task", and $5 for voice), and the brief's real cost a day. Every
+      eligible conversation costs a joke call, so jokes may run out late in a busy month; if so, move
+      budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
+- [ ] **Check (around 2026-12-21):** the answers' 1-hour cache (#287) in `AIUsage`: most answers
+      should read the cache, not write it, and cost about $0.04-0.07 instead of ~$0.10. If they mostly
+      write it, go back to "5m" (see "What the AI sees"). Then delete this line.
+- [ ] **Check (2026-12-19):** Dependabot alerts 222-225 (Django < 5.2.19) close by themselves once
+      GitHub re-scans `preview` (#290; we run 5.2.20). If still open, dismiss them as not affected,
+      with a link to #290. Then delete this line.
 
 ### 1.6 Later (only if wanted)
 
