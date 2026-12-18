@@ -81,8 +81,9 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   wording $2, confirmations $1, pictures $1, the morning brief $3, announcements $1 a month
   (`AI_ROUTES[...].budget_usd`), so no other task can stop plan saving. Together $29. Answers had $3
   and ran out after 6 days (Dec 12-17: $3.03 of $4.38 spent, about $0.05-0.10 an answer), while the
-  analyzer used $0.17 on Haiku and jokes $0.12, so most of their money moved to answers, with room left for a busy month. Voice messages have their own $5 on OpenAI (Viktor, 2026-12-14),
-  outside the Anthropic $25.
+  analyzer used $0.17 on Haiku and jokes $0.12, so most of their money moved to answers, with room
+  left for a busy month. Voice messages have their own $5 on OpenAI (Viktor, 2026-12-14),
+  outside the Anthropic $35.
 - **Tone and humor** (Viktor, 2026-12-12): the bot talks like one of the family: dry and sarcastic by
   default in everything it writes (answers, reminders, confirmations, jokes), not afraid that someone
   gets a bit offended. One voice for all of them, `ai/prompts/voice_v1.md`; the family's rules and
@@ -215,8 +216,9 @@ Telegram group --long polling--> vib-bot container (one process)
   (`Memory.source_message` is `SET_NULL`, so the fact outlives its message). The API does not train
   on our data by default. Logs carry ids, token counts and timings, never message text.
 - **Where the money comes from.** The bot uses the Console workspace `family-bot` (its own key and a
-  spend limit of $25). The organization is shared with EnvolPrep, so the bot can never use up
-  EnvolPrep's credit, and each one's usage shows apart. The Max plan gives a $100 promotional API
+  spend limit of $35, raised from $25 on 2026-12-17 so the task budgets ($29) and evals ($5) fit
+  under it). The organization is shared with EnvolPrep, so the bot can never use up EnvolPrep's
+  credit, and each one's usage shows apart. The Max plan gives a $100 promotional API
   credit, granted monthly so far; no payment method is on file. A "no credit" error from the API is
   handled like the budget stop below.
 - **Spend has a hard stop in our code too.** Every AI call writes an `AIUsage` row (task, model,
