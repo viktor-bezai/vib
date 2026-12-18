@@ -52,7 +52,7 @@ class AssistantTests(TestCase):
 
         assistant.answer(self.question)
 
-        can_do = self.model.requests[0].user.split("\n\n")[0]
+        can_do = self.model.requests[0].context.split("\n\n")[0]
         self.assertIn("What you can do", can_do)
         self.assertIn("remember plans from the chat", can_do)
         # Reminders are saved, but until something sends them the bot must not offer them.

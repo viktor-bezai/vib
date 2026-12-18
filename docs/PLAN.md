@@ -111,7 +111,8 @@ It must stay cheap (about $1 a month) and private (only our group, raw messages 
   On prod: `scripts/prod/exec-backend.sh python manage.py export_family_data > family.json`.
   **When it grows:** every prompt gets all active memories (`AllMemories`). Switch `MemoryContext`
   to a search (by topic, then Postgres full-text over `text` and `source_text`) when the memories
-  section passes about 20,000 tokens (roughly 600 memories), or answers start missing facts.
+  section passes about 20,000 tokens, or answers start missing facts. A memory with its own words
+  is about 130 tokens (41 memories were ~5-6k tokens on 2026-12-18), so that is about 150 memories.
   The database itself keeps the history rules: one brief time in use, a replaced memory is always
   archived, and a family member with memories can't be deleted (make them inactive). Deleting a
   memory in the admin erases it and every older version, for words that must go (a password).
@@ -201,8 +202,10 @@ Telegram group --long polling--> vib-bot container (one process)
   lift the budget, or reach outside the family chat.
 - **What the AI sees.** Each call gets the family list, all rules and preferences, and the facts and
   dates that matter, chosen by a `MemoryContext` strategy. For one family that is simply all of them
-  (a few thousand tokens at most). If memory grows, only that strategy changes (for example to a
-  search), not the services. The data itself lives only in our database; Anthropic sees it only
+  for now (see "When it grows" above). If memory grows, only that strategy changes (for example to a
+  search), not the services. Answers send the family and memories as a cached `context` before the
+  parts that change every call, and keep their cache for an hour (`AI_ROUTES[...].cache`): on real
+  traffic that cut their cost by 15-30% (2026-12-18). The data itself lives only in our database; Anthropic sees it only
   inside a call and does not train on it.
 - **Allowlist.** The bot only works in `FAMILY_CHAT_ID`. Anything else gets no reply and no AI call.
 - **The bot runs only on the server** (Viktor, 2026-12-12). Local runs use a separate dev bot in its
@@ -338,8 +341,8 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against the budgets ($11 / $3 /
-      $4 / $2 / $1 / $1 / $3, and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against the budgets (see
+      "Budget, per task", and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
       if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
 
 ### 1.6 Later (only if wanted)

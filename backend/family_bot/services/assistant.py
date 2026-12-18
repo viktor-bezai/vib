@@ -135,9 +135,11 @@ class Assistant:
             logger.exception("Answer to message %s sent but not saved", message.message_id)
 
     def _ask(self, message: ChatMessage, replying_to: str | None, now: datetime, found: _Found | None) -> AnswerReply:
+        state = FamilyState.load(self._chat_id, now, self._zone, self._memory_context)
         request = StructuredRequest(
             system=with_voice(_PROMPT),
-            user=self._render(message, replying_to, now, found),
+            context="\n\n".join([section("What you can do", list(self._capabilities)), *state.lasting_sections()]),
+            user=self._render(message, replying_to, state, found),
             schema=AnswerReply,
             max_tokens=_MAX_TOKENS,
             web_search=WebSearch(max_searches=_MAX_SEARCHES, timezone=self._zone.key),
@@ -198,7 +200,7 @@ class Assistant:
             .first()
         )
 
-    def _render(self, message: ChatMessage, replying_to: str | None, now: datetime, found: _Found | None) -> str:
+    def _render(self, message: ChatMessage, replying_to: str | None, state: FamilyState, found: _Found | None) -> str:
         zone = self._zone
         earlier = (
             ChatMessage.objects.filter(chat_id=self._chat_id, sent_at__lte=message.sent_at)
@@ -219,8 +221,7 @@ class Assistant:
             asked.append(f"That message holds a kept photo or video: {self._album.lines([kept])[0]}")
             asked.append(f"Deleting it: {self._album.deleting_rule(message.author_telegram_id)}")
         sections = [
-            section("What you can do", list(self._capabilities)),
-            *FamilyState.load(self._chat_id, now, zone, self._memory_context).sections(),
+            *state.current_sections(),
             section("Recent chat", [message_line(m, zone) for m in reversed(earlier)]),
             section("The message to answer", asked),
         ]

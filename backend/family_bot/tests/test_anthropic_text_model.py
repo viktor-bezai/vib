@@ -44,7 +44,7 @@ def _model(status: int, body: dict) -> AnthropicTextModel:
     client = anthropic.Anthropic(
         api_key="test", max_retries=0, http_client=anthropic.DefaultHttpxClient(transport=transport)
     )
-    return AnthropicTextModel(client=client, model_id="claude-haiku-5-5", effort="low")
+    return AnthropicTextModel(client=client, model_id="claude-haiku-5-5", effort="low", cache_ttl="5m")
 
 
 def _search_turn(content: list[dict], stop_reason: str) -> dict:
@@ -62,7 +62,7 @@ SEARCH_REQUEST = StructuredRequest(
 )
 
 
-def _replaying(responses: list[tuple[int, dict]], sent: list[dict]) -> AnthropicTextModel:
+def _replaying(responses: list[tuple[int, dict]], sent: list[dict], cache_ttl: str = "5m") -> AnthropicTextModel:
     """The adapter on a client that answers each request with the next response and keeps what was sent."""
     replies = iter(responses)
 
@@ -74,7 +74,7 @@ def _replaying(responses: list[tuple[int, dict]], sent: list[dict]) -> Anthropic
     client = anthropic.Anthropic(
         api_key="test", max_retries=0, http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(respond))
     )
-    return AnthropicTextModel(client=client, model_id="claude-haiku-5-5", effort="low")
+    return AnthropicTextModel(client=client, model_id="claude-haiku-5-5", effort="low", cache_ttl=cache_ttl)
 
 
 def _error(status: int, error_type: str, error_code: str | None = None) -> AnthropicTextModel:
@@ -95,6 +95,20 @@ class AnthropicTextModelTests(SimpleTestCase):
         blocks = sent[0]["messages"][0]["content"]
         self.assertEqual([block["type"] for block in blocks], ["document", "image", "text"])
         self.assertEqual(blocks[0]["source"]["media_type"], "application/pdf")
+
+    def test_the_context_comes_first_and_is_cached_with_the_system_prompt(self) -> None:
+        # The context must sit right after the system prompt, both with the route's TTL, or the cache never hits.
+        sent: list[dict] = []
+        request = StructuredRequest(system="s", user="u", schema=Answer, max_tokens=100, context="family")
+
+        _replaying([(200, _message(json.dumps({"text": "ok"})))], sent, cache_ttl="1h").generate_structured(request)
+
+        cache = {"type": "ephemeral", "ttl": "1h"}
+        self.assertEqual(sent[0]["system"][0]["cache_control"], cache)
+        self.assertEqual(
+            sent[0]["messages"][0]["content"],
+            [{"type": "text", "text": "family", "cache_control": cache}, {"type": "text", "text": "u"}],
+        )
 
     def test_parses_the_answer_and_its_usage(self) -> None:
         result = _model(200, _message(json.dumps({"text": "Привет"}))).generate_structured(REQUEST)

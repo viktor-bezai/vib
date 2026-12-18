@@ -95,6 +95,9 @@ class StructuredRequest(Generic[OutputT]):
     web_search: WebSearch | None = None
     # Shown to the model before the user text.
     attachments: tuple[Attachment, ...] = ()
+    # What rarely changes between calls (the family, memories), sent before `user` and cached with the system
+    # prompt. Anything that changes every call, like the time, belongs in `user`, or the cache never hits.
+    context: str = ""
 
 
 @dataclass(frozen=True)
