@@ -12,7 +12,7 @@ from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
 from family_bot.domain.brief import BriefText, next_brief_at
 from family_bot.domain.schedule import next_start
-from family_bot.models import Event, MediaItem, Memory, Reminder
+from family_bot.models import MediaItem, Memory, Reminder
 from family_bot.services.album import Album, ThisDay
 from family_bot.services.chat_lines import section
 from family_bot.services.family_state import FamilyState
@@ -102,11 +102,12 @@ class MorningBrief:
     def write(self) -> Written:
         """The brief's words. When the AI fails, today's plans go out plain: the brief must not be lost to it."""
         now = self._clock()
-        plans = self._todays_plans(now)
+        state = FamilyState.load(self._chat_id, now, self._zone, self._memory_context)
+        plans = _todays_plans(state)
         this_day = self._album.from_this_day(now.astimezone(self._zone).date()) if self._album else []
         request = StructuredRequest(
             system=with_voice(_PROMPT),
-            user=self._render(now, plans, this_day),
+            user=self._render(state, plans, this_day),
             schema=BriefText,
             max_tokens=_MAX_TOKENS,
             web_search=WebSearch(max_searches=_MAX_SEARCHES, timezone=self._zone.key),
@@ -127,26 +128,7 @@ class MorningBrief:
         if written.memory is not None and self._album is not None:
             self._album.share(written.memory, written.memory_caption, reply_to=brief_message_id)
 
-    def _todays_plans(self, now: datetime) -> list[str]:
-        """Today's plans and the reminders someone asked for today, worked out here: a model reading RRULEs
-        or a list of all reminders can miss one."""
-        today_start = now.astimezone(self._zone).replace(hour=0, minute=0, second=0, microsecond=0)
-        today = today_start.date()
-        plans = []
-        for event in Event.objects.upcoming(self._chat_id, today):
-            start = next_start(event.starts_on, event.starts_at, event.recurrence, today_start, self._zone)
-            if start is not None and start.date() == today:
-                at = f"{event.starts_at:%H:%M} " if event.starts_at else ""
-                plans.append((event.starts_at is not None, at, event.title))
-        for reminder in Reminder.objects.pending_custom(self._chat_id):
-            due = reminder.due_at.astimezone(self._zone)
-            if due.date() == today:
-                plans.append((True, f"{due:%H:%M} ", reminder.text))
-        # Plans with no time first, then by time.
-        return [f"{at}{title}" for _, at, title in sorted(plans)]
-
-    def _render(self, now: datetime, plans: list[str], this_day: list[ThisDay]) -> str:
-        state = FamilyState.load(self._chat_id, now, self._zone, self._memory_context)
+    def _render(self, state: FamilyState, plans: list[str], this_day: list[ThisDay]) -> str:
         items = [f"- {memory.text}" for memory in state.memories if memory.kind == Memory.Kind.BRIEF_ITEM]
         sections = [
             *state.sections(),
@@ -162,6 +144,27 @@ class MorningBrief:
                 )
             )
         return "\n\n".join(sections)
+
+
+def _todays_plans(state: FamilyState) -> list[str]:
+    """Today's events and asked-for reminders, worked out here: a model reading RRULEs can miss one.
+
+    A reminder from earlier today that is still unsent counts too: it is about to go out.
+    """
+    today_start = state.now.astimezone(state.zone).replace(hour=0, minute=0, second=0, microsecond=0)
+    today = today_start.date()
+    plans = []
+    for event in state.events:
+        start = next_start(event.starts_on, event.starts_at, event.recurrence, today_start, state.zone)
+        if start is not None and start.date() == today:
+            at = f"{event.starts_at:%H:%M} " if event.starts_at else ""
+            plans.append((event.starts_at is not None, at, event.title))
+    for reminder in state.reminders:
+        due = reminder.due_at.astimezone(state.zone)
+        if due.date() == today:
+            plans.append((True, f"{due:%H:%M} ", reminder.text))
+    # Plans with no time first, then by time.
+    return [f"{at}{title}" for _, at, title in sorted(plans)]
 
 
 def _plain(plans: list[str]) -> str:
