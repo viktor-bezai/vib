@@ -312,6 +312,9 @@ Telegram group --long polling--> vib-bot container (one process)
       завтра" and "первое напоминание придёт утром 15-го", read from the chat while the plans had been
       refused. Plans and reminders in an answer now come only from the saved lists; a request seen
       only in the chat is said to be missing.
+- [x] **Fix:** the brief said the day was empty while "съездить в церковь" waited as a reminder at
+      10:00 (prod, 2026-12-20). "Today's plans" read only events; it now also holds today's custom
+      reminders, so the brief and its plain fallback both show them.
 - [x] **Fix:** nobody types a request twice (Viktor, 2026-12-12). A message with a refused action is
       marked (`ChatMessage.not_done_at`) and read again after each start, which most often follows a
       release; what works then is said ("Теперь получилось записать: ..."), a second refusal is only
@@ -343,9 +346,16 @@ Telegram group --long polling--> vib-bot container (one process)
       wrong ones, missed ones, duplicates. Tune the prompt, then delete this line.
 - [ ] **Check (two weeks after launch):** the jokes in the admin (`Joke`, kept 7 days) and how the
       family took them. Tune `joke_v1.md` or `FAMILY_BOT_JOKES`, then delete this line.
-- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against the budgets (see
-      "Budget, per task", and $5 for voice), and the brief's real cost a day. Every eligible conversation costs a joke call, so jokes may run out late in a busy month;
-      if so, move budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
+- [ ] **Check (two weeks after launch):** spend per task in `AIUsage` (cache columns too) against
+      the budgets (see "Budget, per task", and $5 for voice), and the brief's real cost a day. Every
+      eligible conversation costs a joke call, so jokes may run out late in a busy month; if so, move
+      budget from the analyzer (Viktor chose to wait and see, 2026-12-12).
+- [ ] **Check (around 2026-12-21):** the answers' 1-hour cache (#287) in `AIUsage`: most answers
+      should read the cache, not write it, and cost about $0.04-0.07 instead of ~$0.10. If they mostly
+      write it, go back to "5m" (see "What the AI sees"). Then delete this line.
+- [ ] **Check (2026-12-19):** Dependabot alerts 222-225 (Django < 5.2.19) close by themselves once
+      GitHub re-scans `preview` (#290; we run 5.2.20). If still open, dismiss them as not affected,
+      with a link to #290. Then delete this line.
 
 ### 1.6 Later (only if wanted)
 
