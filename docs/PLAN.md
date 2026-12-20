@@ -312,6 +312,9 @@ Telegram group --long polling--> vib-bot container (one process)
       завтра" and "первое напоминание придёт утром 15-го", read from the chat while the plans had been
       refused. Plans and reminders in an answer now come only from the saved lists; a request seen
       only in the chat is said to be missing.
+- [x] **Fix:** the brief said the day was empty while "съездить в церковь" waited as a reminder at
+      10:00 (prod, 2026-12-20). "Today's plans" read only events; it now also holds today's custom
+      reminders, so the brief and its plain fallback both show them.
 - [x] **Fix:** nobody types a request twice (Viktor, 2026-12-12). A message with a refused action is
       marked (`ChatMessage.not_done_at`) and read again after each start, which most often follows a
       release; what works then is said ("Теперь получилось записать: ..."), a second refusal is only

@@ -110,6 +110,25 @@ class MorningBriefTests(TestCase):
 
         self.assertEqual(self.messenger.sent, [(CHAT, "☀️ Сегодня:\n- 17:00 Репетиция", None)])
 
+    def test_a_reminder_asked_for_today_is_in_todays_plans(self) -> None:
+        # Prod, 2026-12-20: "съездить в церковь" was a custom reminder, and the brief said the day was empty.
+        Event.objects.create(chat_id=CHAT, title="Репетиция", starts_on=date(2026, 12, 11), starts_at=time(17, 0))
+        Reminder.objects.create(
+            chat_id=CHAT, kind=Reminder.Kind.CUSTOM, text="Съездить в церковь", due_at=NOW.replace(hour=10)
+        )
+        Reminder.objects.create(
+            chat_id=CHAT, kind=Reminder.Kind.CUSTOM, text="Купить ёлку", due_at=NOW + timedelta(days=1)
+        )
+        self.model.fail_with = ProviderUnavailable("down")
+
+        self._tick()
+        self.now = NOW.replace(hour=8)
+        self._tick()
+
+        self.assertEqual(
+            self.messenger.sent, [(CHAT, "☀️ Сегодня:\n- 10:00 Съездить в церковь\n- 17:00 Репетиция", None)]
+        )
+
 
 def _kept(message_id: int, sent_at: datetime) -> MediaItem:
     return MediaItem.objects.create(
