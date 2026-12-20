@@ -128,7 +128,8 @@ class MorningBrief:
             self._album.share(written.memory, written.memory_caption, reply_to=brief_message_id)
 
     def _todays_plans(self, now: datetime) -> list[str]:
-        """Today's plans, worked out here: a model reading RRULEs can miss one."""
+        """Today's plans and the reminders someone asked for today, worked out here: a model reading RRULEs
+        or a list of all reminders can miss one."""
         today_start = now.astimezone(self._zone).replace(hour=0, minute=0, second=0, microsecond=0)
         today = today_start.date()
         plans = []
@@ -137,6 +138,10 @@ class MorningBrief:
             if start is not None and start.date() == today:
                 at = f"{event.starts_at:%H:%M} " if event.starts_at else ""
                 plans.append((event.starts_at is not None, at, event.title))
+        for reminder in Reminder.objects.pending_custom(self._chat_id):
+            due = reminder.due_at.astimezone(self._zone)
+            if due.date() == today:
+                plans.append((True, f"{due:%H:%M} ", reminder.text))
         # Plans with no time first, then by time.
         return [f"{at}{title}" for _, at, title in sorted(plans)]
 
