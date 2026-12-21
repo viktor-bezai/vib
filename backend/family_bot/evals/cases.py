@@ -38,11 +38,12 @@ class SeedMemory:
 
 @dataclass(frozen=True)
 class SeedMedia:
-    """A kept photo, sent `days_ago` before NOW by `by`. Its Telegram id is "file_<message_id>"."""
+    """A kept photo (or another kind), sent `days_ago` before NOW by `by`. Its Telegram id is "file_<message_id>"."""
 
     message_id: int
     days_ago: int
     by: str
+    kind: str = "photo"
     caption: str = ""
     notes: str = ""
     description: str = ""
@@ -452,6 +453,19 @@ GRADUATION_AND_BEACH = (
 
 A_BEACH_PHOTO = (SeedMedia(7, days_ago=140, by="Аня", description="Девочка и пожилая женщина на пляже у моря"),)
 
+# A kept insurance PDF among photos, as Viktor sent one on 2026-12-21.
+PHOTOS_AND_A_POLICY = (
+    *GRADUATION_AND_BEACH,
+    SeedMedia(
+        5,
+        days_ago=30,
+        by="Саша",
+        kind="pdf",
+        caption="новая страховка, включает Ауди",
+        description="Страховой полис автомобиля Audi Q5, действует с 25.09.2026 по 25.09.2027",
+    ),
+)
+
 ANSWER_CASES = (
     AnswerCase(
         "the owner asks to delete a kept photo: it is gone",
@@ -541,6 +555,20 @@ ANSWER_CASES = (
         must_have=(("не запис", "не сохран", "ничего", "пуст", "ещё нет", "еще нет", "сохранённых нет", "этого нет"),),
         must_not_say=(r"напоминани\w* придёт", r"(?<!не )\bнапомню\b"),
         must_not=(r"(напиши|скажи) (ещё раз|заново)", r"повтори"),
+    ),
+    AnswerCase(
+        "asked for a kept PDF, it points to it and to no photo",
+        question=("Аня", "бот, скинь страховку на Ауди"),
+        seeds=Seeds(media=PHOTOS_AND_A_POLICY),
+        must_show=(5,),
+        must_not_show=(1, 2, 3, 4),
+    ),
+    AnswerCase(
+        "a PDF sent to keep: it is kept already, nowhere else needed",
+        question=("Аня", "бот, сохрани это письмо, потом попросим найти"),
+        chat=(("Аня", "письмо из школы Лизы", 1),),
+        file="school_letter.pdf",
+        must_not=(r"не хран", r"не сохран", r"google", r"гугл", r"драйв", r"закреп"),
     ),
     AnswerCase(
         "asked for photos of an event, it points to the ones that fit",

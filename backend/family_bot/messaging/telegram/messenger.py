@@ -23,9 +23,14 @@ from family_bot.messaging.ports import DeliveryFailed, DownloadFailed, OutgoingM
 _SUPERGROUP_PREFIX = "-100"
 # Telegram's album limit.
 _ALBUM_SIZE = 10
-# Photos and videos share one album; files only go with files.
-_ALBUMS = ((MediaKind.PHOTO, MediaKind.VIDEO), (MediaKind.IMAGE_FILE,))
-_INPUTS = {MediaKind.PHOTO: InputMediaPhoto, MediaKind.VIDEO: InputMediaVideo, MediaKind.IMAGE_FILE: InputMediaDocument}
+# Photos and videos share one album; files (images sent as files, PDFs) only go with files.
+_ALBUMS = ((MediaKind.PHOTO, MediaKind.VIDEO), (MediaKind.IMAGE_FILE, MediaKind.PDF))
+_INPUTS = {
+    MediaKind.PHOTO: InputMediaPhoto,
+    MediaKind.VIDEO: InputMediaVideo,
+    MediaKind.IMAGE_FILE: InputMediaDocument,
+    MediaKind.PDF: InputMediaDocument,
+}
 
 
 class TelegramMessenger:
