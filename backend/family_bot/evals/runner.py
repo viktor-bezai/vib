@@ -168,14 +168,14 @@ def _media(seed: SeedMedia, members: dict[str, FamilyMember]) -> MediaItem:
     return MediaItem.objects.create(
         chat_id=CHAT,
         message_id=seed.message_id,
-        kind="photo",
+        kind=seed.kind,
         author=members[seed.by],
         sent_at=NOW - timedelta(days=seed.days_ago),
         caption=seed.caption,
         notes=seed.notes,
         description=seed.description,
         telegram_file_id=f"file_{seed.message_id}",
-        media_type="image/jpeg",
+        media_type="application/pdf" if seed.kind == "pdf" else "image/jpeg",
     )
 
 

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class MediaKeeper:
-    """Use case: keeps every photo and video sent to the family chat, for good (docs/PLAN.md 1.6).
+    """Use case: keeps every photo, video and PDF sent to the family chat, for good (docs/PLAN.md 1.6).
 
     Each gets a row with Telegram's id and what the AI saw in it, and a copy in the private bucket. A copy that
     fails is tried again at night, up to MediaItem.MAX_COPY_ATTEMPTS times.
@@ -27,10 +27,10 @@ class MediaKeeper:
 
     @property
     def capabilities(self) -> tuple[str, ...]:
-        return ("keep every photo and video sent to the chat, for good, in private storage",)
+        return ("keep every photo, video and PDF sent to the chat, for good, in private storage",)
 
     def keep(self, message: IncomingMessage, saved: ChatMessage) -> None:
-        """Keeps the photo or video in a message the collector saved. Anything else is left alone."""
+        """Keeps the photo, video or PDF in a message the collector saved. Anything else is left alone."""
         file = message.file
         kind = file.media_kind if file is not None else None
         if file is None or kind is None:
@@ -111,7 +111,7 @@ class MediaKeeper:
 
 
 def erase_media(item: MediaItem, store: MediaStore) -> None:
-    """Deletes a kept photo or video for good: its copy first, so a failed delete never leaves a copy nobody can
+    """Deletes a kept file for good: its copy first, so a failed delete never leaves a copy nobody can
     find. Raises StoreFailed and keeps the row when the copy could not be deleted."""
     if item.storage_key:
         store.delete(item.storage_key)

@@ -6,7 +6,7 @@ from family_bot.models.family_member import FamilyMember
 
 
 class MediaItem(models.Model):
-    """A photo or video from the family chat, kept for good (docs/PLAN.md 1.6). Telegram's id sends it again for
+    """A photo, video or PDF from the family chat, kept for good (docs/PLAN.md 1.6). Telegram's id sends it again for
     free; our copy in the private bucket keeps it if that id ever stops working (a new bot token breaks them all).
     Not tied to its ChatMessage, which is deleted after 7 days.
     """
@@ -21,7 +21,8 @@ class MediaItem(models.Model):
     author = models.ForeignKey(FamilyMember, null=True, blank=True, on_delete=models.SET_NULL, related_name="media")
     sent_at = models.DateTimeField()
     caption = models.TextField(blank=True)
-    # What the AI saw when it arrived (a video: its preview frame; a round video: what was said), to find it later.
+    # What the AI saw when it arrived (a video: its preview frame; a round video: what was said; a PDF: its text),
+    # to find it later.
     description = models.TextField(blank=True, help_text="Empty when it could not be read.")
     # What the family told the bot about it later, in a reply ("это выпускной Лизы"), one note a line.
     notes = models.TextField(blank=True)

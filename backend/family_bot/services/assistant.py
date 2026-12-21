@@ -10,7 +10,7 @@ from django.utils import timezone
 from family_bot.ai.ports import AIError, BudgetExceeded, OutOfFunds, StructuredRequest, Task, WebSearch
 from family_bot.ai.prompts import with_voice
 from family_bot.ai.router import ModelRouter
-from family_bot.domain.answers import MAX_MEDIA_SENT, AnswerReply, MediaDelivery, MediaSearch
+from family_bot.domain.answers import FOUND_SECTION, MAX_MEDIA_SENT, AnswerReply, MediaDelivery, MediaSearch
 from family_bot.messaging.ports import DeliveryFailed, Messenger
 from family_bot.models import ChatMessage, MediaItem
 from family_bot.services.album import Album, SearchResult
@@ -33,15 +33,15 @@ _MAX_SEARCHES = 3
 NO_BUDGET_REPLY = "Не могу ответить: лимит на ответы в этом месяце закончился."
 FAILED_REPLY = "Сейчас не получилось ответить. Попробуй ещё раз чуть позже."
 # When the model set erase_media for someone who may not: its reply may say "deleted", and it is not.
-ERASE_NOT_ALLOWED_REPLY = "Это фото остаётся в семейном архиве."
-ERASE_FAILED_REPLY = "Не получилось удалить из хранилища, фото пока на месте. Попробуй чуть позже."
+ERASE_NOT_ALLOWED_REPLY = "Это остаётся в семейном архиве."
+ERASE_FAILED_REPLY = "Не получилось удалить из хранилища, файл пока на месте. Попробуй чуть позже."
 # A fixed text goes out once per this gap, so an outage does not fill the chat with the same line.
 NOTICE_GAP = timedelta(hours=6)
 
 
 @dataclass(frozen=True)
 class _Found:
-    """What the answer asked to look for among the kept photos and videos, and what was found."""
+    """What the answer asked to look for among the kept files, and what was found."""
 
     search: MediaSearch
     result: SearchResult
@@ -54,8 +54,8 @@ class Assistant:
     Messages that are not questions (a plan, a fact, a rule) get no answer here: the analyzer saves them with
     the burst and shows a ✍. A sent answer marks the question answered and is kept in the chat history.
 
-    Asked for kept photos, the model first says what to look for; the album searches, and the model answers again
-    with what was found and picks what to send. A reply to a kept photo may leave a note on it.
+    Asked for kept photos or PDFs, the model first says what to look for; the album searches, and the model answers
+    again with what was found and picks what to send. A reply to a kept file may leave a note on it.
     """
 
     def __init__(
@@ -147,7 +147,7 @@ class Assistant:
         return self._router.generate_structured(Task.ANSWER_QUESTION, request).value
 
     def _erase(self, message: ChatMessage, text: str) -> str:
-        """Deletes the kept photo the message replies to, if the asker may; the answer says it is done only if so."""
+        """Deletes the kept file the message replies to, if the asker may; the answer says it is done only if so."""
         kept = self._album.kept(message.reply_to_message_id) if self._album and message.reply_to_message_id else None
         if kept is None:
             return text
@@ -218,7 +218,7 @@ class Assistant:
         kept = self._album.kept(message.reply_to_message_id) if self._album and message.reply_to_message_id else None
         if kept is not None:
             # Known even after the chat is deleted, so a note can be left on a photo from last year.
-            asked.append(f"That message holds a kept photo or video: {self._album.lines([kept])[0]}")
+            asked.append(f"That message holds a kept file: {self._album.lines([kept])[0]}")
             asked.append(f"Deleting it: {self._album.deleting_rule(message.author_telegram_id)}")
         sections = [
             *state.current_sections(),
@@ -226,7 +226,7 @@ class Assistant:
             section("The message to answer", asked),
         ]
         if found is not None and self._album is not None:
-            sections.append(section("Kept photos and videos found", self._found_lines(found)))
+            sections.append(section(FOUND_SECTION, self._found_lines(found)))
         return "\n\n".join(sections)
 
     def _found_lines(self, found: _Found) -> list[str]:

@@ -20,7 +20,7 @@ LINK_LIFETIME = timedelta(minutes=10)
 
 @admin.register(MediaItem)
 class MediaItemAdmin(admin.ModelAdmin):
-    """Read-only: photos and videos come only from the chat, and show here from the private bucket by short signed
+    """Read-only: photos, videos and PDFs come only from the chat, and show here from the private bucket by short signed
     links. Deleting goes through "Delete for good", which deletes the copy in the bucket too; the plain delete would
     leave it there, so it is turned off."""
 
@@ -45,7 +45,7 @@ class MediaItemAdmin(admin.ModelAdmin):
     def thumbnail(self, item: MediaItem) -> str:
         return self._show(item, height=80)
 
-    @admin.display(description="Photo or video")
+    @admin.display(description="File")
     def preview(self, item: MediaItem) -> str:
         return self._show(item, height=480)
 
@@ -56,6 +56,8 @@ class MediaItemAdmin(admin.ModelAdmin):
             return "Storage is not set up"
         url = self._store.link(item.storage_key, LINK_LIFETIME)
         # no-referrer: the bucket's host never learns the admin's address.
+        if item.kind == MediaKind.PDF:
+            return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">Open PDF</a>', url)
         if item.kind in (MediaKind.PHOTO, MediaKind.IMAGE_FILE):
             return format_html(
                 '<a href="{}" target="_blank" rel="noopener noreferrer">'

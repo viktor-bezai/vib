@@ -11,7 +11,7 @@ from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db.models import F, Min, Q, QuerySet
 
 from family_bot.domain.answers import MediaSearch
-from family_bot.domain.media import MediaKind, memory_days
+from family_bot.domain.media import MEMORY_KINDS, MediaKind, memory_days
 from family_bot.messaging.ports import DeliveryFailed, Messenger, OutgoingMedia, PointTarget
 from family_bot.models import FamilyMember, MediaItem
 from family_bot.services.chat_lines import local_time
@@ -62,8 +62,8 @@ class ThisDay(NamedTuple):
 
 
 class Album:
-    """Use case: finds the family's kept photos and videos, sends them to the chat again, and keeps the notes the
-    family adds to them (docs/PLAN.md 1.6). MediaKeeper keeps them; this brings them back.
+    """Use case: finds the family's kept photos, videos and PDFs, sends them to the chat again, and keeps the notes
+    the family adds to them (docs/PLAN.md 1.6). MediaKeeper keeps them; this brings them back.
     """
 
     def __init__(
@@ -85,13 +85,13 @@ class Album:
     @property
     def capabilities(self) -> tuple[str, ...]:
         return (
-            "find kept photos and videos by what is in them, their caption, their notes, who sent them or when, "
-            "and show where they are in the chat, or send copies when asked",
-            "save a note on a kept photo or video when someone replies to it and tells you who is in it, where or "
+            "find kept photos, videos and PDFs by what is in them, their caption, their notes, who sent them or "
+            "when, and show where they are in the chat, or send copies when asked",
+            "save a note on a kept photo, video or PDF when someone replies to it and tells you who is in it, where or "
             "what it was, so it is found by that later",
             *(
                 (
-                    "delete a kept photo or video for good, from storage, when the one person allowed replies to it "
+                    "delete a kept photo, video or PDF for good, from storage, when the one person allowed replies to it "
                     "and asks; the message in the chat stays, it is theirs to delete",
                 )
                 if self._owner_user_id is not None
@@ -102,7 +102,7 @@ class Album:
     def deleting_rule(self, asker_id: int | None) -> str:
         """Who may delete kept photos, as the answer must know it before it promises anything."""
         if self._owner_user_id is None:
-            return "No one may delete kept photos through you."
+            return "No one may delete kept files through you."
         if asker_id is not None and asker_id == self._owner_user_id:
             return "The asker may delete it."
         owner = FamilyMember.objects.filter(telegram_user_id=self._owner_user_id).first()
@@ -137,7 +137,7 @@ class Album:
         return SearchResult(matched=matched, same_days=list(rest[: MAX_FOUND - len(matched)]))
 
     def from_this_day(self, today: date) -> list[ThisDay]:
-        """Kept photos and videos from this day half a year and whole years ago, the newest first."""
+        """Kept photos and videos from this day half a year and whole years ago, the newest first. Never a PDF."""
         kept = MediaItem.objects.filter(chat_id=self._chat_id)
         first = kept.aggregate(first=Min("sent_at"))["first"]
         if first is None:
@@ -149,10 +149,9 @@ class Album:
             operator.or_,
             (Q(sent_at__gte=self._start_of(day), sent_at__lt=self._start_of(day + timedelta(days=1))) for day in days),
         )
-        # A round video has no caption, and a memory needs its line.
         items = (
             kept.filter(on_those_days)
-            .exclude(kind=MediaKind.ROUND_VIDEO)
+            .filter(kind__in=MEMORY_KINDS)
             .select_related("author")
             .order_by("-sent_at")[:MAX_FROM_THIS_DAY]
         )
@@ -170,15 +169,14 @@ class Album:
         if not words:
             return []
         items = (
-            MediaItem.objects.filter(chat_id=self._chat_id, sent_at__lt=sent_before)
-            .exclude(kind=MediaKind.ROUND_VIDEO)
+            MediaItem.objects.filter(chat_id=self._chat_id, sent_at__lt=sent_before, kind__in=MEMORY_KINDS)
             .exclude(pk__in=leave_out)
             .select_related("author")
         )
         return list(self._matching(items, sorted(words)[:_MAX_WORDS])[:MAX_FITTING])
 
     def kept(self, message_id: int) -> MediaItem | None:
-        """The photo or video a message holds, if one was kept."""
+        """The file a message holds, if one was kept."""
         return MediaItem.objects.filter(chat_id=self._chat_id, message_id=message_id).select_related("author").first()
 
     def lines(self, items: Sequence[MediaItem]) -> list[str]:
@@ -186,7 +184,7 @@ class Album:
         return [self._line(item) for item in items]
 
     def add_note(self, message_id: int, note: str) -> bool:
-        """Adds a note to the photo or video of that message. False when that message kept none, or already has
+        """Adds a note to the kept file of that message. False when that message kept none, or already has
         this note (an answer tried again must not note twice)."""
         # One line each: notes are kept one a line.
         note = " ".join(note.split())[:MAX_NOTE_LENGTH]

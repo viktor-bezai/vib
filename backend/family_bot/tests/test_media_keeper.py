@@ -70,8 +70,17 @@ class MediaKeeperTests(TestCase):
 
         self.assertEqual(MediaItem.objects.get().storage_key, "2026/12/2026-12-31_22-30_7.jpg")
 
-    def test_only_photos_and_videos_are_kept(self) -> None:
-        self._send(IncomingFile(file_id="pdf_1", media_type="application/pdf", size_bytes=1000))
+    def test_a_pdf_is_kept_with_a_copy_and_its_text_to_find_it_by(self) -> None:
+        self._send(IncomingFile("pdf_1", "application/pdf", 40_000, unique_id="AgAD1"), caption="страховка на Ауди")
+
+        item = MediaItem.objects.get()
+        self.assertEqual(
+            (item.kind, item.caption, item.description), ("pdf", "страховка на Ауди", "Лиза и Аня на пляже")
+        )
+        self.assertEqual(self.store.files[item.storage_key], (b"picture", "application/pdf"))
+        self.assertTrue(item.storage_key.endswith("_7.pdf"))
+
+    def test_voice_messages_and_odd_files_are_not_kept(self) -> None:
         self._send(IncomingFile("voice_1", "audio/ogg", 1000, duration_seconds=5), message_id=8)
         # A "video" whose app calls it a web page would open as one from its link.
         self._send(IncomingFile("odd_1", "text/html", 1000, is_video=True), message_id=9)
