@@ -5,6 +5,7 @@ from django.db import migrations, models
 
 def keep_recent_pdfs(apps, schema_editor):
     """Keeps the PDFs still in the 7-day chat history, sent before PDFs were kept. The night run copies them."""
+    # ChatMessage never stored Telegram's unique id, so one of these sent again is kept a second time.
     ChatMessage = apps.get_model("family_bot", "ChatMessage")
     MediaItem = apps.get_model("family_bot", "MediaItem")
     pdfs = ChatMessage.objects.filter(file_kind="pdf", from_bot=False).exclude(file_id="")
