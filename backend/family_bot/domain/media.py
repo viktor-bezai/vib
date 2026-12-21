@@ -6,13 +6,15 @@ from zoneinfo import ZoneInfo
 
 
 class MediaKind(StrEnum):
-    """A photo or video the family keeps for good (docs/PLAN.md 1.6)."""
+    """A photo, video or PDF the family keeps for good (docs/PLAN.md 1.6)."""
 
     PHOTO = "photo"
     # An image sent "as a file": the full original. Telegram sends it back only as a file, never as a photo.
     IMAGE_FILE = "image_file"
     VIDEO = "video"
     ROUND_VIDEO = "round_video"
+    # A school letter, a ticket, an insurance policy: kept so it can be found and sent again, never a memory.
+    PDF = "pdf"
 
     @property
     def label(self) -> str:
@@ -24,7 +26,11 @@ _LABELS = {
     MediaKind.IMAGE_FILE: "Image file",
     MediaKind.VIDEO: "Video",
     MediaKind.ROUND_VIDEO: "Round video",
+    MediaKind.PDF: "PDF",
 }
+
+# What may come back as a memory or with a joke: a round video has no caption to go with it, and a PDF is no memory.
+MEMORY_KINDS = frozenset({MediaKind.PHOTO, MediaKind.IMAGE_FILE, MediaKind.VIDEO})
 
 
 def storage_key(message_id: int, sent_at: datetime, media_type: str, zone: ZoneInfo) -> str:

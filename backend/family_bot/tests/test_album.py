@@ -74,6 +74,19 @@ class AlbumSearchTests(TestCase):
 
         self.assertEqual(found, SearchResult(matched=[], same_days=[beach]))
 
+    def test_a_kept_pdf_is_found_by_its_text(self) -> None:
+        policy = _kept(1, datetime(2026, 12, 21, 9, 23, tzinfo=TORONTO), kind="pdf", description="Полис OAP 1, Audi Q5")
+
+        self.assertEqual(self.album.find(_search("audi")).items, [policy])
+
+    def test_a_pdf_is_never_a_memory_or_a_joke_photo(self) -> None:
+        year_ago = datetime(2025, 12, 10, 9, 0, tzinfo=TORONTO)
+        photo = _kept(1, year_ago, description="Страховка на машину, фото полиса")
+        _kept(2, year_ago, kind="pdf", description="Страховка на машину")
+
+        self.assertEqual([memory.item for memory in self.album.from_this_day(NOW.date())], [photo])
+        self.assertEqual(self.album.fitting(["опять эта страховка"], NOW, leave_out=set()), [photo])
+
 
 class AskingForPhotosTests(TestCase):
     """The model says what to look for, sees what was found, and picks what to send."""
@@ -145,7 +158,7 @@ class AskingForPhotosTests(TestCase):
 
         self.photo.refresh_from_db()
         self.assertEqual(self.photo.notes, "Лиза с бабушкой в Ялте")
-        self.assertIn("holds a kept photo", self.model.requests[0].user)
+        self.assertIn("holds a kept file", self.model.requests[0].user)
 
     def _asks_to_delete(self, asker_id: int, store: FakeStore) -> None:
         """The asker replies "удали" to the kept photo, and the model (rightly or not) asks to erase it."""
@@ -231,13 +244,14 @@ class SendingMediaTests(SimpleTestCase):
             OutgoingMedia("f1", MediaKind.IMAGE_FILE),
             OutgoingMedia("v1", MediaKind.VIDEO),
             OutgoingMedia("r1", MediaKind.ROUND_VIDEO),
+            OutgoingMedia("d1", MediaKind.PDF),
         ]
 
         asyncio.run(asyncio.to_thread(TelegramMessenger(bot).send_media, CHAT, media))
 
         self.assertEqual(
             bot.calls,
-            [("send_media_group", ["p1", "v1"]), ("send_document", ["f1"]), ("send_video_note", ["r1"])],
+            [("send_media_group", ["p1", "v1"]), ("send_media_group", ["f1", "d1"]), ("send_video_note", ["r1"])],
         )
 
     def _point(self, bot: _RecordingBot, chat_id: int, *message_ids: int):

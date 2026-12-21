@@ -72,7 +72,9 @@ class IncomingFile:
 
     @property
     def media_kind(self) -> MediaKind | None:
-        """What the family keeps of this file, or None: a PDF, an invite and a voice message are not memories."""
+        """What the family keeps of this file, or None: an invite and a voice message are not kept."""
+        if self.kind is FileKind.PDF:
+            return MediaKind.PDF
         if self.kind is FileKind.PICTURE:
             return MediaKind.IMAGE_FILE if self.is_document else MediaKind.PHOTO
         # The type is the sender's app's word for it: only a real video type is kept as one.

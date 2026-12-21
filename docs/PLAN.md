@@ -407,6 +407,11 @@ Telegram group --long polling--> vib-bot container (one process)
     can delete a photo (Viktor, 2026-12-17): in the admin (he is its only superuser), or by
     replying "удали" to it; code checks his Telegram id (`FAMILY_BOT_OWNER_ID`), not the model.
   - After reminders.
+  - **PDFs too** (Viktor, 2026-12-21): every PDF sent to the chat is kept the same way (`MediaKind.PDF`),
+    found by its text (the one `FileReader` already reads), pointed to or sent again, and deleted the
+    same way. A PDF is never a memory or a joke photo (`MEMORY_KINDS`). The family asked the bot to
+    keep an insurance policy and it could not. Migration 0028 keeps the PDFs still in the 7-day chat.
+    Search is Russian full-text, so "Ауди" never finds "Audi": the model searches both spellings.
 - **Longer chat history** (discussed 2026-12-12). Raw messages stay 7 days: nothing the bot does
   reads further back. First let the analyzer save more of what makes the family itself (running
   jokes, habits, who likes what) as memories, so jokes can call back to old moments without the raw
@@ -458,7 +463,7 @@ family_bot/
 +   assistant.py          Assistant: instant answers to messages addressed to the bot
 +   reminders.py          ReminderSender: due check, send once, AI wording, next repeat
 +   brief.py              MorningBrief: books and writes the brief from the family's memories
-+   media_keeper.py       MediaKeeper: keeps every photo and video, copied to the private bucket
++   media_keeper.py       MediaKeeper: keeps every photo, video and PDF, copied to the private bucket
 +   album.py              Album: finds kept photos and videos, sends them again, keeps notes on them
   messaging/
 +   ports.py              Messenger Protocol: send, react (mention comes with reminders)
