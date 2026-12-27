@@ -1,74 +1,59 @@
-/* Floating scroll-to-top button — appears once the page is scrolled down. */
+/* Floating button, shown once the page is scrolled down. */
 .scrollToTop {
   position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  width: 50px;
-  height: 50px;
-  background: linear-gradient(135deg, #0070f3 0%, #00a8ff 100%);
-  border: none;
-  border-radius: 50%;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: var(--round-button);
+  height: var(--round-button);
+  background: var(--gradient-action);
+  border: none;
+  border-radius: 50%;
+  box-shadow: var(--shadow-action);
+  color: var(--color-on-action);
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 112, 243, 0.3);
-  transition: all 0.3s ease;
-  z-index: 1000;
-  animation: scrollBtnIn 0.3s ease-out;
+  transition:
+    transform var(--duration-hover) ease,
+    box-shadow var(--duration-hover) ease;
 }
 
 .scrollToTop:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 20px rgba(0, 112, 243, 0.4);
+  box-shadow: var(--shadow-action-hover);
 }
 
-.scrollToTop:focus-visible {
-  outline: 2px solid #0070f3;
-  outline-offset: 3px;
+.icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
 
-.scrollToTop svg {
-  width: 24px;
-  height: 24px;
-  stroke: white;
-  stroke-width: 2;
+@media (prefers-reduced-motion: no-preference) {
+  .scrollToTop {
+    animation: rise var(--duration-hover) ease-out;
+  }
+
+  .scrollToTop:hover {
+    transform: translateY(-3px);
+  }
 }
 
-@keyframes scrollBtnIn {
+@keyframes rise {
   from {
     opacity: 0;
     transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .scrollToTop {
-    background: linear-gradient(135deg, #58a6ff 0%, #00a8ff 100%);
   }
 }
 
 @media (max-width: 768px) {
   .scrollToTop {
-    bottom: 1.5rem;
-    right: 1.5rem;
-    width: 44px;
-    height: 44px;
+    right: var(--space-5);
+    bottom: var(--space-5);
   }
 
-  .scrollToTop svg {
-    width: 20px;
-    height: 20px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scrollToTop {
-    animation: none;
-    transition: none;
+  .icon {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 }

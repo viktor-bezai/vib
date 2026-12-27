@@ -28,7 +28,7 @@ work in all of Viktor's projects.
 - Type hints on every function. Settings that code reads come through one typed config object, not `os.environ` calls spread around.
 - DRF: `serializer.is_valid(raise_exception=True)`, `query_params` over `request.GET`, `select_related` / `prefetch_related` against N+1 queries. Every endpoint is described for drf-spectacular (CI validates the schema with `--fail-on-warn`).
 - **One home for site facts.** The domain, name and role live in `frontend/src/constants/site.ts`; the projects in `projects.ts`; career, skills, education and languages in `profile.ts`. Pages, the sitemap and the JSON-LD (`utils/structuredData.ts`) read from there. Never repeat a fact in a page.
-- Styles are CSS modules in `frontend/src/styles/`.
+- Styles are CSS modules in `frontend/src/styles/`. Every colour, size and shadow comes from `styles/tokens.css`, and shared parts live in `components/ui/`. UI changes follow the `/design-ux-ui` skill, the one home for design rules.
 
 ## Contribution flow
 
