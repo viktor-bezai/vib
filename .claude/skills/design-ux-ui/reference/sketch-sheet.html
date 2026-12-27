@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Round-1 sketch sheet (previews.md). Copy to the scratchpad, fill one .concept per idea, screenshot once. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Concept sketches</title>
+<style>
+  /* Grey boxes only: the sketch shows where things sit and what leads, not styling. */
+  body { margin: 0; padding: 32px; background: #f4f4f2; font: 15px/1.4 system-ui, sans-serif; color: #222; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .note { color: #666; margin: 0 0 24px; }
+  .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .concept { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 16px; }
+  .concept h2 { font-size: 18px; margin: 0 0 2px; }
+  .concept p { margin: 0 0 12px; color: #555; }
+  .frames { display: grid; grid-template-columns: 1fr 120px; gap: 14px; align-items: start; }
+  /* A desktop frame is 1440x780 scaled down; a phone frame 390 wide. */
+  .desk { aspect-ratio: 1440 / 780; }
+  .phone { aspect-ratio: 390 / 844; }
+  .desk, .phone { border: 2px solid #999; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; overflow: hidden; background: #fafafa; }
+  .row { display: flex; gap: 5px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .grow { flex: 1; }
+  /* The parts. Write a short word in each box: what it is. */
+  .b { background: #ddd; border-radius: 3px; font-size: 10px; color: #555; padding: 3px 5px; overflow: hidden; }
+  .hdr { background: #bbb; height: 14px; flex: none; }
+  .pic { background: repeating-linear-gradient(45deg, #e6e6e6 0 6px, #d6d6d6 6px 12px); }
+  .line { height: 5px; background: #ccc; border-radius: 2px; }
+  .primary { background: #2f6fdf; color: #fff; font-weight: 600; text-align: center; flex: none; }
+  .big { font-size: 13px; font-weight: 700; color: #222; background: none; padding: 0; }
+</style>
+</head>
+<body>
+<h1>Page name: concepts</h1>
+<p class="note">First screen only. Blue is the one primary action. Hatched boxes are pictures.</p>
+<div class="sheet">
+
+  <!-- One block per concept. A is always the page as it is now. -->
+  <section class="concept">
+    <h2>A. Today</h2>
+    <p>What is there now. Weak: one line why.</p>
+    <div class="frames">
+      <div class="desk">
+        <div class="b hdr">site header</div>
+        <div class="b big">Page title</div>
+        <div class="row grow">
+          <div class="col grow"><div class="b grow">form</div></div>
+          <div class="col" style="width:28%"><div class="b grow">side</div><div class="b primary">Send</div></div>
+        </div>
+      </div>
+      <div class="phone">
+        <div class="b hdr"></div>
+        <div class="b big">Title</div>
+        <div class="b grow">form</div>
+        <div class="b primary">Send</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="concept">
+    <h2>B. Name of the idea</h2>
+    <p>What it changes. What it costs.</p>
+    <div class="frames">
+      <div class="desk">
+        <div class="b hdr">site header</div>
+        <div class="b pic" style="height:28%">picture: what it shows</div>
+        <div class="row grow">
+          <div class="col grow"><div class="b big">Title</div><div class="line"></div><div class="line" style="width:70%"></div></div>
+          <div class="col" style="width:28%"><div class="b primary">Main action</div></div>
+        </div>
+      </div>
+      <div class="phone">
+        <div class="b hdr"></div>
+        <div class="b pic" style="height:22%"></div>
+        <div class="b big">Title</div>
+        <div class="line"></div>
+        <div class="b primary" style="margin-top:auto">Main action</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

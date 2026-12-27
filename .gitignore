@@ -75,5 +75,10 @@ Thumbs.db
 /backend/credentials/
 /backend/token.json
 
+# Design checks served to the local site only (scripts/dev/design-tools.sh)
+/frontend/public/__design/
+# Playwright MCP output: page snapshots, console logs and screenshots
+/.playwright-mcp/
+
 # Deploy state on the server: lock, history, logs (scripts/deploy)
 /.deploy/
