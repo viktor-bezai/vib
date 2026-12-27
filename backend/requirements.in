@@ -16,11 +16,11 @@ django-cors-headers>=4.9.0
 drf-spectacular>=0.28.0
 
 # Family bot
-anthropic>=2.20.0,<3.0
-openai>=3.69.0,<4.0
+anthropic>=2.22.0,<3.0
+openai>=3.73.0,<4.0
 pydantic>=2.14.4,<3.0
 python-telegram-bot[job-queue]>=22.8,<23.0
 python-dateutil>=4.0.0,<5.0
 icalendar>=7.3.3,<8.0
 # Photo and video copies in the private Spaces bucket (S3 API); imported only in family_bot/storage/spaces.py.
-boto3>=1.45.2,<2.0
+boto3>=1.45.3,<2.0
