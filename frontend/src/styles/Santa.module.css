@@ -1,0 +1,267 @@
+/* A window in a red frame, with snow on the sill. svh keeps it still when a phone hides its bars. */
+.room {
+  /* It is night here in both schemes, so the shared parts use the scene's colours in both. */
+  --color-surface: var(--color-rime);
+  --color-accent: var(--color-night);
+  --color-on-accent: var(--color-rime);
+
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 100svh;
+  background: var(--color-window-frame);
+  color: var(--color-night);
+}
+
+.window {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(260px, 1fr);
+  margin: var(--space-4) var(--space-4) 0;
+  overflow: hidden;
+}
+
+.village {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.night {
+  fill: var(--color-night);
+}
+
+.hill {
+  fill: var(--color-night-hill);
+}
+
+.snow {
+  fill: var(--color-night-snow);
+}
+
+.star {
+  fill: var(--color-rime);
+}
+
+.lamp {
+  fill: var(--color-lamp);
+}
+
+/* The small top pane. Its height is fixed, so the answer never resizes the pane below. */
+.title {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 8.5rem;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--space-3) solid var(--color-window-frame);
+  background: linear-gradient(
+    to bottom,
+    var(--color-rime),
+    color-mix(in srgb, var(--color-rime) 55%, var(--color-frost))
+  );
+  text-align: center;
+}
+
+.title h1 {
+  font-size: var(--text-heading);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.title p {
+  font-size: var(--text-lead);
+  text-wrap: balance;
+}
+
+.signature {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.signature:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* The canvas is out of the flow, so its own pixel size can never stretch the window. */
+.glass {
+  position: relative;
+  background: var(--color-night);
+}
+
+.pane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pane[data-phase='painting'] {
+  cursor: crosshair;
+}
+
+.pane:focus-visible {
+  outline: 3px solid var(--color-night);
+  outline-offset: -6px;
+}
+
+/* The hint plays once and then rests, so nothing keeps moving beside the text. */
+.hint {
+  --hint-draw: 2.4s;
+  --hint-arrow: 0.7s;
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: var(--text-lead);
+  font-weight: 500;
+}
+
+.hint svg {
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-night);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.28;
+}
+
+.example {
+  text-align: center;
+}
+
+.example svg {
+  width: min(13rem, 48vw);
+  margin-bottom: var(--space-3);
+}
+
+.fingertip {
+  fill: var(--color-night);
+  stroke: none;
+  opacity: 0;
+}
+
+/* Its tip ends above the middle of the send button. */
+.pointer {
+  position: absolute;
+  right: 5.875rem;
+  bottom: var(--space-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.pointer svg {
+  width: 3.25rem;
+  stroke-width: 6;
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .exampleLine {
+    stroke-dasharray: 1;
+    animation: drawLine var(--hint-draw) ease-in-out 0.6s backwards;
+  }
+
+  .fingertip {
+    animation: followLine var(--hint-draw) ease-in-out 0.6s;
+  }
+
+  .pointer {
+    animation: pointDown var(--hint-arrow) ease-out calc(var(--hint-draw) + 0.8s) backwards;
+  }
+}
+
+@keyframes drawLine {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes followLine {
+  from {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes pointDown {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+.sill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-radius: 50% 50% 0 0 / var(--space-4) var(--space-4) 0 0;
+  background: var(--color-rime);
+}
+
+.note {
+  flex: 1;
+  min-width: 0;
+  min-height: 1.5em;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-4);
+}
+
+@media (max-width: 768px) {
+  .window {
+    margin: var(--space-2) var(--space-2) 0;
+  }
+
+  .title {
+    min-height: 9rem;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .sill {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .pointer {
+    right: 6.5rem;
+  }
+
+  .note {
+    flex: none;
+    text-align: center;
+  }
+
+  .actions > :last-child {
+    flex: 1;
+  }
+}

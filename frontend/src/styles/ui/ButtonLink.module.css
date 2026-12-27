@@ -4,7 +4,10 @@
   justify-content: center;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
+  border: none;
   border-radius: var(--radius-md);
+  cursor: pointer;
+  font-family: inherit;
   font-size: var(--text-md);
   font-weight: 500;
   transition:
@@ -30,6 +33,10 @@
   box-shadow: var(--shadow-action-hover);
 }
 
+.primary:active {
+  background: var(--color-action);
+}
+
 .secondary {
   background-color: var(--color-surface);
   border: 2px solid var(--color-accent);
@@ -39,6 +46,13 @@
 .secondary:hover {
   background-color: var(--color-accent);
   color: var(--color-on-accent);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
