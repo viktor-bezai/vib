@@ -115,7 +115,8 @@ export default function SantaWindow() {
 
   const sendToSanta = () => {
     const frost = frostRef.current;
-    if (!frost) return;
+    // aria-disabled does not stop the Enter key, so the magic could start twice.
+    if (!frost || phase !== 'painting') return;
     if (!strokeCount) {
       setNote('Paint something first. Santa cannot read minds.');
       return;

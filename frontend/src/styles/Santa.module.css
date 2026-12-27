@@ -120,6 +120,9 @@
   inset: 0;
   display: grid;
   place-items: center;
+  /* Room for the arrow, so the two labels never meet. */
+  padding-bottom: 5.5rem;
+  container-type: size;
   pointer-events: none;
   font-size: var(--text-lead);
   font-weight: 500;
@@ -141,8 +144,8 @@
 }
 
 .example svg {
-  width: min(13rem, 48vw);
-  margin-bottom: var(--space-3);
+  width: min(13rem, 48cqw, 60cqh);
+  margin: 0 auto var(--space-3);
 }
 
 .fingertip {
@@ -263,5 +266,54 @@
 
   .actions > :last-child {
     flex: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The answer takes three lines on the smallest phones. */
+  .title {
+    min-height: 10.5rem;
+  }
+
+  .actions {
+    gap: var(--space-2);
+  }
+
+  .actions > button {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* A phone held sideways: a low title and sill leave the height to the window. */
+@media (max-height: 500px) {
+  .window {
+    grid-template-rows: auto minmax(160px, 1fr);
+    margin: var(--space-2) var(--space-2) 0;
+  }
+
+  .title {
+    gap: 0;
+    min-height: 4rem;
+    padding: var(--space-1) var(--space-4);
+    border-bottom-width: var(--space-2);
+  }
+
+  .title h1 {
+    font-size: var(--text-subheading);
+  }
+
+  .title p {
+    font-size: var(--text-base);
+  }
+
+  .sill {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .note {
+    flex: 1;
+    text-align: left;
   }
 }

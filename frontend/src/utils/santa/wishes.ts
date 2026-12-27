@@ -77,36 +77,36 @@ const belongTogether = (a: Wish, b: Wish, reach: number): boolean => {
   return isInside(boxA, boxB) || isInside(boxB, boxA) || distance(a, b) <= reach;
 };
 
-const mergeWhile = (wishes: Wish[], findPair: (wishes: Wish[]) => [number, number] | null) => {
-  let merged = wishes;
-  for (let pair = findPair(merged); pair; pair = findPair(merged)) {
-    const [into, from] = pair;
-    const joined = [...merged[into], ...merged[from]];
-    merged = merged.map((wish, i) => (i === into ? joined : wish)).filter((_, i) => i !== from);
+/** Adds a stroke to the wish it belongs to. A stroke that touches several joins them into one. */
+const addStroke = (wishes: Wish[], stroke: Stroke, reach: number): Wish[] => {
+  let others = wishes;
+  let joined: Wish = [stroke];
+  let position = wishes.length;
+  for (;;) {
+    const match = others.findIndex((wish) => belongTogether(wish, joined, reach));
+    if (match < 0) return [...others.slice(0, position), joined, ...others.slice(position)];
+    joined = [...others[match], ...joined];
+    others = others.filter((_, i) => i !== match);
+    position = Math.min(position, match);
   }
-  return merged;
 };
+
+const isStray = (wish: Wish): boolean => longSide(boxOf(wish)) < STRAY_SIZE;
 
 /** Splits a painting into the separate things in it, in the order they were painted. */
 export const groupIntoWishes = (strokes: Stroke[], reach: number): Wish[] => {
-  const wishes = mergeWhile(
-    strokes.map((stroke) => [resample(stroke, reach / 3)]),
-    (current) => {
-      for (let a = 0; a < current.length; a++) {
-        for (let b = a + 1; b < current.length; b++) {
-          if (belongTogether(current[a], current[b], reach)) return [a, b];
-        }
-      }
-      return null;
-    }
+  const wishes = strokes.reduce<Wish[]>(
+    (found, stroke) => addStroke(found, resample(stroke, reach / 3), reach),
+    []
   );
+  const drawings = wishes.filter((wish) => !isStray(wish));
+  // Only taps: they are all the visitor painted, so together they are the wish.
+  if (!drawings.length) return [wishes.flat()];
 
-  return mergeWhile(wishes, (current) => {
-    const stray = current.findIndex((wish) => longSide(boxOf(wish)) < STRAY_SIZE);
-    if (stray < 0 || current.length === 1) return null;
-    const others = current.map((_, i) => i).filter((i) => i !== stray);
-    const gaps = new Map(others.map((i) => [i, distance(current[stray], current[i])]));
-    const nearest = others.reduce((best, i) => (gaps.get(i)! < gaps.get(best)! ? i : best));
-    return [nearest, stray];
+  const grouped = drawings.map((drawing) => [...drawing]);
+  wishes.filter(isStray).forEach((stray) => {
+    const gaps = drawings.map((drawing) => distance(stray, drawing));
+    grouped[gaps.indexOf(Math.min(...gaps))].push(...stray);
   });
+  return grouped;
 };

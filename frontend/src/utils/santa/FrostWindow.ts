@@ -30,6 +30,8 @@ const SPELL_GAP = 0.45;
 const MAX_QUEUE_TIME = 2.7;
 
 const FLAKE_STEP = 4;
+/** Shared by all the hands, so a window full of drawings still moves smoothly. */
+const MAX_FLAKES = 3000;
 const GUST_FLAKES = 160;
 
 const share = (value: number) => Math.min(Math.max(value, 0), 1);
@@ -62,6 +64,8 @@ export class FrostWindow {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly frost = document.createElement('canvas');
   private readonly flake = document.createElement('canvas');
+  private readonly handOutline = new Path2D(HAND_OUTLINE);
+  private readonly handLines = new Path2D([HAND_OUTLINE, ...HAND_DETAILS].join(''));
   /** Measured from the middle of the pane, so a resize keeps the drawing centred. */
   private strokes: Stroke[] = [];
   private spells: Spell[] = [];
@@ -162,8 +166,12 @@ export class FrostWindow {
     this.startedAt = 0;
   }
 
+  private get shortSide(): number {
+    return Math.min(this.width, this.height);
+  }
+
   private get brush(): number {
-    return Math.min(Math.max(Math.min(this.width, this.height) * 0.022, 8), 13);
+    return Math.min(Math.max(this.shortSide * 0.022, 8), 13);
   }
 
   private fromMiddle({ x, y }: Point): Point {
@@ -178,10 +186,11 @@ export class FrostWindow {
 
   private prepareSpells() {
     const random = seededRandom(this.seed);
-    const reach = Math.min(Math.max(Math.min(this.width, this.height) * 0.06, 22), 40);
+    const reach = Math.min(Math.max(this.shortSide * 0.06, 22), 40);
     const wishes = groupIntoWishes(this.paneStrokes(), reach);
     const hands = placeHands(wishes, { width: this.width, height: this.height }, random);
     const shape = [HAND_OUTLINE, ...HAND_DETAILS].flatMap(samplePath);
+    const keep = Math.min(1, MAX_FLAKES / (shape.length * wishes.length));
     const gap = Math.min(SPELL_GAP, MAX_QUEUE_TIME / wishes.length);
 
     this.spells = wishes.map((wish, i) => {
@@ -190,12 +199,14 @@ export class FrostWindow {
         wish,
         hand: hands[i],
         delay: i === 0 ? 0 : SECOND_SPELL_DELAY + (i - 1) * gap,
-        flakes: shape.map((point) => ({
-          from: painted[Math.floor(random() * painted.length)],
-          to: onPane(hands[i], point),
-          lag: random() * 0.3,
-          size: 4 + random() * 9,
-        })),
+        flakes: shape
+          .filter(() => random() < keep)
+          .map((point) => ({
+            from: painted[Math.floor(random() * painted.length)],
+            to: onPane(hands[i], point),
+            lag: random() * 0.3,
+            size: 4 + random() * 9,
+          })),
       };
     });
   }
@@ -265,9 +276,6 @@ export class FrostWindow {
     if (alpha <= 0) return;
     const { ctx } = this;
     const scale = hand.size / HAND_GRID.height;
-    const outline = new Path2D(HAND_OUTLINE);
-    const lines = new Path2D(HAND_OUTLINE);
-    HAND_DETAILS.forEach((detail) => lines.addPath(new Path2D(detail)));
 
     ctx.save();
     ctx.translate(hand.center.x, hand.center.y);
@@ -276,9 +284,9 @@ export class FrostWindow {
     ctx.translate(-HAND_GRID.width / 2, -HAND_GRID.height / 2);
     ctx.globalAlpha = alpha * 0.45;
     ctx.fillStyle = this.palette.rime;
-    ctx.fill(outline);
+    ctx.fill(this.handOutline);
     const width = Math.min(this.brush / scale, 7);
-    this.melt(alpha, width, 5 / scale, () => ctx.stroke(lines));
+    this.melt(alpha, width, 5 / scale, () => ctx.stroke(this.handLines));
     ctx.restore();
   }
 
