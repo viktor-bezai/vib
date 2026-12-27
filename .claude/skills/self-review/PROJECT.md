@@ -30,7 +30,7 @@ PROJECT PRIVACY RULE (always [Must Fix] when violated):
 
 - Every claim on the site must be true. A new claim (experience, skill, number, date, project fact) with no source in LinkedIn or shown work: [Must Fix].
 - One home for site facts: the domain, name and role in `frontend/src/constants/site.ts`, the projects in `projects.ts`, career, skills, education and languages in `profile.ts`. A fact written into a page instead: [Should Fix].
-- Styles are CSS modules in `frontend/src/styles/`.
+- Styles are CSS modules in `frontend/src/styles/`. A raw colour, shadow, radius or type size outside `styles/tokens.css`, or a second version of a part in `components/ui/`: [Should Fix]. The design rules live in the `/design-ux-ui` skill.
 - Site text is simple English in short sentences, with "-" and never an em-dash.
 
 ## Local CI
