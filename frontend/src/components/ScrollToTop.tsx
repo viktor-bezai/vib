@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Icon from '@/components/ui/Icon';
 import styles from '@/styles/ScrollToTop.module.css';
 
 type Props = {
@@ -30,9 +31,7 @@ export default function ScrollToTop({ threshold = 300 }: Props) {
       className={styles.scrollToTop}
       aria-label='Scroll to top'
     >
-      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor'>
-        <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M5 15l7-7 7 7' />
-      </svg>
+      <Icon name='chevronUp' className={styles.icon} />
     </button>
   );
 }

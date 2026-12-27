@@ -1,0 +1,11 @@
+.main {
+  min-height: 100vh;
+  background: var(--gradient-canvas);
+}
+
+.container {
+  width: 100%;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
+}

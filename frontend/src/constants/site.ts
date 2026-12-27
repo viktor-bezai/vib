@@ -18,5 +18,11 @@ export const SOCIAL_LINKS = {
   github: 'https://github.com/viktor-bezai',
 } as const;
 
+/** Ways to reach Viktor directly, already public on the site. */
+export const CONTACT = {
+  email: 'viktorbezai@gmail.com',
+  phone: '+12269739711',
+} as const;
+
 /** Absolute URL for a site-relative path. The trailing slash on "/" is dropped so canonicals never vary by a slash. */
 export const absoluteUrl = (path: string): string => `${SITE_URL}${path === '/' ? '' : path}`;

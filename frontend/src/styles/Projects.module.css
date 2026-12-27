@@ -1,197 +1,141 @@
-/* Shared by the projects index and each project page. Matches the design
-   language in Home.module.css: #0070f3 accent, soft cards, 1200px container. */
-
-.main {
-  min-height: 100vh;
-  background: linear-gradient(to bottom, #fafafa, #f5f5f5);
-}
-
-.container {
-  max-width: 1200px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 0 2rem;
-}
-
+/* Shared by the projects index and each project page. */
 .header {
-  padding: 5rem 0 3rem;
+  padding: 5rem 0 var(--space-7);
 }
 
 .breadcrumb {
-  font-size: 0.95rem;
-  color: #666;
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-5);
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
 }
 
 .breadcrumb a:hover {
-  color: #0070f3;
+  color: var(--color-accent);
 }
 
 .breadcrumbSep {
-  margin: 0 0.5rem;
-  color: #bbb;
+  margin: 0 var(--space-2);
 }
 
 .title {
-  font-size: 3rem;
-  font-weight: 800;
-  line-height: 1.15;
-  margin-bottom: 1rem;
-  background: linear-gradient(135deg, #0070f3 0%, #00a8ff 100%);
+  margin-bottom: var(--space-4);
+  background: var(--gradient-accent);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  font-size: var(--text-title);
+  font-weight: 800;
+  line-height: 1.15;
 }
 
 .tagline {
-  font-size: 1.4rem;
-  color: #333;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-subheading);
   font-weight: 500;
-  margin-bottom: 1rem;
 }
 
 .intro {
-  font-size: 1.15rem;
-  color: #555;
+  max-width: var(--reading-width);
+  color: var(--color-text-muted);
+  font-size: var(--text-lead);
   line-height: 1.8;
-  max-width: 720px;
 }
 
 /* Index list */
-
 .list {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-5);
   padding-bottom: 5rem;
 }
 
 .card {
   display: block;
-  padding: 2rem;
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  border-radius: 12px;
-  transition: all 0.3s ease;
+  padding: var(--space-6);
+  background-color: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition:
+    transform var(--duration-hover) ease,
+    background-color var(--duration-hover) ease,
+    box-shadow var(--duration-hover) ease;
 }
 
 .card:hover {
-  background: #fff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transform: translateX(5px);
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-md);
 }
 
 .cardTitle {
-  font-size: 1.5rem;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-subheading);
   font-weight: 700;
-  margin-bottom: 0.35rem;
-  color: #171717;
 }
 
 .cardTagline {
-  color: #0070f3;
+  margin-bottom: var(--space-3);
+  color: var(--color-accent);
   font-weight: 500;
-  margin-bottom: 0.75rem;
 }
 
 .cardSummary {
-  color: #555;
+  color: var(--color-text-muted);
   line-height: 1.7;
 }
 
 /* Detail page */
-
 .body {
-  padding-bottom: 2rem;
-  max-width: 720px;
+  max-width: var(--reading-width);
+  padding-bottom: var(--space-6);
 }
 
 .body p {
-  font-size: 1.1rem;
-  color: #444;
-  line-height: 1.9;
   margin-bottom: 1.25rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  line-height: 1.9;
 }
 
 .sectionTitle {
-  font-size: 1.6rem;
+  margin: 2.5rem 0 var(--space-4);
+  font-size: var(--text-subheading);
   font-weight: 700;
-  margin: 2.5rem 0 1rem;
-  color: #171717;
 }
 
 .highlights {
   list-style: none;
-  max-width: 720px;
 }
 
 .highlights li {
   position: relative;
+  margin-bottom: var(--space-3);
   padding-left: 1.75rem;
-  margin-bottom: 0.85rem;
-  color: #444;
+  color: var(--color-text-muted);
   line-height: 1.7;
 }
 
 .highlights li::before {
   content: '';
   position: absolute;
-  left: 0;
   top: 0.6em;
+  left: 0;
   width: 8px;
   height: 8px;
+  background: var(--color-accent);
   border-radius: 50%;
-  background: #0070f3;
-}
-
-.stack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.tag {
-  padding: 0.4rem 0.9rem;
-  background: #fff;
-  border: 1px solid #e9ecef;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  color: #444;
 }
 
 .visit {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 3rem 0 5rem;
-  padding: 1rem 2rem;
-  background: #0070f3;
-  color: #fff;
-  border-radius: 8px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  transition: all 0.3s ease;
+  margin: var(--space-4) 0 5rem;
 }
 
-.visit:hover {
-  background: #0058c4;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 112, 243, 0.25);
+@media (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    transform: translateX(5px);
+  }
 }
 
 @media (max-width: 768px) {
-  .container {
-    padding: 0 1.25rem;
-  }
-
   .header {
-    padding: 3rem 0 2rem;
-  }
-
-  .title {
-    font-size: 2.1rem;
-  }
-
-  .tagline {
-    font-size: 1.15rem;
+    padding: var(--space-7) 0 var(--space-6);
   }
 }
