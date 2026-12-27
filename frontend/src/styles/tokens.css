@@ -36,6 +36,15 @@
   --color-window-minimize: #ffbd2e;
   --color-window-zoom: #27c93f;
 
+  /* The Santa page is a frosted window at night, the same in both schemes. */
+  --color-night: #0b1730; /* the sky, and text on frost or snow */
+  --color-night-hill: #1a3050;
+  --color-night-snow: #2b4a78; /* snow outside, in moonlight */
+  --color-frost: #86a9d1;
+  --color-rime: #f4f9ff; /* snow, and the thick white frost at the edges. Six digits: the canvas adds alpha */
+  --color-lamp: #ffc861; /* lit windows and the moon */
+  --color-window-frame: #8e2430;
+
   --gradient-canvas: linear-gradient(to bottom, var(--color-canvas), var(--color-canvas-end));
   --gradient-surface: linear-gradient(
     135deg,
