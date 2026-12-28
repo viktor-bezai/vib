@@ -4,7 +4,7 @@ annotated-types==0.8.0
     # via
     #   -c requirements.txt
     #   pydantic
-anthropic==2.22.0
+anthropic==2.25.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -29,11 +29,11 @@ attrs==25.3.0
     #   -c requirements.txt
     #   jsonschema
     #   referencing
-boto3==1.45.3
+boto3==1.45.8
     # via
     #   -c requirements.txt
     #   -r requirements.in
-botocore==1.45.5
+botocore==1.45.8
     # via
     #   -c requirements.txt
     #   boto3
@@ -125,7 +125,7 @@ jsonschema-specifications==2025.4.1
     # via
     #   -c requirements.txt
     #   jsonschema
-openai==3.73.0
+openai==3.76.1
     # via
     #   -c requirements.txt
     #   -r requirements.in
