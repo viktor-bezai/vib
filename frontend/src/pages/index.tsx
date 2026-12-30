@@ -8,7 +8,7 @@ import Icon, { type IconName } from '@/components/ui/Icon';
 import SectionTitle from '@/components/ui/SectionTitle';
 import SocialLinks from '@/components/ui/SocialLinks';
 import { PROJECTS } from '@/constants/projects';
-import { CONTACT, SITE_DESCRIPTION, SITE_NAME, SITE_ROLE } from '@/constants/site';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ROLE } from '@/constants/site';
 import styles from '@/styles/Home.module.css';
 import { getDirectApiUrl } from '@/utils/api';
 import { homePageSchema } from '@/utils/structuredData';
@@ -61,7 +61,7 @@ export default function Home() {
             </p>
             <ButtonRow>
               <ButtonLink
-                href={getDirectApiUrl(`/api/v1/accounts/resume/${CONTACT.email}/download/`)}
+                href={getDirectApiUrl('/api/v1/accounts/resume/download/')}
                 icon='document'
               >
                 Download Resume
