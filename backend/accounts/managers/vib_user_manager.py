@@ -1,7 +1,16 @@
+from typing import TYPE_CHECKING
+
 from django.contrib.auth.models import BaseUserManager
+
+if TYPE_CHECKING:
+    from accounts.models import VIBUser
 
 
 class VIBUserManager(BaseUserManager):
+    def site_owner(self) -> "VIBUser | None":
+        """The person this site is about: its first active superuser, or None."""
+        return self.filter(is_superuser=True, is_active=True).order_by("pk").first()
+
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError("The Email field must be set")

@@ -1,3 +1,3 @@
-from accounts.views.resume_view import ResumeDownloadView
+from accounts.views.resume_view import OwnerResumeDownloadView, ResumeDownloadView
 
-__all__ = ["ResumeDownloadView"]
+__all__ = ["OwnerResumeDownloadView", "ResumeDownloadView"]
