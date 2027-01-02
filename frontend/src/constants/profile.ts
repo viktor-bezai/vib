@@ -172,14 +172,13 @@ export const SKILLS: Record<string, string[]> = {
     'TanStack Query',
     'i18next',
   ],
-  'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ'],
+  'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ', 'Pandas'],
   AI: [
     'OpenAI API',
     'MCP',
     'Whisper speech-to-text',
     'Azure AI Document Intelligence',
     'ElevenLabs',
-    'Pandas',
   ],
   'Cloud & DevOps': [
     'Docker',
