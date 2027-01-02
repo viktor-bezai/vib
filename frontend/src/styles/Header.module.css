@@ -14,7 +14,7 @@
   max-width: var(--page-width);
   width: 100%;
   margin: 0 auto;
-  padding: 0.9rem var(--page-gutter);
+  padding: var(--space-2) var(--page-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,6 +33,9 @@
 }
 
 .host {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--color-text);
   font-weight: 600;
   transition: opacity 0.2s ease;
@@ -46,6 +49,7 @@
 .terminal {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 0.35rem;
   cursor: text;
   border-radius: var(--radius-sm);
@@ -136,7 +140,7 @@
   font-size: 1rem;
   font-weight: 500;
   color: var(--color-text-muted);
-  padding: 0.25rem 0;
+  min-height: 44px;
   white-space: nowrap;
   transition: color 0.2s ease;
 }
@@ -146,7 +150,7 @@
   content: '';
   position: absolute;
   left: 0;
-  bottom: -2px;
+  bottom: 6px;
   width: 0;
   height: 2px;
   background: var(--gradient-accent);
@@ -187,9 +191,10 @@
 
 /* Tablet */
 @media (max-width: 768px) {
+  /* On a small tablet the links move to a second row instead of being cut off. */
   .inner {
-    padding: 0.8rem var(--page-gutter);
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0 1rem;
   }
 
   .links {
@@ -197,15 +202,13 @@
   }
 }
 
-/* Mobile — keep brand + 3 links on one row; drop the host portion of the prompt */
+/* Phone: the prompt and the links do not fit one row, so the links get their own. */
 @media (max-width: 480px) {
   .inner {
-    padding: 0.7rem var(--page-gutter);
-    gap: 0.75rem;
-  }
-
-  .host {
-    display: none;
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+    padding-block: var(--space-1);
   }
 
   .brand {
@@ -214,15 +217,16 @@
   }
 
   .input {
-    max-width: 34vw;
+    max-width: 46vw;
   }
 
   .links {
-    gap: 0.95rem;
+    gap: var(--space-2);
+    justify-content: space-between;
   }
 
   .link {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 
   .external {
@@ -259,18 +263,18 @@
   text-align: center;
   overflow-wrap: anywhere;
   word-break: break-word;
-  background: var(--gradient-action);
+  background: var(--gradient-splash);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--color-action) 35%, transparent));
+  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--color-splash) 35%, transparent));
 }
 
 .splashCaret {
   flex: none;
   width: 0.12em;
   height: 0.95em;
-  background: var(--color-action-end);
+  background: var(--color-splash-end);
   border-radius: 2px;
   animation: caretBlink 1.1s steps(1) infinite;
 }

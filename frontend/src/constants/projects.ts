@@ -1,7 +1,7 @@
 /**
  * The projects linked from this site.
  *
- * This is the only place they are described. The nav, the home page cards, the
+ * This is the only place they are described. The nav, the home page windows, the
  * /projects pages, the sitemap and the `sameAs` list in the Person schema all
  * read from here, so a project can never be listed in one place and missing
  * from another.
@@ -14,6 +14,10 @@ export interface Project {
   url: string;
   /** One line, used next to the name in cards and nav. */
   tagline: string;
+  /** What a visitor can do there, in plain words. Used under the home page screenshots. */
+  pitch: string;
+  /** A real screen of the live site, without its own header. */
+  screenshot: { src: string; width: number; height: number };
   /** One sentence, used for the card body and the page meta description. */
   summary: string;
   /** Body copy for the project page, one string per paragraph. */
@@ -28,6 +32,9 @@ export const PROJECTS: Project[] = [
     name: 'EnvolPrep',
     url: 'https://envolprep.com/',
     tagline: 'Free CELPIP practice with AI feedback',
+    pitch:
+      'Free practice for the CELPIP English test. Writing and speaking feedback is free up to a daily limit.',
+    screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
     summary:
       'A free platform for practising the four CELPIP skills, with AI feedback on writing and speaking answers.',
     body: [
@@ -64,6 +71,8 @@ export const PROJECTS: Project[] = [
     name: 'Anna-Egypt',
     url: 'https://anna-egypt.com/',
     tagline: 'Guided tours across Egypt',
+    pitch: 'Tours in Egypt with a local guide. Visitors pick a tour and write to her to book.',
+    screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
     summary:
       'A booking site for individual and group excursions in Hurghada, Sharm el-Sheikh, Cairo and Luxor.',
     body: [

@@ -6,12 +6,19 @@ interface SectionTitleProps {
   intro?: string;
   /** The short accent bar under the title. */
   underlined?: boolean;
+  /** 'start' when the section's content sits on the left edge. */
+  align?: 'center' | 'start';
 }
 
-/** The centred h2 that opens a section. */
-export default function SectionTitle({ title, intro, underlined = false }: SectionTitleProps) {
+/** The h2 that opens a section. */
+export default function SectionTitle({
+  title,
+  intro,
+  underlined = false,
+  align = 'center',
+}: SectionTitleProps) {
   return (
-    <div className={styles.header}>
+    <div className={align === 'start' ? `${styles.header} ${styles.start}` : styles.header}>
       <h2 className={underlined ? `${styles.title} ${styles.underlined}` : styles.title}>
         {title}
       </h2>
