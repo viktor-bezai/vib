@@ -231,9 +231,9 @@ export const PRODUCTION_PRACTICES: ProductionPractice[] = [
       'Stripe checkout, webhooks and refunds, tested end to end in a Stripe sandbox before release.',
   },
   {
-    title: 'AI in production',
+    title: 'Reliable AI features',
     description:
-      "OpenAI reviews and Whisper transcription run in Celery queues, with daily quotas and checks on the model's output before it is saved.",
+      'AI reviews writing and speaking practice on EnvolPrep. Every review is checked before the learner sees it, and daily limits keep costs under control.',
   },
   {
     title: 'Security and upkeep',
