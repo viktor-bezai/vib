@@ -1,0 +1,31 @@
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--space-3) 0;
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.crumb + .crumb::before {
+  content: '/';
+  margin: 0 var(--space-2);
+}
+
+/* As tall as the row, so it is easy to tap. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.link:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}

@@ -1,9 +1,10 @@
 import { GetStaticPaths, GetStaticProps } from 'next';
-import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import ButtonLink from '@/components/ui/ButtonLink';
 import TagList from '@/components/ui/TagList';
+import { projectTrail } from '@/constants/breadcrumbs';
 import { PROJECTS, Project, getProject } from '@/constants/projects';
 import { projectPageSchema } from '@/utils/structuredData';
 import styles from '@/styles/Projects.module.css';
@@ -21,14 +22,8 @@ export default function ProjectPage({ project }: ProjectPageProps) {
         structuredData={projectPageSchema(project)}
       />
       <PageLayout>
+        <Breadcrumbs trail={projectTrail(project)} />
         <header className={styles.header}>
-          <nav className={styles.breadcrumb} aria-label='Breadcrumb'>
-            <Link href='/'>Home</Link>
-            <span className={styles.breadcrumbSep}>/</span>
-            <Link href='/projects'>Projects</Link>
-            <span className={styles.breadcrumbSep}>/</span>
-            <span>{project.name}</span>
-          </nav>
           <h1 className={styles.title}>{project.name}</h1>
           <p className={styles.tagline}>{project.tagline}</p>
         </header>

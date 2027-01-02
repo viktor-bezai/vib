@@ -1,20 +1,6 @@
 /* Shared by the projects index and each project page. */
 .header {
-  padding: 5rem 0 var(--space-7);
-}
-
-.breadcrumb {
-  margin-bottom: var(--space-5);
-  color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-}
-
-.breadcrumb a:hover {
-  color: var(--color-accent);
-}
-
-.breadcrumbSep {
-  margin: 0 var(--space-2);
+  padding: var(--space-4) 0 var(--space-7);
 }
 
 .title {
@@ -145,7 +131,7 @@
 
 @media (max-width: 768px) {
   .header {
-    padding: var(--space-7) 0 var(--space-6);
+    padding: var(--space-2) 0 var(--space-6);
   }
 
   .card {

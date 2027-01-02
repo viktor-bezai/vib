@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import ProjectScreen from '@/components/ui/ProjectScreen';
+import { PROJECTS_TRAIL } from '@/constants/breadcrumbs';
 import { PROJECTS } from '@/constants/projects';
 import { SITE_NAME } from '@/constants/site';
 import { projectsPageSchema } from '@/utils/structuredData';
@@ -18,12 +20,8 @@ export default function Projects() {
         structuredData={projectsPageSchema()}
       />
       <PageLayout>
+        <Breadcrumbs trail={PROJECTS_TRAIL} />
         <header className={styles.header}>
-          <nav className={styles.breadcrumb} aria-label='Breadcrumb'>
-            <Link href='/'>Home</Link>
-            <span className={styles.breadcrumbSep}>/</span>
-            <span>Projects</span>
-          </nav>
           <h1 className={styles.title}>Projects</h1>
           <p className={styles.intro}>
             Products I built. All of them are live, and I run them myself.
