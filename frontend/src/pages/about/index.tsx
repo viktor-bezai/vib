@@ -9,9 +9,9 @@ import {
   CODING_SINCE,
   EDUCATION,
   EXPERIENCES,
-  PRODUCTION_PRACTICES,
   SKILLS,
   SPOKEN_LANGUAGES,
+  STRENGTHS,
 } from '@/constants/profile';
 import { CONTACT, CONTACT_INVITE, SITE_LOCATION, SITE_NAME } from '@/constants/site';
 import styles from '@/styles/About.module.css';
@@ -121,12 +121,12 @@ export default function AboutPage() {
         </div>
 
         <section className={styles.band}>
-          <h2 className={styles.title}>How I run my own sites</h2>
-          <dl className={styles.practices}>
-            {PRODUCTION_PRACTICES.map((practice) => (
-              <div key={practice.title}>
-                <dt>{practice.title}</dt>
-                <dd>{practice.description}</dd>
+          <h2 className={styles.title}>What you can count on</h2>
+          <dl className={styles.strengths}>
+            {STRENGTHS.map((strength) => (
+              <div key={strength.title}>
+                <dt>{strength.title}</dt>
+                <dd>{strength.description}</dd>
               </div>
             ))}
           </dl>

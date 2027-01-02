@@ -122,18 +122,18 @@
 }
 
 .fact dt,
-.practices dt {
+.strengths dt {
   color: var(--color-text);
   font-weight: 600;
 }
 
-/* How I run my own sites */
+/* What you can count on */
 .band {
   padding: var(--space-6) 0;
   border-top: 1px solid var(--color-border);
 }
 
-.practices {
+.strengths {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-5) var(--space-6);
@@ -186,7 +186,7 @@
     gap: var(--space-6);
   }
 
-  .practices {
+  .strengths {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -201,7 +201,7 @@
     display: none;
   }
 
-  .practices {
+  .strengths {
     grid-template-columns: 1fr;
     gap: var(--space-4);
   }
