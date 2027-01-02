@@ -92,7 +92,7 @@ export const EXPERIENCES: Experience[] = [
     title: 'Python Developer',
     company: 'AXAS',
     period: 'January 2020 - December 2020',
-    location: 'On-site, Ukraine',
+    location: 'On-site',
     highlights: [
       'Built backends for web and mobile apps with Django and FastAPI',
       'Built chat bots and data scrapers',
