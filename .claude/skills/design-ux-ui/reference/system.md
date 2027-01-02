@@ -55,7 +55,7 @@ Use these before building anything new. Improve one in place (check every page t
 
 ## What makes it ours
 
-The header's live terminal prompt (`viktor@bezai :~$`, type and press Enter) and the two browser windows with his live projects on the home page are the only parts that could not sit on any other site. Keep that thread. Removing or replacing it is Viktor's decision.
+The header's live terminal prompt (`viktor@bezai :~$`, type and press Enter) and the browser windows with his live projects on the home page are the only parts that could not sit on any other site. Keep that thread. Removing or replacing it is Viktor's decision.
 
 ## Known gaps
 

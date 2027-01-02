@@ -49,7 +49,10 @@
 }
 
 .card {
-  display: block;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--space-7);
+  align-items: center;
   padding: var(--space-6);
   background-color: var(--color-surface-muted);
   border: 1px solid var(--color-border);
@@ -137,5 +140,11 @@
 @media (max-width: 768px) {
   .header {
     padding: var(--space-7) 0 var(--space-6);
+  }
+
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-5);
   }
 }
