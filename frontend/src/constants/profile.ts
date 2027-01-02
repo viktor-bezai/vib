@@ -211,6 +211,9 @@ export const SKILLS: Record<string, string[]> = {
     'Google APIs',
     'Google OAuth',
     'Telegram bots',
+    'Dayforce',
+    'Merge',
+    'Workday',
   ],
   Practices: ['TDD', 'SOLID', 'Design patterns', 'Code review', 'Mentoring', 'Scrum'],
 };
