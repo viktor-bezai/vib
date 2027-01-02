@@ -5,7 +5,7 @@ Judge screenshots, not code. You wrote the code, so you read your intentions int
 ## Setup
 
 - Start the site: `cd docker && docker compose up -d vib-frontend`, then open `http://localhost:3200` (hot reload). The resume download also needs `vib-backend`.
-- Run `./scripts/dev/design-tools.sh` once per session, and after editing `audit.js`. It serves `audit.js` and axe at `http://localhost:3200/__design/` (git-ignored), so a browser tool loads them with one fetch.
+- Run `./scripts/dev/design-tools.sh` once per session, and after editing `audit.js` (shared, so change it in EnvolPrep first) or `audit.project.js` (our limits). It serves `audit.js` and axe at `http://localhost:3200/__design/` (git-ignored), so a browser tool loads them with one fetch.
 - Use the **Playwright MCP** (headless): `browser_resize` for the width, `browser_emulate_media` for `colorScheme` and `reducedMotion`, `browser_evaluate` for the snippets below, `browser_take_screenshot` into `.playwright-mcp/` (git-ignored). Session without it: Claude in Chrome does the same for widths, and an iframe at 390px works when the window will not shrink.
 - Next.js compiles a page on its first visit; if the shot is blank, wait and take it again.
 - If an edit does not show, restart the dev server before changing more: `cd docker && docker compose restart vib-frontend`.
@@ -47,6 +47,7 @@ async () => JSON.stringify((0, eval)(await (await fetch('/__design/audit.js', { 
 | `headings` | A heading on three or more lines, or with one word alone on the last | `balance` |
 | `smallText`, `smallTargets` | Text under 13px; tap targets under 44px tall | `type-scale`, the Floor |
 | `lowContrast` | Text under 4.5:1 (3:1 for large). On a gradient, its worst end | `contrast` |
+| `textOnPicture` | How many texts lie over a picture, so their contrast was not measured: judge them by eye | `contrast` |
 | `overflow` | Content wider than the screen, so it is cut off | `no-sideways` |
 | `sections` | Each section's height in screens, for reading only | `sections-not-screens` |
 | `loose` | Over 96px between two sections' contents, a gap over 32px, a field over 44px tall | "Density by mode" |
