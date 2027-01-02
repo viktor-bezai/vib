@@ -4,6 +4,9 @@
  * This is the only place they are described. The nav, the home page windows, the
  * /projects pages, the sitemap and the structured data all read from here, so a
  * project can never be listed in one place and missing from another.
+ *
+ * The home page windows and the phone nav are laid out for three. A fourth needs
+ * its own place in Home.module.css and Header.module.css.
  */
 export interface Project {
   /** URL segment under /projects. */

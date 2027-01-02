@@ -52,9 +52,13 @@ export default function Home() {
           <div className={styles.proof}>
             {/* The captions below are the real links; these only make the pictures clickable. */}
             <div className={styles.windows} aria-hidden='true'>
-              {PROJECTS.map((project) => (
+              {PROJECTS.map((project, index) => (
                 <Link key={project.slug} href={`/projects/${project.slug}`} tabIndex={-1}>
-                  <BrowserWindow project={project} sizes='(max-width: 768px) 70vw, 420px' preload />
+                  <BrowserWindow
+                    project={project}
+                    sizes='(max-width: 768px) 70vw, 420px'
+                    preload={index === 0}
+                  />
                 </Link>
               ))}
             </div>

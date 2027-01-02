@@ -91,7 +91,7 @@ export default function Header() {
             </span>
           </div>
 
-          <ul className={styles.links}>
+          <ul className={`${styles.links} ${styles.pages}`} aria-label='Pages'>
             <li>
               <Link
                 href='/about'
@@ -112,7 +112,7 @@ export default function Header() {
             </li>
           </ul>
           {/* A list of its own, so on a tablet or phone it can take the second row. */}
-          <ul className={`${styles.links} ${styles.projects}`}>
+          <ul className={`${styles.links} ${styles.projects}`} aria-label='Live projects'>
             {/* Direct outbound links, on every page, never nofollowed. The
                 /projects pages give them context; these give them reach. */}
             {PROJECTS.map((project) => (

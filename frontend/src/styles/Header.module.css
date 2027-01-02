@@ -206,13 +206,19 @@
     flex-basis: 100%;
   }
 
-  /* Short on purpose: a longer prompt would run into the pages. */
   .input {
     max-width: 8vw;
   }
 
-  .hint {
-    display: none;
+  /* While somebody types, the prompt runs over the pages' place. They fade instead of
+     leaving, so nothing moves and the Tab key still reaches them. */
+  .terminal:focus-within .input {
+    max-width: 46vw;
+  }
+
+  .brand:has(.terminal:focus-within) + .pages {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .links {
