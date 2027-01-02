@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-VIB is Viktor Bezai's personal site: who he is, his projects (EnvolPrep, Anna-Egypt) and his
-resume. It follows EnvolPrep's setup (CI, review, deploy gate, Docker layout), so the same habits
-work in all of Viktor's projects.
+VIB is Viktor Bezai's personal site: who he is, his projects (EnvolPrep, Anna-Egypt,
+SelfieLegend) and his resume. It follows EnvolPrep's setup (CI, review, deploy gate, Docker
+layout), so the same habits work in all of Viktor's projects.
 
 **Production**: https://viktorbezai.com (viktorbezai.online redirects there)
 

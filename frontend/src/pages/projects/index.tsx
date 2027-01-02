@@ -11,7 +11,7 @@ export default function Projects() {
     <>
       <SEOHead
         title={`Projects - ${SITE_NAME}`}
-        description='Sites built and run by Viktor Bezai: EnvolPrep, free CELPIP practice with AI feedback, and Anna-Egypt, guided tours across Egypt.'
+        description='Sites built and run by Viktor Bezai: EnvolPrep, free CELPIP practice with AI feedback, Anna-Egypt, guided tours across Egypt, and SelfieLegend, a selfie card in a 3D world.'
         structuredData={projectsPageSchema()}
       />
       <PageLayout>
@@ -23,8 +23,7 @@ export default function Projects() {
           </nav>
           <h1 className={styles.title}>Projects</h1>
           <p className={styles.intro}>
-            Two products I built and still run. Both are live, both are used by real people, and
-            both are maintained by one person.
+            Three products I built. All of them are live, and I run them myself.
           </p>
         </header>
 
