@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -119,13 +120,19 @@ export default function Header() {
               <li key={project.slug}>
                 <a
                   href={project.url}
-                  className={styles.link}
+                  className={styles.badgeLink}
                   target='_blank'
                   rel='noopener noreferrer'
                 >
-                  {project.name}
-                  <span className={styles.external} aria-hidden='true'>
-                    ↗
+                  <span className={styles.badge}>
+                    <Image
+                      src={project.icon}
+                      alt=''
+                      width={24}
+                      height={24}
+                      className={styles.icon}
+                    />
+                    {project.name}
                   </span>
                 </a>
               </li>
