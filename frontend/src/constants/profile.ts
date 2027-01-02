@@ -233,7 +233,7 @@ export const PRODUCTION_PRACTICES: ProductionPractice[] = [
   {
     title: 'Reliable AI features',
     description:
-      'AI reviews writing and speaking practice on EnvolPrep. Every review is checked before the learner sees it, and daily limits keep costs under control.',
+      'I build AI features for text, voice, documents, images and video, and use MCP to connect AI to other tools. I check what the AI returns before it is used, and set limits so costs stay under control.',
   },
   {
     title: 'Security and upkeep',
