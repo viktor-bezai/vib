@@ -13,3 +13,17 @@
     margin-inline: auto;
   }
 }
+
+/* Beside text on the left edge: full width on a phone, side by side from a tablet up. */
+@media (max-width: 768px) {
+  .start {
+    flex-direction: row;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .start {
+    flex-direction: column;
+  }
+}

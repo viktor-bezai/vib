@@ -1,45 +1,27 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
+import BrowserWindow from '@/components/ui/BrowserWindow';
 import ButtonLink from '@/components/ui/ButtonLink';
 import ButtonRow from '@/components/ui/ButtonRow';
-import FeatureCard, { FeatureGrid } from '@/components/ui/FeatureCard';
-import Icon, { type IconName } from '@/components/ui/Icon';
 import SectionTitle from '@/components/ui/SectionTitle';
 import SocialLinks from '@/components/ui/SocialLinks';
+import { CAREER_PATH, CODING_SINCE } from '@/constants/profile';
 import { PROJECTS } from '@/constants/projects';
-import { SITE_DESCRIPTION, SITE_NAME, SITE_ROLE } from '@/constants/site';
+import {
+  CONTACT,
+  CONTACT_INVITE,
+  SITE_DESCRIPTION,
+  SITE_HEADLINE,
+  SITE_LOCATION,
+  SITE_NAME,
+  SITE_ROLE,
+} from '@/constants/site';
 import styles from '@/styles/Home.module.css';
-import { getDirectApiUrl } from '@/utils/api';
 import { homePageSchema } from '@/utils/structuredData';
 
-/** Keyed by slug so the card art stays with the page and the copy stays in constants. */
-const PROJECT_ICONS: Record<string, IconName> = {
-  envolprep: 'book',
-  'anna-egypt': 'mapPin',
-};
-
-interface LinkCardProps {
-  href: string;
-  icon: IconName;
-  title: string;
-  text: string;
-}
-
-function LinkCard({ href, icon, title, text }: LinkCardProps) {
-  return (
-    <Link href={href} className={styles.linkCard}>
-      <div className={styles.linkIcon}>
-        <Icon name={icon} />
-      </div>
-      <div className={styles.linkContent}>
-        <h3>{title}</h3>
-        <p>{text}</p>
-      </div>
-      <Icon name='chevronRight' className={styles.linkArrow} />
-    </Link>
-  );
-}
+/** The overlapping windows are drawn for exactly two projects. */
+const SHOWN_PROJECTS = PROJECTS.slice(0, 2);
 
 export default function Home() {
   return (
@@ -51,95 +33,77 @@ export default function Home() {
       />
       <PageLayout>
         <section className={styles.hero}>
-          <div className={styles.heroContent}>
-            <p className={styles.greeting}>{"Hello, I'm"}</p>
-            <h1 className={styles.name}>{SITE_NAME}</h1>
-            <p className={styles.tagline}>{SITE_ROLE}</p>
+          <div className={styles.intro}>
+            <p
+              className={styles.who}
+            >{`${SITE_NAME}, ${SITE_ROLE.toLowerCase()} in ${SITE_LOCATION}`}</p>
+            <h1 className={styles.headline}>{SITE_HEADLINE}</h1>
             <p className={styles.description}>
-              Building scalable web applications with modern technologies. Specializing in Python,
-              Django, React, and cloud infrastructure.
+              Writing code since {CODING_SINCE}: for banking, for retail, and for live sites I run
+              myself. You work directly with me, from the first idea to launch and after.
             </p>
-            <ButtonRow>
-              <ButtonLink
-                href={getDirectApiUrl('/api/v1/accounts/resume/download/')}
-                icon='document'
-              >
-                Download Resume
+            <ButtonRow align='start'>
+              <ButtonLink href={`mailto:${CONTACT.email}`} icon='mail'>
+                Send an email
               </ButtonLink>
-              <ButtonLink href='/about' variant='secondary'>
-                Learn More
+              <ButtonLink href='/projects' variant='secondary'>
+                See my projects
               </ButtonLink>
             </ButtonRow>
           </div>
 
-          <div className={styles.heroVisual}>
-            <div className={styles.codeWindow}>
-              <div className={styles.codeHeader}>
-                <span className={styles.dot} />
-                <span className={styles.dot} />
-                <span className={styles.dot} />
-              </div>
-              <pre className={styles.code}>
-                {`class SoftwareDeveloper:
-    def __init__(self):
-        self.name = "Viktor Bezai"
-        self.role = "Software Developer"
-        self.location = "London, ON"
-        
-    def skills(self):
-        return {
-            "backend": ["Django", "FastAPI", "Node.js", "Express"],
-            "frontend": ["React", "Next.js", "Angular"],
-            "database": ["PostgreSQL", "Redis"],
-            "cloud": ["AWS", "Azure", "Docker", "K8S"]
-        }`}
-              </pre>
+          <div className={styles.proof}>
+            {/* The captions below are the real links; these only make the pictures clickable. */}
+            <div className={styles.windows} aria-hidden='true'>
+              {SHOWN_PROJECTS.map((project) => (
+                <Link key={project.slug} href={`/projects/${project.slug}`} tabIndex={-1}>
+                  <BrowserWindow project={project} sizes='(max-width: 768px) 82vw, 500px' preload />
+                </Link>
+              ))}
+            </div>
+            <div className={styles.captions}>
+              {SHOWN_PROJECTS.map((project) => (
+                <Link
+                  key={project.slug}
+                  href={`/projects/${project.slug}`}
+                  className={styles.caption}
+                >
+                  <h2>{project.name}</h2>
+                  <p>{project.pitch}</p>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
 
-        <section className={styles.section}>
-          <SectionTitle title='My Experience' />
-          <FeatureGrid>
-            <FeatureCard icon='code' title='Full-Stack Development'>
-              End-to-end web application development with modern frameworks and best practices
-            </FeatureCard>
-            <FeatureCard icon='cloud' title='Cloud Solutions'>
-              Scalable cloud infrastructure on AWS and Azure with CI/CD pipelines
-            </FeatureCard>
-            <FeatureCard icon='layout' title='API Development'>
-              RESTful APIs and microservices with high performance and reliability
-            </FeatureCard>
-          </FeatureGrid>
-        </section>
-
-        <section className={`${styles.section} ${styles.band}`}>
-          <SectionTitle title='Explore More' />
-          <div className={styles.linkGrid}>
-            <LinkCard
-              href='/about'
-              icon='user'
-              title='About Me'
-              text='Learn about my journey and experience'
-            />
-            {PROJECTS.map((project) => (
-              <LinkCard
-                key={project.slug}
-                href={`/projects/${project.slug}`}
-                icon={PROJECT_ICONS[project.slug]}
-                title={`${project.name} - ${project.tagline}`}
-                text={project.summary}
-              />
+        <section className={styles.path}>
+          <SectionTitle
+            title='How I got here'
+            intro='I learned this work step by step, in real teams and on real products.'
+            align='start'
+          />
+          <ol className={styles.steps}>
+            {CAREER_PATH.map((step) => (
+              <li key={step.since} className={styles.step}>
+                <span className={styles.since}>{step.since}</span>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </li>
             ))}
-          </div>
+          </ol>
+          <Link href='/about' className={styles.textLink}>
+            See my work history
+          </Link>
         </section>
 
-        <section className={styles.section}>
-          <SectionTitle title="Let's Connect" />
-          <p className={styles.contactText}>
-            {"I'm always interested in new opportunities and collaborations"}
-          </p>
-          <SocialLinks channels={['linkedin', 'github', 'email']} />
+        <section className={styles.contact}>
+          <SectionTitle title='Get in touch' intro={CONTACT_INVITE} align='start' />
+          <div className={styles.contactLinks}>
+            <ButtonLink href={`mailto:${CONTACT.email}`} icon='mail'>
+              Send an email
+            </ButtonLink>
+            <SocialLinks channels={['linkedin', 'github']} />
+          </div>
         </section>
       </PageLayout>
     </>

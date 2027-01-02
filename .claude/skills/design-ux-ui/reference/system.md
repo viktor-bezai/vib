@@ -29,9 +29,9 @@ Space may use a plain rem value between two steps when a layout needs it. Colour
 - `--color-accent` marks links, the current page and key facts. It is lighter in dark. Text on it is `--color-on-accent`.
 - `--gradient-action` fills the primary button and icon tiles, the same in both schemes. Text on it is `--color-on-action`.
 
-**Type** goes by role, and each size steps down on its own at 768px and 480px, so a module never sets a font size in a media query: `display` (the home name), `title` (any other h1), `heading` (a section), `tagline`, `subheading` (a card, a job), `lead`, `md`, `base`, `sm`, `xs` (13px, the smallest). `--font-mono` is for the terminal and the code window only.
+**Type** goes by role, and each size steps down on its own at 768px and 480px, so a module never sets a font size in a media query: `title` (a page's h1), `heading` (a section), `subheading` (a card, a job), `lead`, `md`, `base`, `sm`, `xs` (13px, the smallest). `--font-mono` is for the terminal and a browser window's address only.
 
-**Depth**: `--shadow-sm` at rest, `--shadow-lg` on hover, `--shadow-xl` for the one code window. A block inside a card is flat.
+**Depth**: `--shadow-sm` at rest, `--shadow-lg` on hover and under a browser window. A block inside a card is flat.
 
 **Radius**: `md` buttons, `lg` cards, `xl` the page's lead card, `pill` tags. A child's radius is never larger than its parent's.
 
@@ -49,16 +49,16 @@ Use these before building anything new. Improve one in place (check every page t
 | A set of points, with or without an icon | `ui/FeatureCard` in `FeatureGrid` |
 | Skills, languages, a stack | `ui/TagList` |
 | LinkedIn, GitHub, email, phone as round icons | `ui/SocialLinks` |
+| A real screen of a live project, in a browser frame | `ui/BrowserWindow` (`project`, `sizes`, `preload`) |
 | Any icon | `ui/Icon`: add the path there, never an inline `<svg>` in a page |
 | Entrance motion | `composes: fadeInUp from './ui/Motion.module.css'` |
 
 ## What makes it ours
 
-The header's live terminal prompt (`viktor@bezai :~$`, type and press Enter) and the code window are the only parts that could not sit on any other site. Keep that thread. Removing or replacing it is Viktor's decision.
+The header's live terminal prompt (`viktor@bezai :~$`, type and press Enter) and the two browser windows with his live projects on the home page are the only parts that could not sit on any other site. Keep that thread. Removing or replacing it is Viktor's decision.
 
 ## Known gaps
 
 The audit finds these on every page. They came from before the system and need a decision from Viktor, not a silent fix. Take a line out when it is solved.
 
-- **Blue contrast.** White on the light end of `--gradient-action` is 2.6:1, and `--color-accent` on the light canvas is 4.2:1. The Floor asks for 4.5:1.
-- **Header.** Its links are 28 to 32px tall, not 44px, and at 390px the last one touches the screen's edge. It is meant to stick, but `overflow-x: hidden` on `main` stops it.
+- **Header.** It is meant to stick, but `overflow-x: hidden` on `main` stops it.

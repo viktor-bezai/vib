@@ -19,6 +19,13 @@ export interface Education {
   period: string;
 }
 
+/** One step of the short career story on the home page. */
+export interface CareerStep {
+  since: string;
+  title: string;
+  description: string;
+}
+
 /** A practice proven by systems Viktor runs in production himself. */
 export interface ProductionPractice {
   title: string;
@@ -109,6 +116,37 @@ export const EXPERIENCES: Experience[] = [
       'Managed timelines, budgets and quality control',
       'Worked with internal and external stakeholders',
     ],
+  },
+];
+
+/** EXPERIENCES told in five lines, for people who will not read a resume. Keep the two in step. */
+export const CAREER_PATH: CareerStep[] = [
+  {
+    since: '2011',
+    title: 'Project manager',
+    description: 'Seven years of plans, budgets and deadlines.',
+  },
+  {
+    since: '2018',
+    title: 'First paid code',
+    description:
+      'Telegram bots, tools that collect data from websites, and an online wallet built in a team.',
+  },
+  {
+    since: '2020',
+    title: 'Bigger teams',
+    description: 'I led a team of 12, then joined a banking project as a Python developer.',
+  },
+  {
+    since: '2023',
+    title: 'Web apps for retail',
+    description:
+      'I connected online store systems and automated document work, cutting manual time by 40%.',
+  },
+  {
+    since: 'Now',
+    title: 'Full-stack developer',
+    description: 'A full-time developer job, plus live sites I build and run myself.',
   },
 ];
 

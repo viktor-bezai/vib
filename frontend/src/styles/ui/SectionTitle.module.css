@@ -29,3 +29,16 @@
     margin-bottom: var(--space-6);
   }
 }
+
+.start {
+  margin-bottom: var(--space-6);
+  text-align: start;
+}
+
+.start .title {
+  margin-bottom: var(--space-3);
+}
+
+.start .intro {
+  margin: 0;
+}

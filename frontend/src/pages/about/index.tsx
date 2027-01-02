@@ -17,8 +17,9 @@ import {
   SKILLS,
   SPOKEN_LANGUAGES,
 } from '@/constants/profile';
-import { CONTACT, SITE_NAME, SOCIAL_LINKS } from '@/constants/site';
+import { CONTACT, CONTACT_INVITE, SITE_LOCATION, SITE_NAME, SOCIAL_LINKS } from '@/constants/site';
 import styles from '@/styles/About.module.css';
+import { getDirectApiUrl } from '@/utils/api';
 import { aboutPageSchema } from '@/utils/structuredData';
 
 export default function AboutPage() {
@@ -26,7 +27,7 @@ export default function AboutPage() {
     <>
       <SEOHead
         title={`About ${SITE_NAME}`}
-        description='Full-stack software developer in London, Ontario. Python, Django, React and cloud infrastructure, with five years of shipping and running production systems.'
+        description={`Full-stack software developer in ${SITE_LOCATION}. Writing code professionally since ${CODING_SINCE}: banking, retail, and live sites I build and run myself.`}
         ogType='profile'
         structuredData={aboutPageSchema()}
       />
@@ -63,16 +64,24 @@ export default function AboutPage() {
 
             <div className={styles.summary}>
               <p>
-                Experienced Software Engineer with a strong background in building scalable backend
-                systems using Python and Django/FastAPI, and frontend interfaces using
-                React/Next.js. Proven ability to take ownership of critical platform components,
-                contribute to cross-functional teams, and deliver production-ready solutions with
-                high availability.
+                I build complete web products, from the database to the screen, and I run them after
+                launch. I started with bots and web scrapers, then worked on banking and retail
+                systems. I also build and run live sites myself.
               </p>
               <p>
-                Before software, I spent seven years as a project manager, so I plan work, keep
-                promises on dates and talk to people outside engineering easily.
+                Before software, I spent seven years as a project manager. So I plan the work, keep
+                an eye on dates and budget, and explain things in plain words.
               </p>
+            </div>
+
+            <div className={styles.resume}>
+              <ButtonLink
+                href={getDirectApiUrl('/api/v1/accounts/resume/download/')}
+                variant='secondary'
+                icon='document'
+              >
+                Download resume
+              </ButtonLink>
             </div>
 
             <div className={styles.stats}>
@@ -184,17 +193,15 @@ export default function AboutPage() {
         </section>
 
         <section className={styles.contact}>
-          <SectionTitle title="Let's Work Together" underlined />
-          <p className={styles.contactText}>
-            {"I'm always interested in new opportunities and exciting projects"}
-          </p>
+          <SectionTitle title='Get in touch' underlined />
+          <p className={styles.contactText}>{CONTACT_INVITE}</p>
           <div className={styles.contactButtons}>
             <ButtonRow>
-              <ButtonLink href={SOCIAL_LINKS.linkedin} icon='linkedin' newTab>
-                Connect on LinkedIn
+              <ButtonLink href={`mailto:${CONTACT.email}`} icon='mail'>
+                Send an email
               </ButtonLink>
-              <ButtonLink href={`mailto:${CONTACT.email}`} variant='secondary' icon='mail'>
-                Send an Email
+              <ButtonLink href={SOCIAL_LINKS.linkedin} variant='secondary' icon='linkedin' newTab>
+                Connect on LinkedIn
               </ButtonLink>
             </ButtonRow>
           </div>
