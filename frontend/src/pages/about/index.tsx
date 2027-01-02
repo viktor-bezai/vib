@@ -3,22 +3,17 @@ import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
 import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import ButtonLink from '@/components/ui/ButtonLink';
-import ButtonRow from '@/components/ui/ButtonRow';
-import FeatureCard, { FeatureGrid } from '@/components/ui/FeatureCard';
-import Icon from '@/components/ui/Icon';
-import SectionTitle from '@/components/ui/SectionTitle';
 import SocialLinks from '@/components/ui/SocialLinks';
-import TagList from '@/components/ui/TagList';
 import { ABOUT_TRAIL } from '@/constants/breadcrumbs';
 import {
   CODING_SINCE,
   EDUCATION,
   EXPERIENCES,
-  PRODUCTION_PRACTICES,
   SKILLS,
   SPOKEN_LANGUAGES,
+  STRENGTHS,
 } from '@/constants/profile';
-import { CONTACT, CONTACT_INVITE, SITE_LOCATION, SITE_NAME, SOCIAL_LINKS } from '@/constants/site';
+import { CONTACT, CONTACT_INVITE, SITE_LOCATION, SITE_NAME } from '@/constants/site';
 import styles from '@/styles/About.module.css';
 import { getDirectApiUrl } from '@/utils/api';
 import { aboutPageSchema } from '@/utils/structuredData';
@@ -36,172 +31,113 @@ export default function AboutPage() {
         <Breadcrumbs trail={ABOUT_TRAIL} />
 
         <section className={styles.hero}>
-          <div className={styles.heroCard}>
-            <div className={styles.profile}>
-              <div className={styles.photoRing}>
-                <Image
-                  src='/viktor-bezai.jpg'
-                  alt={SITE_NAME}
-                  className={styles.photo}
-                  width={120}
-                  height={120}
-                  priority
-                />
-              </div>
-              <div>
-                <h1 className={styles.name}>{SITE_NAME}</h1>
-                <p className={styles.role}>Full-Stack Software Developer</p>
-                <p className={styles.location}>
-                  <Icon name='mapPin' className={styles.smallIcon} />
-                  London, ON, Canada
-                </p>
-              </div>
-            </div>
-
-            <div className={styles.summary}>
-              <p>
-                I build complete web products, from the database to the screen, and I run them after
-                launch. I started with bots and web scrapers, then worked on banking and retail
-                systems. I also build and run live sites myself.
-              </p>
-              <p>
-                Before software, I spent seven years as a project manager. So I plan the work, keep
-                an eye on dates and budget, and explain things in plain words.
-              </p>
-            </div>
-
-            <div className={styles.resume}>
-              <ButtonLink
-                href={getDirectApiUrl('/api/v1/accounts/resume/download/')}
-                variant='secondary'
-                icon='document'
-              >
-                Download resume
-              </ButtonLink>
-            </div>
-
-            <div className={styles.stats}>
-              <div className={styles.statCard}>
-                <h3>{CODING_SINCE}</h3>
-                <p>Writing Code Since</p>
-              </div>
-              <div className={styles.statCard}>
-                <h3>20+</h3>
-                <p>Projects Delivered</p>
-              </div>
-              <div className={styles.statCard}>
-                <h3>TDD</h3>
-                <p>Every Change Ships With Tests</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <SectionTitle title='Professional Journey' underlined />
-          <div className={styles.timeline}>
-            {EXPERIENCES.map((experience) => (
-              <div
-                key={`${experience.company} ${experience.period}`}
-                className={styles.timelineItem}
-              >
-                <div className={styles.timelineMarker} />
-                <div className={styles.jobCard}>
-                  <div className={styles.jobHeader}>
-                    <div>
-                      <h3 className={styles.jobTitle}>{experience.title}</h3>
-                      <h4 className={styles.company}>{experience.company}</h4>
-                    </div>
-                    <div className={styles.jobMeta}>
-                      <p className={styles.period}>{experience.period}</p>
-                      <p className={styles.jobLocation}>{experience.location}</p>
-                    </div>
-                  </div>
-                  <ul className={styles.highlights}>
-                    {experience.highlights.map((highlight) => (
-                      <li key={highlight}>{highlight}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.band}>
-          <SectionTitle title='Technical Expertise' underlined />
-          <div className={styles.groups}>
-            {Object.entries(SKILLS).map(([category, items]) => (
-              <div key={category} className={styles.group}>
-                <h3 className={styles.groupTitle}>{category}</h3>
-                <TagList items={items} />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <SectionTitle
-            title='How I Run Production'
-            intro='My own sites run on these, built and maintained by me alone.'
-            underlined
+          <Image
+            src='/viktor-bezai.jpg'
+            alt={SITE_NAME}
+            className={styles.photo}
+            width={120}
+            height={120}
+            priority
           />
-          <FeatureGrid>
-            {PRODUCTION_PRACTICES.map((practice) => (
-              <FeatureCard key={practice.title} title={practice.title}>
-                {practice.description}
-              </FeatureCard>
-            ))}
-          </FeatureGrid>
-        </section>
-
-        <section className={styles.band}>
-          <SectionTitle title='Education and Languages' underlined />
-          <div className={styles.groups}>
-            {EDUCATION.map((item) => (
-              <div key={item.degree} className={styles.group}>
-                <h3 className={styles.groupTitle}>{item.degree}</h3>
-                <p>{item.school}</p>
-                <p className={styles.period}>{item.period}</p>
-              </div>
-            ))}
-            <div className={styles.group}>
-              <h3 className={styles.groupTitle}>Languages I Speak</h3>
-              <TagList items={SPOKEN_LANGUAGES.map((language) => language.name)} />
-            </div>
+          <div className={styles.who}>
+            <h1 className={styles.name}>{SITE_NAME}</h1>
+            <p className={styles.role}>Full-stack software developer in {SITE_LOCATION}</p>
+          </div>
+          <p className={styles.summary}>
+            I build complete web products, from the database to the screen, and I run them after
+            launch. I have been writing code since {CODING_SINCE}: bots and web scrapers first, then
+            banking and retail systems. Before software, I spent seven years as a project manager,
+            so I plan the work, keep an eye on dates and budget, and explain things in plain words.
+          </p>
+          <div className={styles.actions}>
+            <ButtonLink href={`mailto:${CONTACT.email}`} icon='mail'>
+              Send an email
+            </ButtonLink>
+            <ButtonLink
+              href={getDirectApiUrl('/api/v1/accounts/resume/download/')}
+              variant='secondary'
+              icon='document'
+            >
+              Download resume
+            </ButtonLink>
           </div>
         </section>
 
-        <section className={styles.section}>
-          <SectionTitle title='Core Competencies' underlined />
-          <FeatureGrid>
-            <FeatureCard icon='lightbulb' title='Problem Solving'>
-              Strong analytical skills with a track record of solving complex technical challenges
-            </FeatureCard>
-            <FeatureCard icon='team' title='Team Collaboration'>
-              Excellent team player with experience mentoring juniors and leading technical
-              initiatives
-            </FeatureCard>
-            <FeatureCard icon='bolt' title='Performance Focus'>
-              Dedicated to optimizing applications for speed, scalability, and reliability
-            </FeatureCard>
-          </FeatureGrid>
+        <div className={styles.columns}>
+          <section>
+            <h2 className={styles.title}>Work</h2>
+            {EXPERIENCES.map((experience) => (
+              <article key={`${experience.company} ${experience.period}`} className={styles.job}>
+                <div className={styles.jobHeader}>
+                  <div>
+                    <h3 className={styles.jobTitle}>{experience.title}</h3>
+                    <p className={styles.company}>{experience.company}</p>
+                  </div>
+                  <p className={styles.when}>
+                    <span>{experience.period}</span> <span>{experience.location}</span>
+                  </p>
+                </div>
+                <ul className={styles.highlights}>
+                  {experience.highlights.map((highlight) => (
+                    <li key={highlight}>{highlight}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </section>
+
+          <div className={styles.side}>
+            <section>
+              <h2 className={styles.title}>Skills</h2>
+              <dl>
+                {Object.entries(SKILLS).map(([category, items]) => (
+                  <div key={category} className={styles.fact}>
+                    <dt>{category}</dt>
+                    <dd>{items.join(', ')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <section>
+              <h2 className={styles.title}>Education</h2>
+              <dl>
+                {EDUCATION.map((item) => (
+                  <div key={item.degree} className={styles.fact}>
+                    <dt>{item.degree}</dt>
+                    <dd>
+                      {item.school}, {item.period}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <section>
+              <h2 className={styles.title}>Languages I speak</h2>
+              <p className={styles.fact}>
+                {SPOKEN_LANGUAGES.map((language) => language.name).join(', ')}
+              </p>
+            </section>
+          </div>
+        </div>
+
+        <section className={styles.band}>
+          <h2 className={styles.title}>What you can count on</h2>
+          <dl className={styles.strengths}>
+            {STRENGTHS.map((strength) => (
+              <div key={strength.title}>
+                <dt>{strength.title}</dt>
+                <dd>{strength.description}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <section className={styles.contact}>
-          <SectionTitle title='Get in touch' underlined />
-          <p className={styles.contactText}>{CONTACT_INVITE}</p>
-          <div className={styles.contactButtons}>
-            <ButtonRow>
-              <ButtonLink href={`mailto:${CONTACT.email}`} icon='mail'>
-                Send an email
-              </ButtonLink>
-              <ButtonLink href={SOCIAL_LINKS.linkedin} variant='secondary' icon='linkedin' newTab>
-                Connect on LinkedIn
-              </ButtonLink>
-            </ButtonRow>
+          <div>
+            <h2 className={styles.title}>Get in touch</h2>
+            <p>{CONTACT_INVITE}</p>
           </div>
-          <SocialLinks channels={['github', 'phone']} />
+          <SocialLinks channels={['email', 'linkedin', 'github', 'phone']} />
         </section>
       </PageLayout>
     </>

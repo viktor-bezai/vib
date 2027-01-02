@@ -26,8 +26,8 @@ export interface CareerStep {
   description: string;
 }
 
-/** A practice proven by systems Viktor runs in production himself. */
-export interface ProductionPractice {
+/** Something people can count on when they work with Viktor. */
+export interface Strength {
   title: string;
   description: string;
 }
@@ -175,6 +175,7 @@ export const SKILLS: Record<string, string[]> = {
   'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ'],
   AI: [
     'OpenAI API',
+    'MCP',
     'Whisper speech-to-text',
     'Azure AI Document Intelligence',
     'ElevenLabs',
@@ -214,36 +215,37 @@ export const SKILLS: Record<string, string[]> = {
   Practices: ['TDD', 'SOLID', 'Design patterns', 'Code review', 'Mentoring', 'Scrum'],
 };
 
-export const PRODUCTION_PRACTICES: ProductionPractice[] = [
+/** Each one rests on EXPERIENCES or on a site Viktor runs. Keep them in step. */
+export const STRENGTHS: Strength[] = [
   {
-    title: 'Zero-downtime deploys',
+    title: 'Results you can measure',
     description:
-      'Blue-green releases: the new version starts beside the old one, passes health checks, then takes the traffic. Any failure switches back on its own.',
+      '94% of the code covered by tests, database responses up to 30% faster, and 40% less manual work. These are results from my past jobs.',
   },
   {
-    title: 'CI/CD with a release gate',
+    title: 'Systems that work together',
     description:
-      'GitHub Actions builds every release as Docker images. A release ships only when its lint, tests and build are green.',
+      'I connect online stores, payments and outside services, such as Shopify, Stripe, Google and Azure, so data moves without manual work.',
   },
   {
-    title: 'Payments',
+    title: 'Reliable AI features',
     description:
-      'Stripe checkout, webhooks and refunds, tested end to end in a Stripe sandbox before release.',
+      'I build AI features for text, voice, documents, images and video, and use MCP to connect AI to other tools. I check what the AI returns before it is used, and set limits so costs stay under control.',
   },
   {
-    title: 'AI in production',
+    title: 'Safe releases',
     description:
-      "OpenAI reviews and Whisper transcription run in Celery queues, with daily quotas and checks on the model's output before it is saved.",
+      'On my own sites, a new version goes live only after its tests pass. The site stays online during the update, and a failed release goes back on its own.',
   },
   {
-    title: 'Security and upkeep',
+    title: 'Security and care after launch',
     description:
-      'Rate limits on logins and AI requests, secrets kept out of the code, and weekly dependency updates with Dependabot.',
+      'I build secure APIs with protected logins, keep passwords and keys out of the code, and update libraries every week on the sites I run.',
   },
   {
-    title: 'One server, several apps',
+    title: 'Clear plans and plain words',
     description:
-      "Three Django and Next.js apps on one DigitalOcean server with Docker Compose, Nginx, Cloudflare and Let's Encrypt.",
+      'I led a team of 12, mentored developers and managed projects for seven years. I explain what is done, what comes next and what it takes.',
   },
 ];
 
