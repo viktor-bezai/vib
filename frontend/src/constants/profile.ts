@@ -215,7 +215,15 @@ export const SKILLS: Record<string, string[]> = {
     'Merge',
     'Workday',
   ],
-  Practices: ['TDD', 'SOLID', 'Design patterns', 'Code review', 'Mentoring', 'Scrum'],
+  Practices: [
+    'TDD',
+    'SOLID',
+    'Clean Architecture',
+    'Design patterns',
+    'Code review',
+    'Mentoring',
+    'Scrum',
+  ],
 };
 
 /** Each one rests on EXPERIENCES or on a site Viktor runs. Keep them in step. */
