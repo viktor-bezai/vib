@@ -35,7 +35,7 @@
   line-height: 1.6;
 }
 
-/* Both windows share one grid cell: the first project in front, the second behind it. */
+/* Two browser windows and a phone share one grid cell and overlap. Each keeps its heading in view. */
 .windows {
   display: grid;
 }
@@ -50,22 +50,32 @@
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 
-.windows > :first-child {
+.windows > :nth-child(1) {
   z-index: 1;
-  width: 82%;
+  align-self: start;
+  width: 68%;
   /* Low enough to show the whole top of the window behind: its bar, its heading and its photos. */
-  margin-top: calc(40px + 20%);
+  margin-top: calc(36px + 15%);
 }
 
-.windows > :last-child {
+.windows > :nth-child(2) {
   align-self: start;
   justify-self: end;
-  width: 78%;
+  width: 66%;
+}
+
+.windows > :nth-child(3) {
+  z-index: 2;
+  align-self: start;
+  justify-self: end;
+  width: 25%;
+  margin-top: calc(36px + 24%);
+  border-radius: var(--radius-xl);
 }
 
 .captions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-5);
   margin-top: var(--space-5);
 }
@@ -160,6 +170,11 @@
     padding: var(--space-6) 0;
   }
 
+  .captions {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
   .path {
     padding: var(--space-7) 0;
   }
@@ -170,5 +185,12 @@
 
   .step p {
     grid-column: 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .windows > :nth-child(3) {
+    width: 30%;
+    margin-top: calc(36px + 14%);
   }
 }

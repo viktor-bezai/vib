@@ -1,9 +1,12 @@
 /**
  * The projects linked from this site.
  *
- * This is the only place they are described. The /projects pages, the sitemap and
- * the structured data list all of them. The nav and the home page have room for
- * two, so they show FEATURED_PROJECTS.
+ * This is the only place they are described. The nav, the home page windows, the
+ * /projects pages, the sitemap and the structured data all read from here, so a
+ * project can never be listed in one place and missing from another.
+ *
+ * The home page windows and the phone nav are laid out for three. A fourth needs
+ * its own place in Home.module.css and Header.module.css.
  */
 export interface Project {
   /** URL segment under /projects. */
@@ -13,8 +16,12 @@ export interface Project {
   url: string;
   /** One line, used next to the name in cards and nav. */
   tagline: string;
-  /** Makes the project a featured one: shown on the home page and in the nav. */
-  homeWindow?: HomeWindow;
+  /** What people use the site on. Decides the frame around its screenshot. */
+  device: 'computer' | 'phone';
+  /** A real screen of the live site. On a computer, without the site's own header. */
+  screenshot: { src: string; width: number; height: number };
+  /** What a visitor can do there, in plain words. Used under the home page screenshots. */
+  pitch: string;
   /** One sentence, used for the card body and the page meta description. */
   summary: string;
   /** Body copy for the project page, one string per paragraph. */
@@ -23,25 +30,16 @@ export interface Project {
   stack: string[];
 }
 
-/** What the home page shows for a project. */
-export interface HomeWindow {
-  /** What a visitor can do there, in plain words. */
-  pitch: string;
-  /** A real screen of the live site, without its own header. */
-  screenshot: { src: string; width: number; height: number };
-}
-
 export const PROJECTS: Project[] = [
   {
     slug: 'envolprep',
     name: 'EnvolPrep',
     url: 'https://envolprep.com/',
     tagline: 'Free CELPIP practice with AI feedback',
-    homeWindow: {
-      pitch:
-        'Free practice for the CELPIP English test. Writing and speaking feedback is free up to a daily limit.',
-      screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
-    },
+    device: 'computer',
+    screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
+    pitch:
+      'Free practice for the CELPIP English test. Writing and speaking feedback is free up to a daily limit.',
     summary:
       'A free platform for practising the four CELPIP skills, with AI feedback on writing and speaking answers.',
     body: [
@@ -78,10 +76,9 @@ export const PROJECTS: Project[] = [
     name: 'Anna-Egypt',
     url: 'https://anna-egypt.com/',
     tagline: 'Guided tours across Egypt',
-    homeWindow: {
-      pitch: 'Tours in Egypt with a local guide. Visitors pick a tour and write to her to book.',
-      screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
-    },
+    device: 'computer',
+    screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
+    pitch: 'Tours in Egypt with a local guide. Visitors pick a tour and write to her to book.',
     summary:
       'A booking site for individual and group excursions in Hurghada, Sharm el-Sheikh, Cairo and Luxor.',
     body: [
@@ -101,6 +98,10 @@ export const PROJECTS: Project[] = [
     name: 'SelfieLegend',
     url: 'https://selfielegend.com/',
     tagline: 'Who are you in a parallel reality?',
+    device: 'phone',
+    screenshot: { src: '/projects/selfielegend.jpg', width: 780, height: 1600 },
+    pitch:
+      'A selfie becomes a card about who you are in a 3D world. Made for phones, just for fun.',
     summary:
       'A phone app in the browser: take a selfie, pick one of 30 animated 3D worlds and get a card about who you are there today.',
     body: [
@@ -128,13 +129,6 @@ export const PROJECTS: Project[] = [
     ],
   },
 ];
-
-type FeaturedProject = Project & { homeWindow: HomeWindow };
-
-/** Two at most: a third does not fit the phone nav or the home page windows. */
-export const FEATURED_PROJECTS = PROJECTS.filter(
-  (project): project is FeaturedProject => project.homeWindow !== undefined
-).slice(0, 2);
 
 export const getProject = (slug: string): Project | undefined =>
   PROJECTS.find((project) => project.slug === slug);
