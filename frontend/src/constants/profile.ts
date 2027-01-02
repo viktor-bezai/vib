@@ -175,6 +175,7 @@ export const SKILLS: Record<string, string[]> = {
   'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ'],
   AI: [
     'OpenAI API',
+    'MCP',
     'Whisper speech-to-text',
     'Azure AI Document Intelligence',
     'ElevenLabs',
