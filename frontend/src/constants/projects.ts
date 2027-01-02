@@ -131,10 +131,10 @@ export const PROJECTS: Project[] = [
 
 type FeaturedProject = Project & { homeWindow: HomeWindow };
 
-/** Keep it at two: a third does not fit the phone nav or the home page windows. */
+/** Two at most: a third does not fit the phone nav or the home page windows. */
 export const FEATURED_PROJECTS = PROJECTS.filter(
   (project): project is FeaturedProject => project.homeWindow !== undefined
-);
+).slice(0, 2);
 
 export const getProject = (slug: string): Project | undefined =>
   PROJECTS.find((project) => project.slug === slug);
