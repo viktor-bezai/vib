@@ -174,15 +174,46 @@
   color: var(--color-accent);
 }
 
-.external {
-  font-size: 0.75em;
-  color: var(--color-text-subtle);
-  transition: transform 0.2s ease;
+/* A project: its icon and name in a badge. The link around it is the 44px touch target. */
+.projects {
+  gap: var(--space-2);
 }
 
-.link:hover .external {
-  transform: translate(1px, -1px);
-  color: var(--color-accent);
+.badgeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-3) 5px 5px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.icon {
+  border-radius: 50%;
+}
+
+.badgeLink:hover .badge {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.badgeLink:active .badge {
+  background: var(--color-surface-muted);
 }
 
 /* Keyboard focus */
@@ -221,7 +252,7 @@
     pointer-events: none;
   }
 
-  .links {
+  .pages {
     gap: 1.4rem;
   }
 }
@@ -237,20 +268,28 @@
     gap: 0.25rem;
   }
 
-  .links {
+  .pages {
     gap: var(--space-3);
   }
 
   .projects {
-    gap: var(--space-5);
+    gap: var(--space-1);
+    justify-content: space-between;
+  }
+
+  .badge {
+    gap: var(--space-1);
+    padding-right: var(--space-2);
+    font-size: var(--text-xs);
+  }
+
+  .icon {
+    width: 20px;
+    height: 20px;
   }
 
   .link {
     font-size: var(--text-sm);
-  }
-
-  .external {
-    display: none;
   }
 }
 
@@ -329,7 +368,7 @@
   }
 
   .link::after,
-  .external {
+  .badge {
     transition: none;
   }
 
@@ -345,5 +384,17 @@
     100% {
       opacity: 0;
     }
+  }
+}
+
+/* The smallest phones: the three badges just fit between the page gutters. */
+@media (max-width: 374px) {
+  .badge {
+    padding: 4px 6px 4px 3px;
+  }
+
+  .icon {
+    width: 18px;
+    height: 18px;
   }
 }

@@ -14,7 +14,9 @@ export interface Project {
   name: string;
   /** The live site. Used for the outbound link and for Person.sameAs. */
   url: string;
-  /** One line, used next to the name in cards and nav. */
+  /** The project's own icon, square. Shown small, next to the name in the nav. */
+  icon: string;
+  /** One line, used next to the name in cards. */
   tagline: string;
   /** What people use the site on. Decides the frame around its screenshot. */
   device: 'computer' | 'phone';
@@ -35,6 +37,7 @@ export const PROJECTS: Project[] = [
     slug: 'envolprep',
     name: 'EnvolPrep',
     url: 'https://envolprep.com/',
+    icon: '/projects/icons/envolprep.png',
     tagline: 'Free CELPIP practice with AI feedback',
     device: 'computer',
     screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
@@ -75,6 +78,7 @@ export const PROJECTS: Project[] = [
     slug: 'anna-egypt',
     name: 'Anna-Egypt',
     url: 'https://anna-egypt.com/',
+    icon: '/projects/icons/anna-egypt.png',
     tagline: 'Guided tours across Egypt',
     device: 'computer',
     screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
@@ -97,6 +101,7 @@ export const PROJECTS: Project[] = [
     slug: 'selfielegend',
     name: 'SelfieLegend',
     url: 'https://selfielegend.com/',
+    icon: '/projects/icons/selfielegend.png',
     tagline: 'Who are you in a parallel reality?',
     device: 'phone',
     screenshot: { src: '/projects/selfielegend.jpg', width: 780, height: 1600 },
