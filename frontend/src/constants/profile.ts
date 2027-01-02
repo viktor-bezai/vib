@@ -172,14 +172,14 @@ export const SKILLS: Record<string, string[]> = {
     'TanStack Query',
     'i18next',
   ],
-  'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ'],
+  'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ', 'Pandas'],
   AI: [
     'OpenAI API',
+    'Claude API (Anthropic)',
     'MCP',
     'Whisper speech-to-text',
     'Azure AI Document Intelligence',
     'ElevenLabs',
-    'Pandas',
   ],
   'Cloud & DevOps': [
     'Docker',
@@ -211,8 +211,19 @@ export const SKILLS: Record<string, string[]> = {
     'Google APIs',
     'Google OAuth',
     'Telegram bots',
+    'Dayforce',
+    'Merge',
+    'Workday',
   ],
-  Practices: ['TDD', 'SOLID', 'Design patterns', 'Code review', 'Mentoring', 'Scrum'],
+  Practices: [
+    'TDD',
+    'SOLID',
+    'Clean Architecture',
+    'Design patterns',
+    'Code review',
+    'Mentoring',
+    'Scrum',
+  ],
 };
 
 /** Each one rests on EXPERIENCES or on a site Viktor runs. Keep them in step. */
@@ -265,9 +276,9 @@ export const EDUCATION: Education[] = [
 /** BCP 47 codes, so the Person schema can state them too. */
 export const SPOKEN_LANGUAGES = [
   { name: 'English', code: 'en' },
-  { name: 'French', code: 'fr' },
   { name: 'Ukrainian', code: 'uk' },
   { name: 'Russian', code: 'ru' },
+  { name: 'French', code: 'fr' },
 ] as const;
 
 /** The year Viktor started writing code professionally (part-time contracts). */
