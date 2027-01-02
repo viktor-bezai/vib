@@ -10,7 +10,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TARGET="$PROJECT_ROOT/frontend/public/__design"
-AUDIT="$PROJECT_ROOT/.claude/skills/design-ux-ui/reference/audit.js"
+REFERENCE="$PROJECT_ROOT/.claude/skills/design-ux-ui/reference"
 # axe-core comes with eslint-plugin-jsx-a11y. The dev container keeps its own node_modules, so this
 # reads the one on this machine.
 AXE="$PROJECT_ROOT/frontend/node_modules/axe-core/axe.min.js"
@@ -21,5 +21,7 @@ if [[ ! -f "$AXE" ]]; then
 fi
 
 mkdir -p "$TARGET"
-cp "$AUDIT" "$AXE" "$TARGET/"
+# The served audit.js is generated: this project's limits first, then the shared file that reads them.
+cat "$REFERENCE/audit.project.js" "$REFERENCE/audit.js" > "$TARGET/audit.js"
+cp "$AXE" "$TARGET/"
 echo "Served at http://localhost:3200/__design/: $(cd "$TARGET" && ls | tr '\n' ' ')"

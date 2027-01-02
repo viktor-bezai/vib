@@ -1,11 +1,14 @@
 // Layout audit: run it in the page (verify.md "Measure"). It measures what eyes miss on a screenshot
-// and returns a report. Run it at every width you check, in light and in dark.
-// Adapted from EnvolPrep's: VIB has CSS modules instead of MUI, so parts are found by tag or class name.
+// and returns a report. Run it at every width you check.
+// Shared word for word by EnvolPrep, VIB and Egypt (EnvolPrep's scripts/sync-shared.sh). A project's own
+// limits are in audit.project.js, which scripts/dev/design-tools.sh puts in front of this file.
 (() => {
+  // Pixels. null switches a check off.
+  const limits = { smallText: 13, fieldHeight: 44, betweenSections: 96, innerGap: 32, sectionPadding: null, sectionRowGap: null, ...window.designAuditLimits };
   const root = document.querySelector('main') || document.body;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const report = { width: vw, misaligned: [], ragged: [], emptyInside: [], headings: [], smallText: [], smallTargets: [], lowContrast: [], overflow: [], sections: [], loose: [], offCentre: [], holes: [], screens: [] };
+  const report = { width: vw, misaligned: [], ragged: [], emptyInside: [], headings: [], smallText: [], smallTargets: [], lowContrast: [], textOnPicture: 0, overflow: [], sections: [], loose: [], offCentre: [], holes: [], screens: [] };
   const rect = (el) => el.getBoundingClientRect();
   const seen = (el) => { if (!(el instanceof HTMLElement)) return false; const r = rect(el); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0'; };
   // SVG elements have no innerText.
@@ -13,14 +16,15 @@
   const label = (el) => (el.getAttribute('aria-label') || text(el) || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 50);
   // A CSS modules class is File-module__hash__name: only the name says what the element is.
   const isCard = (el) => [...el.classList].some((c) => /card$/i.test(c.split('__').pop()));
-  const boxes = [...root.querySelectorAll('*')].filter((el) => el.matches('section, article') || isCard(el));
+  const boxes = [...root.querySelectorAll('*')].filter((el) => el.matches('section, article, .MuiPaper-root') || isCard(el));
   const FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select';
-  // The header's terminal prompt is an input that looks like text, not a form field.
-  const fields = [...root.querySelectorAll(FIELD)].filter((f) => !f.closest('nav'));
+  // MUI draws the field's frame on a parent, so measure that parent.
+  // An input in the nav (VIB's terminal prompt) looks like text, not a form field.
+  const fields = [...root.querySelectorAll(FIELD)].filter((f) => !f.closest('nav')).map((f) => f.closest('.MuiInputBase-root') || f);
   const spread = (nums) => Math.round(Math.max(...nums) - Math.min(...nums));
 
   // 1. Repeated rows: 3+ siblings of the same kind should place their actions and numbers on one x.
-  const ACTION = 'button, [role="button"], a[class*="button" i], a[class*="cta" i]';
+  const ACTION = 'button, [role="button"], .MuiButton-root, a[class*="module__"][class*="button" i], a[class*="module__"][class*="cta" i]';
   const NUMBER = /^[$€£]?\s?\d[\d,.]*\s?(%|\+)?$/;
   for (const parent of root.querySelectorAll('*')) {
     const kids = [...parent.children].filter(seen);
@@ -106,7 +110,7 @@
   for (const el of root.querySelectorAll('*')) {
     if (!seen(el) || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
-    if (size < 13) report.smallText.push({ text: label(el).slice(0, 30), px: size });
+    if (size < limits.smallText) report.smallText.push({ text: label(el).slice(0, 30), px: size });
   }
   // A link inside a sentence is exempt; a link alone in a list item (the nav) is not.
   const inSentence = (el) => [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
@@ -119,65 +123,103 @@
   }
 
   // 6. Text contrast against the nearest background. On a gradient every colour stop counts and the
-  // worst one is reported (each page sits on a gradient). Pictures and gradient text are skipped:
-  // judge those by eye.
-  const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
-  const opaque = (c) => c.length >= 3 && (c[3] ?? 1) === 1;
+  // worst one is reported. Gradient text is skipped, and text over a picture is only counted
+  // (`textOnPicture`): judge both by eye.
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  // color-mix() computes to color(srgb 0.98 ...), whose numbers are not 0-255, so the canvas reads it.
+  // A colour it cannot read stays transparent, never the colour before it.
+  const rgb = (c) => {
+    if (c.startsWith('rgb')) return c.match(/[\d.]+/g).map(Number);
+    pen.clearRect(0, 0, 1, 1);
+    pen.fillStyle = 'transparent';
+    pen.fillStyle = c;
+    pen.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const COLOUR = /(?:rgba?|color|oklab|oklch|lab|lch)\([^)]*\)/g;
+  const opaque = (c) => (c[3] ?? 1) === 1;
   const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (fg, bg) => { const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a); return (hi + 0.05) / (lo + 0.05); };
-  // The solid colours behind an element, or null when a picture or a see-through gradient is there.
+  const over = ([r, g, b, a = 1], base) => [r, g, b].map((v, i) => v * a + base[i] * (1 - a));
+  const pictures = [...root.querySelectorAll('img, canvas, video')].filter(seen).map((el) => ({ el, r: rect(el) }));
+  // The colours that can lie behind an element, or null when a picture is there.
   const backdrop = (el) => {
+    const { left, right, top, bottom } = rect(el);
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const under = pictures.filter(({ r }) => x > r.left && x < r.right && y > r.top && y < r.bottom);
+    // See-through layers are kept on the way up, then laid over the first solid colours found.
+    const layers = [];
+    let solid = [[255, 255, 255]];
     for (let n = el; n; n = n.parentElement) {
       const s = getComputedStyle(n);
-      if (s.backgroundImage !== 'none') {
-        const stops = (s.backgroundImage.match(/rgba?\([^)]*\)/g) || []).map(rgb);
-        return !s.backgroundImage.includes('url(') && stops.length && stops.every(opaque) ? stops : null;
-      }
-      if (opaque(rgb(s.backgroundColor))) return [rgb(s.backgroundColor)];
+      // A title often lies over an <img> that is its neighbour, not its parent. A solid card between
+      // the two ends the walk before it gets here.
+      if (s.backgroundImage.includes('url(') || under.some((p) => n.contains(p.el))) return null;
+      const stops = (s.backgroundImage.match(COLOUR) || []).map(rgb);
+      const veils = stops.filter((c) => !opaque(c));
+      if (veils.length) layers.push({ colours: veils, everywhere: false });
+      if (stops.some(opaque)) { solid = stops.filter(opaque); break; }
+      const fill = rgb(s.backgroundColor);
+      if (opaque(fill)) { solid = [fill]; break; }
+      if (fill[3] > 0) layers.push({ colours: [fill], everywhere: true });
     }
-    return null;
+    // A gradient's veil covers only part of the box, so the colour without it counts too.
+    return layers.reverse().reduce((bases, { colours, everywhere }) => [...(everywhere ? [] : bases), ...bases.flatMap((base) => colours.map((c) => over(c, base)))], solid);
   };
   for (const el of root.querySelectorAll('p, span, li, a, button, label, h1, h2, h3, h4, h5, h6, td, th, pre')) {
     if (!seen(el) || !text(el).trim() || el.children.length > 2) continue;
     const s = getComputedStyle(el);
     if (s.webkitBackgroundClip === 'text' || s.backgroundClip === 'text') continue;
     const stops = backdrop(el);
-    if (!stops) continue;
-    const ratio = Math.min(...stops.map((bg) => contrast(rgb(s.color), bg)));
+    if (!stops) { report.textOnPicture += 1; continue; }
+    const ratio = Math.min(...stops.map((bg) => contrast(over(rgb(s.color), bg), bg)));
     const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && Number(s.fontWeight) >= 700);
     if (ratio < (large ? 3 : 4.5)) report.lowContrast.push({ text: label(el).slice(0, 30), ratio: ratio.toFixed(2) });
   }
 
-  // 7. Sideways scroll. globals.css hides it with overflow-x, which cuts content off instead, so ask
+  // 7. Sideways scroll. overflow-x: hidden cuts content off instead of scrolling, so ask
   // each scroller for its real width, not only the document.
   const scrollWidth = Math.max(...[document.documentElement, document.body, root].map((el) => el.scrollWidth));
   if (scrollWidth > vw) report.overflow.push({ scrollWidth });
 
   // How much of a screen each section takes, for reading only: its height follows its content.
-  const navBar = document.querySelector('nav[aria-label="Primary"]');
+  const navBar = document.querySelector('header');
   const view = vh - (navBar ? rect(navBar).height : 0);
   const sections = [...root.querySelectorAll('section')].filter((s) => seen(s) && !s.parentElement.closest('section'));
-  for (const section of sections) {
+  // A page without <section> tags is read by the top-level blocks of <main>.
+  const blocks = [...(root.children.length === 1 ? root.children[0] : root).children].filter(seen);
+  for (const section of sections.length ? sections : blocks) {
     const heading = section.querySelector('h1, h2');
     report.sections.push({ section: heading ? label(heading) : label(section).slice(0, 30), screens: +(rect(section).height / view).toFixed(2) });
   }
 
-  // 8. Loose space (density-by-mode): over 96px between the content of two sections, a grid gap over
-  // 32px inside one, or a field over 44px tall.
+  // 8. Loose space, by the project's limits: between the content of two sections, a gap or padding
+  // inside one, or a tall field.
+  const tooLoose = (px, limit) => limit !== null && px > limit;
   const edge = (section, side) => { const all = [...section.children].filter(seen).map((c) => rect(c)[side]); return side === 'top' ? Math.min(...all) : Math.max(...all); };
   sections.forEach((section, i) => {
     const next = sections[i + 1];
     if (!next || next.parentElement !== section.parentElement) return;
     const px = Math.round(edge(next, 'top') - edge(section, 'bottom'));
-    if (px > 96) report.loose.push({ what: 'between sections', after: label(section).slice(0, 25), px });
+    if (tooLoose(px, limits.betweenSections)) report.loose.push({ what: 'between sections', after: label(section).slice(0, 25), px });
   });
   for (const grid of root.querySelectorAll('section *')) {
     const s = getComputedStyle(grid);
     if (!/grid|flex/.test(s.display) || grid.children.length < 2 || !seen(grid)) continue;
     const px = Math.max(parseFloat(s.rowGap) || 0, parseFloat(s.columnGap) || 0);
-    if (px > 32) report.loose.push({ what: 'gap', in: label(grid).slice(0, 25), px });
+    if (tooLoose(px, limits.innerGap)) report.loose.push({ what: 'gap', in: label(grid).slice(0, 25), px });
   }
-  for (const field of fields) if (seen(field) && rect(field).height > 44) report.loose.push({ what: 'field', field: label(field).slice(0, 25), px: Math.round(rect(field).height) });
+  for (const section of root.querySelectorAll('section')) {
+    if (!seen(section)) continue;
+    const s = getComputedStyle(section);
+    const padding = Math.max(parseFloat(s.paddingTop) || 0, parseFloat(s.paddingLeft) || 0);
+    const rowGap = parseFloat(s.rowGap) || 0;
+    if (tooLoose(padding, limits.sectionPadding)) report.loose.push({ what: 'padding', section: label(section).slice(0, 25), px: padding });
+    if (tooLoose(rowGap, limits.sectionRowGap)) report.loose.push({ what: 'row gap', section: label(section).slice(0, 25), px: rowGap });
+  }
+  for (const field of fields) if (seen(field) && tooLoose(rect(field).height, limits.fieldHeight)) report.loose.push({ what: 'field', field: label(field).slice(0, 25), px: Math.round(rect(field).height) });
 
   // 9. A field and the button beside it share one centre line.
   for (const input of fields) {
@@ -222,7 +264,7 @@
   // A graphic is 48px or more on both sides (huashu-design's bar); smaller icons sit in text.
   const graphics = [...root.querySelectorAll('img, svg, canvas, video')].filter((g) => !g.parentElement.closest('svg') && shown(g) && rect(g).width >= 48 && rect(g).height >= 48).map(rect);
   ink.push(...graphics);
-  for (const c of root.querySelectorAll('button, input, select, textarea, [role="progressbar"]')) if (shown(c)) ink.push(rect(c));
+  for (const c of root.querySelectorAll('button, input, select, textarea, [role="progressbar"], .MuiChip-root')) if (shown(c)) ink.push(rect(c));
   if (ink.length) {
     const left = Math.max(0, Math.min(...ink.map((r) => r.left)));
     const right = Math.min(vw, Math.max(...ink.map((r) => r.right)));
