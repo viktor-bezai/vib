@@ -19,8 +19,15 @@ export interface Education {
   period: string;
 }
 
-/** A practice proven by systems Viktor runs in production himself. */
-export interface ProductionPractice {
+/** One step of the short career story on the home page. */
+export interface CareerStep {
+  since: string;
+  title: string;
+  description: string;
+}
+
+/** Something people can count on when they work with Viktor. */
+export interface Strength {
   title: string;
   description: string;
 }
@@ -32,10 +39,12 @@ export const EXPERIENCES: Experience[] = [
     period: 'April 2025 - Present',
     location: 'Remote, Canada',
     highlights: [
-      'Built and improved backend features using Django, making the system easier to understand and maintain',
-      'Worked on the frontend using React and Angular to improve user interactions',
-      'Created and updated REST APIs to connect different parts of the system',
-      'Developed automation tools saving time and reducing manual work',
+      'Extended and maintained employee data sync with HR systems: Dayforce, Merge and Workday',
+      'Built integrations that bring employee recognition into other workplace apps, with React, Node.js and webhooks',
+      'Made busy pages faster, such as the activity feed, search and leaderboards, by improving slow database queries',
+      'Built recognition features in Django, React and Angular, and scheduled reports with secure file delivery',
+      "Added an AI agent that reviews the team's pull requests, and tuned it with feedback from developers",
+      'Set up cloud infrastructure for new services with Terraform, AWS and Kubernetes',
     ],
   },
   {
@@ -45,9 +54,11 @@ export const EXPERIENCES: Experience[] = [
     period: 'December 2025 - August 2026',
     location: 'Remote',
     highlights: [
-      'Built features in the Python backend service and the Next.js web app of a platform that serves image-generation models',
+      'Built AI image features in Python and Next.js with leading image models, such as Nano Banana (Gemini), GPT Image and Flux',
+      'Built an internal tool for testing new AI models: set up a test, run it, stop it and export the results',
+      'Added tracking for each step of image generation, so the team can see where a run failed',
+      'Built features that place generated designs on product photos and 3D scenes, and scaled their workers on Google Kubernetes Engine (GKE)',
       'Set up the local stack with Docker Compose, so the whole platform runs on one machine',
-      'Worked on the Kubernetes cluster on Google Kubernetes Engine (GKE)',
     ],
   },
   {
@@ -81,7 +92,7 @@ export const EXPERIENCES: Experience[] = [
     title: 'Python Developer',
     company: 'AXAS',
     period: 'January 2020 - December 2020',
-    location: 'On-site, Ukraine',
+    location: 'On-site',
     highlights: [
       'Built backends for web and mobile apps with Django and FastAPI',
       'Built chat bots and data scrapers',
@@ -112,6 +123,37 @@ export const EXPERIENCES: Experience[] = [
   },
 ];
 
+/** EXPERIENCES told in five lines, for people who will not read a resume. Keep the two in step. */
+export const CAREER_PATH: CareerStep[] = [
+  {
+    since: '2011',
+    title: 'Project manager',
+    description: 'Seven years of plans, budgets and deadlines.',
+  },
+  {
+    since: '2018',
+    title: 'First paid code',
+    description:
+      'Telegram bots, tools that collect data from websites, and an online wallet built in a team.',
+  },
+  {
+    since: '2020',
+    title: 'Bigger teams',
+    description: 'I led a team of 12, then joined a banking project as a Python developer.',
+  },
+  {
+    since: '2023',
+    title: 'Web apps for retail',
+    description:
+      'I connected online store systems and automated document work, cutting manual time by 40%.',
+  },
+  {
+    since: 'Now',
+    title: 'Full-stack developer',
+    description: 'A full-time developer job, plus live sites I build and run myself.',
+  },
+];
+
 export const SKILLS: Record<string, string[]> = {
   Languages: ['Python', 'TypeScript', 'JavaScript', 'SQL', 'HTML5', 'CSS3'],
   Backend: [
@@ -134,18 +176,39 @@ export const SKILLS: Record<string, string[]> = {
     'TanStack Query',
     'i18next',
   ],
-  'Data & Messaging': ['PostgreSQL', 'MySQL', 'Redis', 'MongoDB', 'Kafka', 'RabbitMQ'],
+  'Data & Messaging': [
+    'PostgreSQL',
+    'MySQL',
+    'Redis',
+    'MongoDB',
+    'Kafka',
+    'RabbitMQ',
+    'Elasticsearch',
+    'Firestore',
+    'Pandas',
+  ],
   AI: [
     'OpenAI API',
+    'Claude API (Anthropic)',
+    'Google Gemini',
+    'Nano Banana',
+    'GPT Image',
+    'Flux',
+    'fal.ai',
+    'Modal',
+    'LangGraph',
+    'LangSmith',
+    'MCP',
     'Whisper speech-to-text',
     'Azure AI Document Intelligence',
     'ElevenLabs',
-    'Pandas',
   ],
   'Cloud & DevOps': [
     'Docker',
     'Kubernetes',
     'GKE',
+    'Helm',
+    'Terraform',
     'Azure',
     'AWS',
     'DigitalOcean',
@@ -172,40 +235,52 @@ export const SKILLS: Record<string, string[]> = {
     'Google APIs',
     'Google OAuth',
     'Telegram bots',
+    'Dayforce',
+    'Merge',
+    'Workday',
   ],
-  Practices: ['TDD', 'SOLID', 'Design patterns', 'Code review', 'Mentoring', 'Scrum'],
+  Practices: [
+    'TDD',
+    'SOLID',
+    'Clean Architecture',
+    'Design patterns',
+    'Code review',
+    'Mentoring',
+    'Scrum',
+  ],
 };
 
-export const PRODUCTION_PRACTICES: ProductionPractice[] = [
+/** Each one rests on EXPERIENCES or on a site Viktor runs. Keep them in step. */
+export const STRENGTHS: Strength[] = [
   {
-    title: 'Zero-downtime deploys',
+    title: 'Results you can measure',
     description:
-      'Blue-green releases: the new version starts beside the old one, passes health checks, then takes the traffic. Any failure switches back on its own.',
+      '94% of the code covered by tests, database responses up to 30% faster, and 40% less manual work. These are results from my past jobs.',
   },
   {
-    title: 'CI/CD with a release gate',
+    title: 'Systems that work together',
     description:
-      'GitHub Actions builds every release as Docker images. A release ships only when its lint, tests and build are green.',
+      'I connect online stores, payments and outside services, such as Shopify, Stripe, Google and Azure, so data moves without manual work.',
   },
   {
-    title: 'Payments',
+    title: 'Reliable AI features',
     description:
-      'Stripe checkout, webhooks and refunds, tested end to end in a Stripe sandbox before release.',
+      'I build AI features for text, voice, documents, images and video, and use MCP to connect AI to other tools. I check what the AI returns before it is used, and set limits so costs stay under control.',
   },
   {
-    title: 'AI in production',
+    title: 'Safe releases',
     description:
-      "OpenAI reviews and Whisper transcription run in Celery queues, with daily quotas and checks on the model's output before it is saved.",
+      'On my own sites, a new version goes live only after its tests pass. The site stays online during the update, and a failed release goes back on its own.',
   },
   {
-    title: 'Security and upkeep',
+    title: 'Security and care after launch',
     description:
-      'Rate limits on logins and AI requests, secrets kept out of the code, and weekly dependency updates with Dependabot.',
+      'I build secure APIs with protected logins, keep passwords and keys out of the code, and update libraries every week on the sites I run.',
   },
   {
-    title: 'One server, several apps',
+    title: 'Clear plans and plain words',
     description:
-      "Three Django and Next.js apps on one DigitalOcean server with Docker Compose, Nginx, Cloudflare and Let's Encrypt.",
+      'I led a team of 12, mentored developers and managed projects for seven years. I explain what is done, what comes next and what it takes.',
   },
 ];
 
@@ -225,9 +300,9 @@ export const EDUCATION: Education[] = [
 /** BCP 47 codes, so the Person schema can state them too. */
 export const SPOKEN_LANGUAGES = [
   { name: 'English', code: 'en' },
-  { name: 'French', code: 'fr' },
   { name: 'Ukrainian', code: 'uk' },
   { name: 'Russian', code: 'ru' },
+  { name: 'French', code: 'fr' },
 ] as const;
 
 /** The year Viktor started writing code professionally (part-time contracts). */

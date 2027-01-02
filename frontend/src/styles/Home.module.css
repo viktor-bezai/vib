@@ -1,228 +1,196 @@
-.section {
-  padding: var(--space-section) 0;
-}
-
-.band {
-  background: var(--color-band);
-}
-
-/* Hero */
+/* Who, what and the proof */
 .hero {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 5fr 6fr;
   gap: var(--space-8);
   align-items: center;
-  min-height: 80vh;
-  padding: var(--space-section) 0;
+  padding: var(--space-7) 0;
 }
 
-.heroContent {
-  composes: fadeInUp from './ui/Motion.module.css';
+.intro,
+.proof {
+  min-width: 0;
 }
 
-.greeting {
-  margin-bottom: var(--space-2);
-  color: var(--color-text-subtle);
-  font-size: var(--text-subheading);
-}
-
-.name {
+.who {
   margin-bottom: var(--space-4);
-  background: var(--gradient-accent);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  font-size: var(--text-display);
-  font-weight: 800;
-  line-height: 1.1;
+  color: var(--color-text-subtle);
+  font-size: var(--text-md);
+  text-wrap: balance;
 }
 
-.tagline {
+.headline {
   margin-bottom: var(--space-5);
-  font-size: var(--text-tagline);
-  font-weight: 500;
+  font-size: var(--text-title);
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .description {
   max-width: 500px;
-  margin-bottom: 2.5rem;
-  color: var(--color-text-muted);
-  font-size: var(--text-lead);
-  line-height: 1.8;
-}
-
-.heroVisual {
-  composes: fadeInUp from './ui/Motion.module.css';
-}
-
-.codeWindow {
-  overflow: hidden;
-  background: var(--color-code);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl);
-  font-family: var(--font-mono);
-}
-
-.codeHeader {
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-code-bar);
-}
-
-.dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-
-.dot:nth-child(1) {
-  background: var(--color-window-close);
-}
-
-.dot:nth-child(2) {
-  background: var(--color-window-minimize);
-}
-
-.dot:nth-child(3) {
-  background: var(--color-window-zoom);
-}
-
-.code {
-  overflow-x: auto;
-  padding: var(--space-5);
-  color: var(--color-code-text);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-}
-
-/* Explore more */
-.linkGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-  gap: var(--space-6);
-}
-
-.linkCard {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  background-color: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition:
-    transform var(--duration-hover) ease,
-    background-color var(--duration-hover) ease,
-    box-shadow var(--duration-hover) ease;
-}
-
-.linkCard:hover {
-  background-color: var(--color-surface-raised);
-  box-shadow: var(--shadow-md);
-}
-
-.linkIcon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--round-button);
-  height: var(--round-button);
-  background: var(--color-action);
-  border-radius: var(--radius-lg);
-  color: var(--color-on-action);
-}
-
-.linkIcon svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-}
-
-.linkContent {
-  flex: 1;
-  min-width: 0;
-}
-
-.linkContent h3 {
-  margin-bottom: var(--space-1);
-  font-size: var(--text-lead);
-}
-
-.linkContent p {
-  color: var(--color-text-muted);
-}
-
-.linkArrow {
-  flex-shrink: 0;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  color: var(--color-text-subtle);
-  transition:
-    transform var(--duration-hover) ease,
-    color var(--duration-hover) ease;
-}
-
-.linkCard:hover .linkArrow {
-  color: var(--color-accent);
-}
-
-/* Contact */
-.contactText {
   margin-bottom: var(--space-6);
   color: var(--color-text-muted);
   font-size: var(--text-lead);
-  text-align: center;
+  line-height: 1.6;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .heroVisual {
-    animation-delay: 0.2s;
-  }
-
-  .codeWindow {
-    animation: float 3s ease-in-out infinite;
-  }
-
-  .linkCard:hover,
-  .linkCard:hover .linkArrow {
-    transform: translateX(5px);
-  }
+/* Two browser windows and a phone share one grid cell and overlap. Each keeps its heading in view. */
+.windows {
+  display: grid;
 }
 
-@keyframes float {
-  50% {
-    transform: translateY(-10px);
-  }
+.windows > a {
+  grid-area: 1 / 1;
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--duration-hover) ease;
+}
+
+.windows > a:hover {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.windows > :nth-child(1) {
+  z-index: 1;
+  align-self: start;
+  width: 68%;
+  /* Low enough to show the whole top of the window behind: its bar, its heading and its photos. */
+  margin-top: calc(36px + 15%);
+}
+
+.windows > :nth-child(2) {
+  align-self: start;
+  justify-self: end;
+  width: 66%;
+}
+
+.windows > :nth-child(3) {
+  z-index: 2;
+  align-self: start;
+  justify-self: end;
+  width: 25%;
+  margin-top: calc(36px + 24%);
+  border-radius: var(--radius-xl);
+}
+
+.captions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.caption h2 {
+  color: var(--color-accent);
+  font-size: var(--text-subheading);
+}
+
+.caption:hover h2 {
+  text-decoration: underline;
+}
+
+.caption:active h2 {
+  color: var(--color-text);
+}
+
+.caption p {
+  color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+/* How I got here */
+.path {
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.steps {
+  margin-bottom: var(--space-4);
+  list-style: none;
+}
+
+/* Every row has the same columns, so years, titles and texts line up. */
+.step {
+  display: grid;
+  grid-template-columns: 80px 260px 1fr;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  padding: var(--space-4) 0;
+}
+
+.step + .step {
+  border-top: 1px solid var(--color-border);
+}
+
+.since {
+  color: var(--color-text-subtle);
+  font-size: var(--text-lead);
+  font-variant-numeric: tabular-nums;
+}
+
+.step h3 {
+  font-size: var(--text-lead);
+}
+
+.step p {
+  color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+/* Padded to a 44px touch target. */
+.textLink {
+  display: inline-block;
+  padding: var(--space-3) 0;
+  color: var(--color-accent);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.textLink:hover {
+  text-decoration: underline;
+}
+
+/* Contact */
+.contact {
+  padding: var(--space-7) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.contactLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
 }
 
 @media (max-width: 768px) {
   .hero {
     grid-template-columns: 1fr;
-    min-height: auto;
+    gap: var(--space-6);
+    padding: var(--space-6) 0;
   }
 
-  .heroContent {
-    text-align: center;
-  }
-
-  /* The code window does not fit a phone. */
-  .heroVisual {
-    display: none;
-  }
-
-  .description {
-    margin-inline: auto;
-    margin-bottom: var(--space-6);
-  }
-
-  .linkGrid {
+  .captions {
     grid-template-columns: 1fr;
     gap: var(--space-4);
   }
 
-  .linkCard {
-    gap: var(--space-4);
-    padding: 1.25rem;
+  .path {
+    padding: var(--space-7) 0;
+  }
+
+  .step {
+    grid-template-columns: 56px 1fr;
+  }
+
+  .step p {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .windows > :nth-child(3) {
+    width: 30%;
+    margin-top: calc(36px + 14%);
   }
 }

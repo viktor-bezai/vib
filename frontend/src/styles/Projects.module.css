@@ -1,20 +1,6 @@
 /* Shared by the projects index and each project page. */
 .header {
-  padding: 5rem 0 var(--space-7);
-}
-
-.breadcrumb {
-  margin-bottom: var(--space-5);
-  color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-}
-
-.breadcrumb a:hover {
-  color: var(--color-accent);
-}
-
-.breadcrumbSep {
-  margin: 0 var(--space-2);
+  padding: var(--space-4) 0 var(--space-7);
 }
 
 .title {
@@ -49,7 +35,10 @@
 }
 
 .card {
-  display: block;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--space-7);
+  align-items: center;
   padding: var(--space-6);
   background-color: var(--color-surface-muted);
   border: 1px solid var(--color-border);
@@ -80,6 +69,12 @@
 .cardSummary {
   color: var(--color-text-muted);
   line-height: 1.7;
+}
+
+/* A phone is tall, so it gets a narrow column of its own in the middle. */
+.cardScreen[data-device='phone'] {
+  width: 160px;
+  margin-inline: auto;
 }
 
 /* Detail page */
@@ -136,6 +131,12 @@
 
 @media (max-width: 768px) {
   .header {
-    padding: var(--space-7) 0 var(--space-6);
+    padding: var(--space-2) 0 var(--space-6);
+  }
+
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-5);
   }
 }

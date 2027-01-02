@@ -8,16 +8,6 @@
   font-weight: 700;
 }
 
-.underlined::after {
-  content: '';
-  display: block;
-  width: 80px;
-  height: 4px;
-  margin: var(--space-2) auto 0;
-  background: var(--gradient-accent);
-  border-radius: var(--radius-pill);
-}
-
 .intro {
   max-width: 640px;
   margin: var(--space-4) auto 0;
@@ -28,4 +18,17 @@
   .header {
     margin-bottom: var(--space-6);
   }
+}
+
+.start {
+  margin-bottom: var(--space-6);
+  text-align: start;
+}
+
+.start .title {
+  margin-bottom: var(--space-3);
+}
+
+.start .intro {
+  margin: 0;
 }

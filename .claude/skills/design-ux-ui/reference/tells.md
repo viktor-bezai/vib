@@ -24,7 +24,7 @@ The defaults of this exact genre, so the ones to question first:
 
 - A tracked ALL-CAPS label above every heading or card.
 - One word in a heading set in italic, bold or the accent colour.
-- Monospace for labels as a "technical" costume. (Ours is for the terminal and the code window.)
+- Monospace for labels as a "technical" costume. (Ours is for the terminal and a browser window's address.)
 - Meta strings joined with middle dots: `A · B · C`.
 - An arrow glued onto a button label. (An arrow that means "opens another site" is fine.)
 - Headings on three or more lines, or with one word alone on the last.
