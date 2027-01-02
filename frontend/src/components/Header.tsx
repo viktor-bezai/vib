@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PROJECTS } from '@/constants/projects';
+import { FEATURED_PROJECTS } from '@/constants/projects';
 import styles from '@/styles/Header.module.css';
 
 type Splash = { id: number; text: string };
@@ -112,7 +112,7 @@ export default function Header() {
             </li>
             {/* Direct outbound links, on every page, never nofollowed. The
                 /projects pages give them context; these give them reach. */}
-            {PROJECTS.map((project) => (
+            {FEATURED_PROJECTS.map((project) => (
               <li key={project.slug}>
                 <a
                   href={project.url}

@@ -7,7 +7,7 @@ import ButtonRow from '@/components/ui/ButtonRow';
 import SectionTitle from '@/components/ui/SectionTitle';
 import SocialLinks from '@/components/ui/SocialLinks';
 import { CAREER_PATH, CODING_SINCE } from '@/constants/profile';
-import { PROJECTS } from '@/constants/projects';
+import { FEATURED_PROJECTS } from '@/constants/projects';
 import {
   CONTACT,
   CONTACT_INVITE,
@@ -19,9 +19,6 @@ import {
 } from '@/constants/site';
 import styles from '@/styles/Home.module.css';
 import { homePageSchema } from '@/utils/structuredData';
-
-/** The overlapping windows are drawn for exactly two projects. */
-const SHOWN_PROJECTS = PROJECTS.slice(0, 2);
 
 export default function Home() {
   return (
@@ -55,21 +52,26 @@ export default function Home() {
           <div className={styles.proof}>
             {/* The captions below are the real links; these only make the pictures clickable. */}
             <div className={styles.windows} aria-hidden='true'>
-              {SHOWN_PROJECTS.map((project) => (
+              {FEATURED_PROJECTS.map((project) => (
                 <Link key={project.slug} href={`/projects/${project.slug}`} tabIndex={-1}>
-                  <BrowserWindow project={project} sizes='(max-width: 768px) 82vw, 500px' preload />
+                  <BrowserWindow
+                    project={project}
+                    screenshot={project.homeWindow.screenshot}
+                    sizes='(max-width: 768px) 82vw, 500px'
+                    preload
+                  />
                 </Link>
               ))}
             </div>
             <div className={styles.captions}>
-              {SHOWN_PROJECTS.map((project) => (
+              {FEATURED_PROJECTS.map((project) => (
                 <Link
                   key={project.slug}
                   href={`/projects/${project.slug}`}
                   className={styles.caption}
                 >
                   <h2>{project.name}</h2>
-                  <p>{project.pitch}</p>
+                  <p>{project.homeWindow.pitch}</p>
                 </Link>
               ))}
             </div>

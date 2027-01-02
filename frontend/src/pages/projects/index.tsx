@@ -6,12 +6,14 @@ import { SITE_NAME } from '@/constants/site';
 import { projectsPageSchema } from '@/utils/structuredData';
 import styles from '@/styles/Projects.module.css';
 
+const DESCRIPTION = `Sites built and run by ${SITE_NAME}: ${PROJECTS.map(({ name }) => name).join(', ')}.`;
+
 export default function Projects() {
   return (
     <>
       <SEOHead
         title={`Projects - ${SITE_NAME}`}
-        description='Sites built and run by Viktor Bezai: EnvolPrep, free CELPIP practice with AI feedback, and Anna-Egypt, guided tours across Egypt.'
+        description={DESCRIPTION}
         structuredData={projectsPageSchema()}
       />
       <PageLayout>
@@ -23,8 +25,7 @@ export default function Projects() {
           </nav>
           <h1 className={styles.title}>Projects</h1>
           <p className={styles.intro}>
-            Two products I built and still run. Both are live, both are used by real people, and
-            both are maintained by one person.
+            Products I built. All of them are live, and I run them myself.
           </p>
         </header>
 

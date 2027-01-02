@@ -1,10 +1,9 @@
 /**
  * The projects linked from this site.
  *
- * This is the only place they are described. The nav, the home page windows, the
- * /projects pages, the sitemap and the `sameAs` list in the Person schema all
- * read from here, so a project can never be listed in one place and missing
- * from another.
+ * This is the only place they are described. The /projects pages, the sitemap and
+ * the structured data list all of them. The nav and the home page have room for
+ * two, so they show FEATURED_PROJECTS.
  */
 export interface Project {
   /** URL segment under /projects. */
@@ -14,10 +13,8 @@ export interface Project {
   url: string;
   /** One line, used next to the name in cards and nav. */
   tagline: string;
-  /** What a visitor can do there, in plain words. Used under the home page screenshots. */
-  pitch: string;
-  /** A real screen of the live site, without its own header. */
-  screenshot: { src: string; width: number; height: number };
+  /** Makes the project a featured one: shown on the home page and in the nav. */
+  homeWindow?: HomeWindow;
   /** One sentence, used for the card body and the page meta description. */
   summary: string;
   /** Body copy for the project page, one string per paragraph. */
@@ -26,15 +23,25 @@ export interface Project {
   stack: string[];
 }
 
+/** What the home page shows for a project. */
+export interface HomeWindow {
+  /** What a visitor can do there, in plain words. */
+  pitch: string;
+  /** A real screen of the live site, without its own header. */
+  screenshot: { src: string; width: number; height: number };
+}
+
 export const PROJECTS: Project[] = [
   {
     slug: 'envolprep',
     name: 'EnvolPrep',
     url: 'https://envolprep.com/',
     tagline: 'Free CELPIP practice with AI feedback',
-    pitch:
-      'Free practice for the CELPIP English test. Writing and speaking feedback is free up to a daily limit.',
-    screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
+    homeWindow: {
+      pitch:
+        'Free practice for the CELPIP English test. Writing and speaking feedback is free up to a daily limit.',
+      screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
+    },
     summary:
       'A free platform for practising the four CELPIP skills, with AI feedback on writing and speaking answers.',
     body: [
@@ -71,8 +78,10 @@ export const PROJECTS: Project[] = [
     name: 'Anna-Egypt',
     url: 'https://anna-egypt.com/',
     tagline: 'Guided tours across Egypt',
-    pitch: 'Tours in Egypt with a local guide. Visitors pick a tour and write to her to book.',
-    screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
+    homeWindow: {
+      pitch: 'Tours in Egypt with a local guide. Visitors pick a tour and write to her to book.',
+      screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
+    },
     summary:
       'A booking site for individual and group excursions in Hurghada, Sharm el-Sheikh, Cairo and Luxor.',
     body: [
@@ -87,7 +96,45 @@ export const PROJECTS: Project[] = [
     ],
     stack: ['Django', 'PostgreSQL', 'Next.js', 'TypeScript', 'Docker'],
   },
+  {
+    slug: 'selfielegend',
+    name: 'SelfieLegend',
+    url: 'https://selfielegend.com/',
+    tagline: 'Who are you in a parallel reality?',
+    summary:
+      'A phone app in the browser: take a selfie, pick one of 30 animated 3D worlds and get a card about who you are there today.',
+    body: [
+      'SelfieLegend turns a selfie into a card about who you are today in a parallel reality. You pick a 3D world, like a pirate ship, film noir or deep space, take a photo, and get a drawn portrait and a short story to share with friends. It is just for fun, and for adults only.',
+      'It is made for phones first. Each world is animated 3D that runs right in the browser, with nothing to install. A world loads only when somebody opens it, so adding new ones does not slow down the first visit.',
+      'AI writes the story and draws the portrait, and the page says which companies get the photo before anyone uploads it. Friends can see the picture on a shared card for 7 days, and the person who made the card can delete it sooner.',
+    ],
+    highlights: [
+      '30 animated 3D worlds, made for a phone screen',
+      'A portrait and a story drawn and written for each photo',
+      'English, Ukrainian and Russian',
+      'A share link that the maker of the card can delete',
+    ],
+    stack: [
+      'Django',
+      'Django REST Framework',
+      'PostgreSQL',
+      'Next.js',
+      'React',
+      'TypeScript',
+      'three.js',
+      'Claude',
+      'OpenAI',
+      'Docker',
+    ],
+  },
 ];
+
+type FeaturedProject = Project & { homeWindow: HomeWindow };
+
+/** Two at most: a third does not fit the phone nav or the home page windows. */
+export const FEATURED_PROJECTS = PROJECTS.filter(
+  (project): project is FeaturedProject => project.homeWindow !== undefined
+).slice(0, 2);
 
 export const getProject = (slug: string): Project | undefined =>
   PROJECTS.find((project) => project.slug === slug);
