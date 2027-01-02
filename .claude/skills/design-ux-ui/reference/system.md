@@ -47,7 +47,6 @@ Use these before building anything new. Improve one in place (check every page t
 | The way back up, first thing on every page but home | `ui/Breadcrumbs` (`trail`, from `constants/breadcrumbs.ts`) |
 | A link that looks like a button | `ui/ButtonLink` (`variant`, `icon`, `newTab`), side by side in `ui/ButtonRow` |
 | A section's centred h2, with an optional line under it | `ui/SectionTitle` |
-| A set of points, with or without an icon | `ui/FeatureCard` in `FeatureGrid` |
 | Skills, languages, a stack | `ui/TagList` |
 | LinkedIn, GitHub, email, phone as round icons | `ui/SocialLinks` |
 | A real screen of a live project, in a browser window or a phone | `ui/ProjectScreen` (`project`, `sizes`, `preload`). `device` in `projects.ts` picks the frame |
