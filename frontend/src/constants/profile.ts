@@ -268,9 +268,9 @@ export const EDUCATION: Education[] = [
 /** BCP 47 codes, so the Person schema can state them too. */
 export const SPOKEN_LANGUAGES = [
   { name: 'English', code: 'en' },
-  { name: 'French', code: 'fr' },
   { name: 'Ukrainian', code: 'uk' },
   { name: 'Russian', code: 'ru' },
+  { name: 'French', code: 'fr' },
 ] as const;
 
 /** The year Viktor started writing code professionally (part-time contracts). */
