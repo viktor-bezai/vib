@@ -6,6 +6,7 @@ import {
   SOCIAL_LINKS,
   absoluteUrl,
 } from '@/constants/site';
+import { ABOUT_TRAIL, Crumb, PROJECTS_TRAIL, projectTrail } from '@/constants/breadcrumbs';
 import { PROJECTS, Project } from '@/constants/projects';
 import { EDUCATION, SKILLS, SPOKEN_LANGUAGES } from '@/constants/profile';
 
@@ -71,7 +72,7 @@ const projectNode = (project: Project) => ({
   inLanguage: 'en',
 });
 
-const breadcrumbNode = (trail: { name: string; path: string }[]) => ({
+const breadcrumbNode = (trail: Crumb[]) => ({
   '@type': 'BreadcrumbList',
   itemListElement: trail.map((crumb, index) => ({
     '@type': 'ListItem',
@@ -113,10 +114,7 @@ export const aboutPageSchema = () =>
       isPartOf: { '@id': WEBSITE_ID },
       mainEntity: { '@id': PERSON_ID },
     },
-    breadcrumbNode([
-      { name: 'Home', path: '/' },
-      { name: 'About', path: '/about' },
-    ]),
+    breadcrumbNode(ABOUT_TRAIL),
   ]);
 
 export const projectsPageSchema = () =>
@@ -139,10 +137,7 @@ export const projectsPageSchema = () =>
         })),
       },
     },
-    breadcrumbNode([
-      { name: 'Home', path: '/' },
-      { name: 'Projects', path: '/projects' },
-    ]),
+    breadcrumbNode(PROJECTS_TRAIL),
   ]);
 
 export const projectPageSchema = (project: Project) =>
@@ -159,9 +154,5 @@ export const projectPageSchema = (project: Project) =>
       isPartOf: { '@id': WEBSITE_ID },
       about: { '@id': projectNodeId(project) },
     },
-    breadcrumbNode([
-      { name: 'Home', path: '/' },
-      { name: 'Projects', path: '/projects' },
-      { name: project.name, path: `/projects/${project.slug}` },
-    ]),
+    breadcrumbNode(projectTrail(project)),
   ]);

@@ -1,7 +1,7 @@
 import Image from 'next/image';
-import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import ButtonLink from '@/components/ui/ButtonLink';
 import ButtonRow from '@/components/ui/ButtonRow';
 import FeatureCard, { FeatureGrid } from '@/components/ui/FeatureCard';
@@ -9,6 +9,7 @@ import Icon from '@/components/ui/Icon';
 import SectionTitle from '@/components/ui/SectionTitle';
 import SocialLinks from '@/components/ui/SocialLinks';
 import TagList from '@/components/ui/TagList';
+import { ABOUT_TRAIL } from '@/constants/breadcrumbs';
 import {
   CODING_SINCE,
   EDUCATION,
@@ -32,12 +33,7 @@ export default function AboutPage() {
         structuredData={aboutPageSchema()}
       />
       <PageLayout>
-        <nav className={styles.navigation} aria-label='Back'>
-          <Link href='/' className={styles.backLink}>
-            <Icon name='chevronLeft' className={styles.smallIcon} />
-            Back to Home
-          </Link>
-        </nav>
+        <Breadcrumbs trail={ABOUT_TRAIL} />
 
         <section className={styles.hero}>
           <div className={styles.heroCard}>
