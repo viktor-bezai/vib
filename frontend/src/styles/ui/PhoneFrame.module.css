@@ -1,0 +1,15 @@
+/* The body of the phone is the padding around the screen. */
+.phone {
+  padding: var(--space-1);
+  background: var(--color-window-bar);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+}

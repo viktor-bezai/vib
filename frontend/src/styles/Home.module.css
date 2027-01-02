@@ -35,7 +35,7 @@
   line-height: 1.6;
 }
 
-/* The windows share one grid cell and overlap: each keeps its heading and address in view. */
+/* Two browser windows and a phone share one grid cell and overlap. Each keeps its heading in view. */
 .windows {
   display: grid;
 }
@@ -68,8 +68,9 @@
   z-index: 2;
   align-self: start;
   justify-self: end;
-  width: 46%;
-  margin-top: calc(36px + 41%);
+  width: 25%;
+  margin-top: calc(36px + 24%);
+  border-radius: var(--radius-xl);
 }
 
 .captions {
@@ -188,9 +189,8 @@
 }
 
 @media (max-width: 480px) {
-  /* Wide enough to show its whole address. */
   .windows > :nth-child(3) {
-    width: 66%;
-    margin-top: calc(36px + 48%);
+    width: 30%;
+    margin-top: calc(36px + 14%);
   }
 }

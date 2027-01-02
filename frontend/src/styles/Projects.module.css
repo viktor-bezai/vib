@@ -85,6 +85,12 @@
   line-height: 1.7;
 }
 
+/* A phone is tall, so it gets a narrow column of its own in the middle. */
+.cardScreen[data-device='phone'] {
+  width: 160px;
+  margin-inline: auto;
+}
+
 /* Detail page */
 .body {
   max-width: var(--reading-width);

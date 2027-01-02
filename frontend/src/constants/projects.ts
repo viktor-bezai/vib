@@ -16,7 +16,9 @@ export interface Project {
   url: string;
   /** One line, used next to the name in cards and nav. */
   tagline: string;
-  /** A real screen of the live site, without its own header. */
+  /** What people use the site on. Decides the frame around its screenshot. */
+  device: 'computer' | 'phone';
+  /** A real screen of the live site. On a computer, without the site's own header. */
   screenshot: { src: string; width: number; height: number };
   /** What a visitor can do there, in plain words. Used under the home page screenshots. */
   pitch: string;
@@ -34,6 +36,7 @@ export const PROJECTS: Project[] = [
     name: 'EnvolPrep',
     url: 'https://envolprep.com/',
     tagline: 'Free CELPIP practice with AI feedback',
+    device: 'computer',
     screenshot: { src: '/projects/envolprep.jpg', width: 1752, height: 957 },
     pitch:
       'Free practice for the CELPIP English test. Writing and speaking feedback is free up to a daily limit.',
@@ -73,6 +76,7 @@ export const PROJECTS: Project[] = [
     name: 'Anna-Egypt',
     url: 'https://anna-egypt.com/',
     tagline: 'Guided tours across Egypt',
+    device: 'computer',
     screenshot: { src: '/projects/anna-egypt.jpg', width: 1725, height: 942 },
     pitch: 'Tours in Egypt with a local guide. Visitors pick a tour and write to her to book.',
     summary:
@@ -94,7 +98,8 @@ export const PROJECTS: Project[] = [
     name: 'SelfieLegend',
     url: 'https://selfielegend.com/',
     tagline: 'Who are you in a parallel reality?',
-    screenshot: { src: '/projects/selfielegend.jpg', width: 1700, height: 897 },
+    device: 'phone',
+    screenshot: { src: '/projects/selfielegend.jpg', width: 780, height: 1600 },
     pitch:
       'A selfie becomes a card about who you are in a 3D world. Made for phones, just for fun.',
     summary:

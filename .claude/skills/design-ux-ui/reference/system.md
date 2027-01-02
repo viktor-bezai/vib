@@ -49,13 +49,13 @@ Use these before building anything new. Improve one in place (check every page t
 | A set of points, with or without an icon | `ui/FeatureCard` in `FeatureGrid` |
 | Skills, languages, a stack | `ui/TagList` |
 | LinkedIn, GitHub, email, phone as round icons | `ui/SocialLinks` |
-| A real screen of a live project, in a browser frame | `ui/BrowserWindow` (`project`, `sizes`, `preload`) |
+| A real screen of a live project, in a browser window or a phone | `ui/ProjectScreen` (`project`, `sizes`, `preload`). `device` in `projects.ts` picks the frame |
 | Any icon | `ui/Icon`: add the path there, never an inline `<svg>` in a page |
 | Entrance motion | `composes: fadeInUp from './ui/Motion.module.css'` |
 
 ## What makes it ours
 
-The header's live terminal prompt (`viktor@bezai :~$`, type and press Enter) and the browser windows with his live projects on the home page are the only parts that could not sit on any other site. Keep that thread. Removing or replacing it is Viktor's decision.
+The header's live terminal prompt (`viktor@bezai :~$`, type and press Enter) and the framed screens of his live projects on the home page are the only parts that could not sit on any other site. Keep that thread. Removing or replacing it is Viktor's decision.
 
 ## Known gaps
 

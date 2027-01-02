@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
-import BrowserWindow from '@/components/ui/BrowserWindow';
+import ProjectScreen from '@/components/ui/ProjectScreen';
 import { PROJECTS } from '@/constants/projects';
 import { SITE_NAME } from '@/constants/site';
 import { projectsPageSchema } from '@/utils/structuredData';
@@ -39,8 +39,8 @@ export default function Projects() {
                 <p className={styles.cardSummary}>{project.summary}</p>
               </div>
               {/* Hidden so a screen reader does not say the project's name twice. */}
-              <div aria-hidden='true'>
-                <BrowserWindow
+              <div className={styles.cardScreen} data-device={project.device} aria-hidden='true'>
+                <ProjectScreen
                   project={project}
                   sizes='(max-width: 768px) 82vw, 420px'
                   preload={index === 0}

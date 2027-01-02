@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import PageLayout from '@/components/PageLayout';
 import SEOHead from '@/components/SEOHead';
-import BrowserWindow from '@/components/ui/BrowserWindow';
+import ProjectScreen from '@/components/ui/ProjectScreen';
 import ButtonLink from '@/components/ui/ButtonLink';
 import ButtonRow from '@/components/ui/ButtonRow';
 import SectionTitle from '@/components/ui/SectionTitle';
@@ -54,7 +54,7 @@ export default function Home() {
             <div className={styles.windows} aria-hidden='true'>
               {PROJECTS.map((project, index) => (
                 <Link key={project.slug} href={`/projects/${project.slug}`} tabIndex={-1}>
-                  <BrowserWindow
+                  <ProjectScreen
                     project={project}
                     sizes='(max-width: 768px) 70vw, 420px'
                     preload={index === 0}
